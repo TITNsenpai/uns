@@ -6,6 +6,11 @@
   <img src="docs/screenshots/home-liquid-glass.png" alt="الواجهة الرئيسية لبرنامج أُنس - Liquid Glass" width="880" />
 </p>
 
+## التحميل السريع (Windows x64)
+
+- **المثبّت الرسمي (المُوصى به):** حمّل [`Uns-Setup-Windows-x64.exe`](https://github.com/TITNsenpai/uns/releases/latest) من صفحة الإصدارات الرسمية.
+- **النسخة المحمولة (Portable):** تتوفر أيضًا حزمة [`Uns-Portable-Windows-x64.zip`](https://github.com/TITNsenpai/uns/releases/latest) مع ملف التحقق [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/latest).
+
 ---
 
 ## المعاينة البصرية للتطبيق والثيمات

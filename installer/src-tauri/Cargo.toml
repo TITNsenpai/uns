@@ -1,6 +1,6 @@
 [package]
 name = "uns-setup"
-version = "0.1.0"
+version = "2.0.1"
 description = "Uns (أُنس) Liquid Glass Installer & Uninstaller"
 authors = ["Uns Open Source"]
 edition = "2024"

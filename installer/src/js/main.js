@@ -149,7 +149,7 @@ async function bootstrap() {
     mode: "install",
     installDir: "%LOCALAPPDATA%\\Uns",
     isInstalled: false,
-    version: "0.1.0",
+    version: "2.0.1",
   };
 
   if (invoke) {

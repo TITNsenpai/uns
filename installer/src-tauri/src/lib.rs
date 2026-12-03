@@ -17,7 +17,7 @@ fn get_installer_info() -> Result<InstallerInitInfo, String> {
         mode,
         install_dir: dir.to_string_lossy().into_owned(),
         is_installed: installed,
-        version: "0.1.0".to_string(),
+        version: "2.0.1".to_string(),
     })
 }
 

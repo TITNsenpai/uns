@@ -152,7 +152,7 @@ pub fn register_uninstall_entry(
     let uninstall_cmd = format!("\"{}\" --uninstall", uninstaller_exe.to_string_lossy());
     key.set_value("DisplayName", &"أُنس | Uns")
         .map_err(|e| e.to_string())?;
-    key.set_value("DisplayVersion", &"0.1.0")
+    key.set_value("DisplayVersion", &"2.0.1")
         .map_err(|e| e.to_string())?;
     key.set_value("Publisher", &"Uns Open Source")
         .map_err(|e| e.to_string())?;
