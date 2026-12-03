@@ -27,13 +27,14 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Run Rust unit tests
-        run: |
-          cargo test --manifest-path src-tauri/Cargo.toml
-          cargo test --manifest-path installer/src-tauri/Cargo.toml
+      - name: Run main app Rust unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Uns release binary
         run: npx tauri build --no-bundle
+
+      - name: Test installer Rust crate
+        run: cargo test --manifest-path installer/src-tauri/Cargo.toml
 
       - name: Build Uns-Setup installer
         run: |
