@@ -1,0 +1,44 @@
+@font-face {
+  font-family: "AmiriQuran";
+  src: url("../assets/fonts/AmiriQuran-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "CairoUI";
+  src: url("../assets/fonts/Cairo-Variable.ttf") format("truetype");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg-nature: url("../assets/backgrounds/nebula.jpg");
+  --font-ui: "CairoUI", "Segoe UI", "Tahoma", system-ui, sans-serif;
+  --font-quran: "AmiriQuran", "Traditional Arabic", serif;
+
+  /* Book Illumination Controls (updated dynamically 0.12 -> 1.0 -> 1.8) */
+  --book-glow: 0.14;
+  --book-page-brightness: 0.9;
+  --progress-pct: 0%;
+
+  /* Optical Crystal Liquid Glass Tokens matching Main Uns App */
+  --glass-bg: rgba(12, 18, 28, 0.28);
+  --glass-radius: 28px;
+  --glass-rim: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 255, 255, 0.36) 24%,
+    rgba(122, 231, 255, 0.72) 48%,
+    rgba(167, 139, 250, 0.48) 70%,
+    rgba(255, 255, 255, 0.28) 86%,
+    rgba(255, 255, 255, 0.78) 100%
+  );
+
+  --text-primary: rgba(255, 255, 255, 0.97);
+  --text-secondary: rgba(255, 255, 255, 0.76);
+  --ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-page: cubic-bezier(0.38, 0.04, 0.2, 1);
+}

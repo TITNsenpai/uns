@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>تثبيت أُنس | Uns Setup</title>
+    <link rel="stylesheet" href="css/vars.css" />
+    <link rel="stylesheet" href="css/glass.css" />
+    <link rel="stylesheet" href="css/book.css" />
+    <link rel="stylesheet" href="css/installer.css" />
+    <script type="module" src="js/main.js" defer></script>
+  </head>
+
+  <body>
+    <!-- Live WebGL2 Cosmos & Sea Stage -->
+    <div class="bg-stage" aria-hidden="true">
+      <img id="app-bg-img" class="bg-stage-img" src="assets/backgrounds/nebula.jpg" alt="" />
+      <canvas id="webgl-glass-canvas" class="webgl-glass-canvas"></canvas>
+      <div class="bg-stage-scrim"></div>
+    </div>
+
+    <!-- Subtle 3D Blank Open Book Stage (Illuminated Backdrop Silhouette) -->
+    <div id="book-stage" class="book-stage" aria-hidden="true">
+      <div class="book-ambient-aura"></div>
+      <div class="book-3d">
+        <!-- Book Hard Cover -->
+        <div class="book-cover">
+          <div class="book-cover-spine"></div>
+        </div>
+
+        <!-- Static Left & Right Blank Page Stacks -->
+        <div class="book-page-stack book-page-stack--right">
+          <div class="book-page-surface"></div>
+        </div>
+        <div class="book-page-stack book-page-stack--left">
+          <div class="book-page-surface"></div>
+        </div>
+
+        <!-- Center Spine Shadow & Light Seam -->
+        <div class="book-spine-glow"></div>
+
+        <!-- Animated Flipping Blank Leaves (4 Steps) -->
+        <div id="book-leaves" class="book-leaves">
+          <div class="book-leaf" data-leaf="1">
+            <div class="leaf-face leaf-face--front"></div>
+            <div class="leaf-face leaf-face--back"></div>
+          </div>
+          <div class="book-leaf" data-leaf="2">
+            <div class="leaf-face leaf-face--front"></div>
+            <div class="leaf-face leaf-face--back"></div>
+          </div>
+          <div class="book-leaf" data-leaf="3">
+            <div class="leaf-face leaf-face--front"></div>
+            <div class="leaf-face leaf-face--back"></div>
+          </div>
+          <div class="book-leaf" data-leaf="4">
+            <div class="leaf-face leaf-face--front"></div>
+            <div class="leaf-face leaf-face--back"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Radiant Zoom Finale Veil -->
+    <div id="radiant-veil" class="radiant-veil" aria-hidden="true"></div>
+
+    <!-- Floating Liquid Glass Reciter Cards Emerging as Pages Turn -->
+    <div id="book-floating-reciters" class="book-floating-reciters" aria-hidden="true"></div>
+
+    <!-- Foreground Liquid Glass Installer Stage -->
+    <main class="installer-viewport">
+      <section
+        id="installer-card"
+        class="glass-panel installer-card"
+        data-liquid-lens
+        data-lens-bezel="24"
+      >
+        <header class="installer-header">
+          <div class="installer-emblem">أُنس</div>
+          <div class="installer-heading">
+            <div class="installer-eyebrow">المُثبّت الرسمي</div>
+            <h1 id="installer-title" class="installer-title">تثبيت برنامج أُنس</h1>
+            <p id="installer-subtitle" class="installer-subtitle">
+              تطبيق مجاني مفتوح المصدر للاستماع للقرآن الكريم وقراءته
+            </p>
+          </div>
+          <button
+            id="installer-sfx-btn"
+            class="installer-sfx-btn"
+            type="button"
+            aria-label="كتم أو تفعيل المؤثرات الصوتية"
+            aria-pressed="false"
+            title="المؤثرات الصوتية"
+          >
+            <svg class="sfx-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="16" height="16">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+            <svg class="sfx-icon-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="16" height="16">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <line x1="22" y1="9" x2="16" y2="15"/>
+              <line x1="16" y1="9" x2="22" y2="15"/>
+            </svg>
+          </button>
+        </header>
+
+        <!-- Welcome / Options View -->
+        <div id="view-welcome" class="installer-body">
+          <div class="info-pill-row">
+            <span class="glass-panel info-chip" data-liquid-lens data-lens-bezel="12">الإصدار ٠.١.٠</span>
+            <span class="glass-panel info-chip" data-liquid-lens data-lens-bezel="12">٢٧٠+ قارئًا • المصحف • مواعيد الصلاة</span>
+            <span id="install-path-chip" class="glass-panel info-chip info-chip--path" data-liquid-lens data-lens-bezel="12"></span>
+          </div>
+
+          <div id="install-options-box" class="options-group">
+            <label class="mindful-check-pill">
+              <input id="opt-desktop" type="checkbox" checked />
+              <span class="check-dot" aria-hidden="true"></span>
+              <svg class="opt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" width="16" height="16"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+              <span>إنشاء اختصار على سطح المكتب (Desktop)</span>
+            </label>
+            <label class="mindful-check-pill">
+              <input id="opt-startmenu" type="checkbox" checked />
+              <span class="check-dot" aria-hidden="true"></span>
+              <svg class="opt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" width="16" height="16"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
+              <span>إضافة إلى قائمة ابدأ (Start Menu)</span>
+            </label>
+          </div>
+
+          <div id="uninstall-options-box" class="options-group hidden">
+            <label class="mindful-check-pill">
+              <input id="opt-remove-data" type="checkbox" />
+              <span class="check-dot" aria-hidden="true"></span>
+              <span>حذف التلاوات المحفوظة أوفلاين وإعداداتي أيضًا</span>
+            </label>
+          </div>
+
+          <div class="actions-row">
+            <button id="start-action-btn" class="glass-btn-primary" type="button">
+              ابدأ التثبيت
+            </button>
+            <button id="switch-uninstall-btn" class="glass-btn-danger hidden" type="button">
+              إلغاء التثبيت
+            </button>
+            <button id="cancel-btn" class="glass-btn-ghost" type="button">
+              إغلاق
+            </button>
+          </div>
+        </div>
+
+        <!-- Progress View (Mindfulness Dotted-Scale Glass Capsule + 4 Steps) -->
+        <div id="view-progress" class="installer-body hidden">
+          <div class="mindful-progress-capsule">
+            <div class="mindful-progress-fill" id="glass-progress-fill"></div>
+            <div class="mindful-progress-dots" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <span id="step-status-text" class="step-status-text">جاري التحضير...</span>
+            <span id="progress-percent" class="progress-percent">0%</span>
+          </div>
+
+          <ul id="steps-list" class="steps-list">
+            <li class="step-item" data-step="1">
+              <span class="step-dot">١</span>
+              <span>تهيئة بيئة التشغيل</span>
+            </li>
+            <li class="step-item" data-step="2">
+              <span class="step-dot">٢</span>
+              <span>نسخ ملفات «أُنس» الأساسية</span>
+            </li>
+            <li class="step-item" data-step="3">
+              <span class="step-dot">٣</span>
+              <span>إنشاء الاختصارات وتسجيل النظام</span>
+            </li>
+            <li class="step-item" data-step="4">
+              <span class="step-dot">٤</span>
+              <span>التحقق والجاهزية النهائية</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Done View -->
+        <div id="view-done" class="installer-body hidden">
+          <p id="done-message" class="done-message">
+            تم تثبيت «أُنس» بنجاح، الصفحات مضيئة وجاهزة للتلاوة والتدبّر.
+          </p>
+
+          <div class="actions-row">
+            <button id="open-now-btn" class="glass-btn-primary glass-btn-radiant" type="button">
+              فتح الآن
+            </button>
+            <button id="finish-close-btn" class="glass-btn-ghost" type="button">
+              إنهاء
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

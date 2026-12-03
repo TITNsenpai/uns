@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Quranify Desktop contributors
+Copyright (c) 2026 Uns (أُنس) Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,16 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party material bundled with this software:
-
-- Amiri Quran font (ui/fonts/AmiriQuran-arabic.woff2): SIL Open Font License 1.1,
-  see ui/fonts/OFL.txt.
-
-Content loaded at runtime is not part of this software and stays under its owners' terms:
-recitations and verse timings from mp3quran.net; Quran text, Tafsir al-Muyassar, the
-Sahih International translation and page metadata from alquran.cloud; and the website
-quranify.pro, which belongs to Media Content Labs, LLC. This project is not affiliated
-with or endorsed by quranify.pro or Media Content Labs.

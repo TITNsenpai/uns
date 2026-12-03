@@ -1,0 +1,67 @@
+.glass-panel {
+  --lg-mx: 50%;
+  --lg-my: 50%;
+  position: relative;
+  overflow: hidden;
+  background: var(--glass-bg);
+  border-radius: var(--glass-radius);
+  backdrop-filter: blur(12px) saturate(175%) contrast(1.04);
+  -webkit-backdrop-filter: blur(12px) saturate(175%) contrast(1.04);
+  box-shadow:
+    0 20px 54px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  will-change: transform;
+  transition: transform 180ms var(--ease-liquid), opacity 400ms var(--ease-liquid);
+}
+
+/* Pure WebGL2 Liquid Glass: crystal watery clarity with refractive curved edge */
+html.webgl2-glass-active [data-liquid-lens] {
+  background: rgba(12, 18, 28, 0.06);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html.webgl2-glass-active .installer-card[data-liquid-lens] {
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.34),
+    0 4px 18px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.44);
+}
+
+.glass-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    200px circle at var(--lg-mx, 50%) var(--lg-my, 50%),
+    rgba(255, 255, 255, 0.08) 0%,
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.glass-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: var(--glass-rim);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.glass-panel > * {
+  position: relative;
+  z-index: 3;
+}

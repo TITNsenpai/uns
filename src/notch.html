@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>أُنس | Dynamic Island</title>
+    <link rel="stylesheet" href="css/vars.css" />
+    <link rel="stylesheet" href="css/notch.css" />
+    <script type="module" src="js/notch.js" defer></script>
+  </head>
+  <body class="notch-viewport">
+    <div id="notch-root" class="notch-root">
+      <div id="notch-shell" class="notch-shell" role="region" aria-label="الجزيرة التفاعلية لبرنامج أُنس">
+        <div class="notch-conic-rim" aria-hidden="true"></div>
+
+        <!-- Collapsed Pill Content (262 x 34 top-bezel bar) -->
+        <div id="notch-collapsed" class="notch-collapsed">
+          <div class="notch-col-side notch-col-right">
+            <div class="notch-avatar-wrap">
+              <img id="notch-mini-avatar" class="notch-mini-avatar hidden" src="" alt="" />
+              <span id="notch-brand-badge" class="notch-brand-badge">أُنس</span>
+            </div>
+            <span id="notch-mini-title" class="notch-mini-title">أُنس • سكينة وتدبّر</span>
+          </div>
+
+          <!-- Serene companion eyes when paused/idle -->
+          <div id="notch-companion" class="notch-companion" aria-hidden="true">
+            <span class="companion-eye"></span>
+            <span class="companion-eye"></span>
+          </div>
+
+          <div class="notch-col-side notch-col-left">
+            <div id="notch-mini-eq" class="notch-mini-eq hidden" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <span id="notch-mini-badge" class="notch-mini-badge">--:--</span>
+          </div>
+        </div>
+
+        <!-- Expanded Dynamic Island Content (3 Pages, Liquid Glass Uns Style) -->
+        <div id="notch-expanded" class="notch-expanded" aria-hidden="true">
+          <!-- Top Bar -->
+          <header class="notch-header">
+            <div class="notch-brand-pill">
+              <span class="notch-dot-live" id="notch-live-dot"></span>
+              <span id="notch-header-surah" class="notch-header-surah">سُورَةُ الفَاتِحَةِ</span>
+              <span id="notch-header-ayah" class="notch-header-ayah">آية ١</span>
+            </div>
+            <div class="notch-header-actions">
+              <button id="notch-pin-btn" class="notch-icon-btn" type="button" title="تثبيت الجزيرة مفتوحة" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 17v5" />
+                  <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+                </svg>
+              </button>
+              <button id="notch-open-app-btn" class="notch-pill-btn" type="button" title="إظهار نافذة أُنس">
+                <span>فتح أُنس</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Page Viewport -->
+          <div class="notch-pages">
+            <!-- Page 1: Player + Synced Ayah -->
+            <section class="notch-page is-active" data-page="0" aria-label="التلاوة والمزامنة">
+              <div class="notch-reciter-row">
+                <div class="notch-portrait-ring" id="notch-portrait-ring">
+                  <img id="notch-exp-avatar" class="notch-exp-avatar" src="assets/reciters/husary.jpg" alt="" />
+                </div>
+                <div class="notch-reciter-info">
+                  <div id="notch-exp-reciter" class="notch-exp-reciter">محمود خليل الحصري</div>
+                  <div id="notch-exp-style" class="notch-exp-style">المصحف المرتل • حفص عن عاصم</div>
+                </div>
+                <div class="notch-exp-eq" id="notch-exp-eq" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+
+              <!-- Live Synced Ayah Box (clickable to open app reader) -->
+              <button id="notch-ayah-box" class="notch-ayah-box" type="button" title="اضغط لفتح المصحف في أُنس">
+                <span id="notch-ayah-text" class="notch-ayah-text">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ﴿١﴾</span>
+              </button>
+
+              <!-- Seek & Transport -->
+              <div class="notch-seek-row">
+                <span id="notch-time-cur" class="notch-time">٠:٠٠</span>
+                <input id="notch-seek-slider" class="notch-slider" type="range" min="0" max="100" step="0.1" value="0" aria-label="تقديم أو تأخير التلاوة" />
+                <span id="notch-time-rem" class="notch-time">-٠:٠٠</span>
+              </div>
+
+              <div class="notch-controls-row">
+                <button id="notch-next-surah-btn" class="notch-icon-btn" type="button" title="السورة التالية">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 6v12h-2V6h2Zm-3.5 6L6 18V6l8.5 6Z"/></svg>
+                </button>
+                <button id="notch-seek-fwd-btn" class="notch-icon-btn" type="button" title="+١٠ ثوانٍ">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                </button>
+                <button id="notch-play-btn" class="notch-play-btn" type="button" title="تشغيل / إيقاف">
+                  <svg id="notch-play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>
+                  <svg id="notch-pause-icon" class="hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7V5Zm6.5 0H17v14h-3.5V5Z"/></svg>
+                </button>
+                <button id="notch-seek-back-btn" class="notch-icon-btn" type="button" title="-١٠ ثوانٍ">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 2.64-6.36"/><path d="M3 3v6h6"/></svg>
+                </button>
+                <button id="notch-prev-surah-btn" class="notch-icon-btn" type="button" title="السورة السابقة">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6V6Zm3.5 6L18 6v12L9.5 12Z"/></svg>
+                </button>
+              </div>
+            </section>
+
+            <!-- Page 2: Prayer Times & Solar Horizon -->
+            <section class="notch-page" data-page="1" aria-label="مواعيد الصلوات">
+              <div class="notch-prayer-hero">
+                <div>
+                  <div id="notch-prayer-city" class="notch-prayer-city">القاهرة</div>
+                  <div class="notch-prayer-next-line">
+                    <span id="notch-prayer-next-name" class="notch-prayer-next-name">العصر</span>
+                    <span id="notch-prayer-next-time" class="notch-prayer-next-time">٠٣:١٥ م</span>
+                  </div>
+                </div>
+                <div class="notch-prayer-countdown-box">
+                  <span class="notch-prayer-cd-label">الصلاة القادمة</span>
+                  <span id="notch-prayer-delta" class="notch-prayer-delta">بعد ١ س ١٢ د</span>
+                </div>
+              </div>
+
+              <div id="notch-prayer-grid" class="notch-prayer-grid"></div>
+            </section>
+
+            <!-- Page 3: Quick Ambience & Quick Actions -->
+            <section class="notch-page" data-page="2" aria-label="الأجواء والأدوات السريعة">
+              <div class="notch-amb-title-row">
+                <span>أجواء التلاوة السريعة</span>
+                <button id="notch-amb-mute-btn" class="notch-mini-action" type="button">كتم الأجواء</button>
+              </div>
+              <div id="notch-amb-grid" class="notch-amb-grid">
+                <button class="notch-amb-chip" data-amb-id="rain" type="button">🌧️ مطر ناعم</button>
+                <button class="notch-amb-chip" data-amb-id="thunder" type="button">⛈️ رعد ومطر</button>
+                <button class="notch-amb-chip" data-amb-id="wind" type="button">🍃 نسيم الفجر</button>
+                <button class="notch-amb-chip" data-amb-id="ocean" type="button">🌊 أمواج البحر</button>
+              </div>
+              <div class="notch-quick-actions">
+                <button id="notch-radio-btn" class="notch-pill-btn" type="button">📻 إذاعة القاهرة</button>
+                <button id="notch-zen-btn" class="notch-pill-btn" type="button">⛶ الشاشة الكاملة</button>
+                <button id="notch-focus-main-btn" class="notch-pill-btn notch-pill-btn--cta" type="button">✦ نافذة أُنس</button>
+              </div>
+            </section>
+          </div>
+
+          <!-- Nusa-inspired Page Dots with Hover Labels -->
+          <nav class="notch-dots-nav" aria-label="صفحات الجزيرة التفاعلية">
+            <button class="notch-page-dot is-active" data-goto-page="0" type="button" title="التلاوة والمزامنة">
+              <span class="dot-pip"></span>
+              <span class="dot-label">التلاوة</span>
+            </button>
+            <button class="notch-page-dot" data-goto-page="1" type="button" title="مواعيد الصلاة">
+              <span class="dot-pip"></span>
+              <span class="dot-label">الصلوات</span>
+            </button>
+            <button class="notch-page-dot" data-goto-page="2" type="button" title="الأجواء والأدوات">
+              <span class="dot-pip"></span>
+              <span class="dot-label">الأجواء</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,2153 @@
+/* Dribbble-inspired Upgrades: Shazam Pulse, Audio Visualizer, GTA Radio Reciters, Khatma & Hifz */
+
+/* 1. Workspace Mode Switcher & Zen Mode (Alcove / Eclipse Desktop polish) */
+.mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--glass-radius-pill);
+  background: rgba(0, 10, 22, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.mode-tab {
+  padding: 6px 14px;
+  border-radius: var(--glass-radius-pill);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: all var(--duration-fast) var(--ease-liquid);
+}
+
+.mode-tab.active {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--text-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* Literal OS Fullscreen Cinema Mode (F11): hides ALL rails/bars, keeps 4K backdrop + watery Ayah square */
+.app-shell.zen-mode .sidebar-panel,
+.app-shell.zen-mode .nav-ornament,
+.app-shell.zen-mode .topbar,
+.app-shell.zen-mode .player-card,
+.app-shell.zen-mode .home-panel,
+.app-shell.zen-mode .reader-panel,
+.app-shell.zen-mode .feature-panel,
+.app-shell.zen-mode .ayah-subtitle-bar {
+  display: none !important;
+}
+
+html.webgl2-glass-active .fullscreen-ayah-card {
+  background: transparent;
+}
+
+.app-shell.zen-mode .workspace-row {
+  padding-inline-start: 0 !important;
+}
+
+.fullscreen-ayah-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  pointer-events: none;
+  animation: modal-enter 320ms var(--ease-liquid);
+}
+
+.fullscreen-ayah-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: fit-content;
+  min-width: min(300px, 76vw);
+  max-width: min(620px, 68vw);
+  max-height: 38vh;
+  padding: 22px 28px;
+  border-radius: 34px;
+  text-align: center;
+  pointer-events: auto;
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+  overflow-y: auto;
+  will-change: width, height;
+  transition:
+    width 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms var(--ease-spring);
+}
+
+.fullscreen-ayah-text {
+  transition: opacity 150ms ease;
+}
+
+.fullscreen-ayah-card.is-text-fading .fullscreen-ayah-text {
+  opacity: 0.25;
+}
+
+.fullscreen-ayah-card.len-short {
+  max-width: min(440px, 58vw);
+  padding: 24px 30px;
+}
+
+.fullscreen-ayah-card.len-medium {
+  max-width: min(560px, 64vw);
+  padding: 20px 26px;
+}
+
+.fullscreen-ayah-card.len-long {
+  max-width: min(640px, 68vw);
+  max-height: 34vh;
+  padding: 18px 24px;
+}
+
+.fullscreen-ayah-meta {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 10px rgba(0, 6, 16, 0.48);
+}
+
+.fullscreen-ayah-text {
+  font-family: var(--font-quran);
+  font-size: clamp(1.5rem, 2.3vw, 2.05rem);
+  line-height: 1.9;
+  color: #ffffff;
+  text-shadow: 0 2px 16px rgba(0, 8, 20, 0.56);
+}
+
+.fullscreen-ayah-card.len-medium .fullscreen-ayah-text {
+  font-size: clamp(1.28rem, 1.85vw, 1.65rem);
+  line-height: 1.85;
+}
+
+.fullscreen-ayah-card.len-long .fullscreen-ayah-text {
+  font-size: clamp(1.04rem, 1.42vw, 1.28rem);
+  line-height: 1.82;
+}
+
+.fullscreen-exit-hint {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(10, 16, 28, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.65);
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+#zen-mode-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  padding: 0;
+}
+
+.zen-btn-label {
+  display: none;
+}
+
+.app-shell.zen-mode #zen-mode-btn {
+  background: var(--cta-surface);
+  color: var(--cta-ink);
+}
+
+/* Subtle ring pulse on play (neutral white, zero neon glow) */
+.surah-art-badge {
+  position: relative;
+}
+
+.surah-art-badge.is-playing::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  animation: shazam-pulse 2.2s var(--ease-liquid) infinite;
+  pointer-events: none;
+}
+
+@keyframes shazam-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+/* 3. Liquid Glass Audio Visualizer Bars (visible only while actively playing) */
+.audio-visualizer {
+  display: none;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 16px;
+  padding-inline: 2px;
+  flex-shrink: 0;
+}
+
+.audio-visualizer.is-playing {
+  display: inline-flex;
+}
+
+.viz-bar {
+  width: 2.5px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  transition: height 150ms ease;
+}
+
+.audio-visualizer.is-playing .viz-bar:nth-child(1) { animation: viz 0.8s ease-in-out infinite 0s; }
+.audio-visualizer.is-playing .viz-bar:nth-child(2) { animation: viz 0.65s ease-in-out infinite 0.15s; }
+.audio-visualizer.is-playing .viz-bar:nth-child(3) { animation: viz 0.9s ease-in-out infinite 0.3s; }
+.audio-visualizer.is-playing .viz-bar:nth-child(4) { animation: viz 0.7s ease-in-out infinite 0.1s; }
+.audio-visualizer.is-playing .viz-bar:nth-child(5) { animation: viz 0.85s ease-in-out infinite 0.25s; }
+
+@keyframes viz {
+  0%, 100% { height: 4px; opacity: 0.55; }
+  50% { height: 17px; opacity: 1; }
+}
+
+/* 4. Live Ayah Subtitle Strip & Active Ayah Highlight */
+.ayah-subtitle-bar {
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: rgba(0, 12, 26, 0.3);
+  border: 1px solid rgba(122, 231, 255, 0.22);
+  font-family: var(--font-quran);
+  font-size: 1.12rem;
+  line-height: 1.7;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: var(--text-shadow-soft);
+}
+
+#ayah-subtitle-bar {
+  width: min(820px, 92%);
+  margin-inline: auto;
+  height: 46px;
+  min-height: 46px;
+  max-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(0.94rem, 1.35vw, 1.12rem);
+}
+
+.ayah-unit {
+  cursor: pointer;
+}
+
+.ayah-unit.is-current-ayah {
+  background: rgba(122, 231, 255, 0.16);
+  box-shadow: 0 0 20px rgba(122, 231, 255, 0.18);
+  color: #ffffff;
+}
+
+.ayah-word {
+  border-radius: 6px;
+  transition: color 140ms ease, text-shadow 140ms ease, background-color 140ms ease;
+}
+
+.ayah-word.is-active-word {
+  color: var(--accent-gold);
+  background: rgba(252, 211, 77, 0.16);
+  text-shadow: 0 0 16px rgba(252, 211, 77, 0.58);
+}
+
+/* Liner-style Focus Dimming in Zen Mode during live sync */
+.app-shell.zen-mode .ayahs-flow.has-active-sync .ayah-unit {
+  opacity: 0.36;
+  filter: blur(0.55px);
+}
+
+.app-shell.zen-mode .ayahs-flow.has-active-sync .ayah-unit.is-current-ayah {
+  opacity: 1;
+  filter: none;
+}
+
+.sync-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(110, 231, 183, 0.16);
+  border: 1px solid rgba(110, 231, 183, 0.42);
+  color: var(--accent-emerald);
+}
+
+.reciter-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.reciter-fav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: color var(--duration-fast) ease, background-color var(--duration-fast) ease, transform var(--duration-fast) ease;
+}
+
+@media (hover: hover) {
+  .reciter-fav-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-primary);
+  }
+}
+
+.reciter-fav-btn:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.reciter-fav-btn.active {
+  color: var(--accent-rose);
+}
+
+/* 5. GTA 6 Radio-style Reciter Filter Chips & Cards */
+.modal-sheet--wide {
+  width: min(820px, 94vw);
+  max-height: 90vh;
+  padding: 18px 20px;
+  gap: 10px;
+}
+
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.filter-row .glass-pill,
+.era-filter-row .glass-pill {
+  padding: 5px 11px;
+  font-size: 0.78rem;
+}
+
+.reciter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 260px;
+  flex: 1;
+  padding: 2px;
+}
+
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  max-width: min(90vw, 460px);
+  z-index: 80;
+}
+
+.reciter-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--hairline);
+  text-align: start;
+  transition:
+    background-color var(--duration-fast) var(--ease-liquid),
+    border-color var(--duration-fast) var(--ease-liquid),
+    transform var(--duration-fast) var(--ease-liquid);
+}
+
+@media (hover: hover) {
+  .reciter-card:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: var(--hairline-strong);
+  }
+}
+
+.reciter-card.active {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.52);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.reciter-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mini-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary);
+}
+
+.mini-tag--sync {
+  background: rgba(110, 231, 183, 0.18);
+  color: var(--accent-emerald);
+}
+
+.mini-tag--era {
+  background: rgba(252, 211, 77, 0.16);
+  color: var(--accent-gold);
+  border: 1px solid rgba(252, 211, 77, 0.28);
+}
+
+.mini-tag--style {
+  background: rgba(122, 231, 255, 0.14);
+  color: var(--accent-cyan);
+  border: 1px solid rgba(122, 231, 255, 0.26);
+}
+
+.mini-tag--riwaya {
+  background: rgba(196, 181, 253, 0.16);
+  color: #ddd6fe;
+  border: 1px solid rgba(196, 181, 253, 0.28);
+}
+
+.mini-tag--multi {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text-primary);
+}
+
+.era-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.reciter-filter-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Per-Reciter Reading Type Switcher Bar (Player & Modal) */
+.reciter-styles-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.reciter-styles-bar::-webkit-scrollbar {
+  height: 4px;
+}
+
+.reciter-styles-bar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.reciter-styles-bar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+}
+
+.reciter-styles-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.variant-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 11px;
+  border-radius: var(--glass-radius-pill);
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--hairline);
+  color: var(--text-secondary);
+  transition:
+    background-color var(--duration-fast) var(--ease-liquid),
+    border-color var(--duration-fast) var(--ease-liquid),
+    color var(--duration-fast) var(--ease-liquid),
+    transform var(--duration-fast) var(--ease-spring);
+}
+
+@media (hover: hover) {
+  .variant-chip:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: var(--text-primary);
+    border-color: var(--hairline-strong);
+  }
+}
+
+.variant-chip.active {
+  background: var(--cta-surface);
+  border-color: rgba(255, 255, 255, 0.92);
+  color: var(--cta-ink);
+}
+
+.current-variants-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--hairline);
+}
+
+.player-card.is-radio-mode .reciter-styles-bar {
+  display: none;
+}
+
+/* Cairo Quran Radio Live Pill & Player State */
+.radio-pill {
+  gap: 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#open-reciters-btn {
+  max-width: 295px;
+  white-space: nowrap;
+}
+
+#topbar-reciter-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.42);
+  transition: background-color 220ms ease, box-shadow 220ms ease;
+}
+
+.radio-pill.active {
+  background: rgba(251, 113, 133, 0.22);
+  border-color: rgba(251, 113, 133, 0.65);
+}
+
+.radio-pill.active .radio-live-dot {
+  background: #fb7185;
+  box-shadow: 0 0 10px #fb7185;
+  animation: radio-blink 1.4s ease-in-out infinite;
+}
+
+@keyframes radio-blink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+.player-card.is-radio-mode .player-progress-row {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* 6. Khatma & Hifz Views */
+.feature-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  max-width: 1140px;
+  margin: 0 auto;
+  min-height: 0;
+  padding: 22px 26px;
+  gap: 16px;
+  border-radius: 32px;
+  overflow-y: auto;
+  background: var(--glass-reader-bg);
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: minmax(210px, 1.1fr) minmax(210px, 0.95fr) minmax(240px, 1.2fr);
+  gap: 14px;
+}
+
+.glass-subcard {
+  padding: 15px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--hairline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.glass-subcard .topbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.glass-select,
+.glass-number {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(12, 20, 34, 0.34);
+  border: 1px solid var(--hairline);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.88rem;
+  min-width: 0;
+}
+
+.glass-subcard .glass-select {
+  flex: 1;
+  width: 100%;
+}
+
+.glass-number {
+  width: 74px;
+  flex: 0 0 74px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 960px) {
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.glass-select option {
+  background: #0d1f33;
+  color: #ffffff;
+}
+
+.wird-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+}
+
+.wird-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wird-card.is-done {
+  border-color: rgba(110, 231, 183, 0.48);
+  background: rgba(110, 231, 183, 0.1);
+}
+
+.hifz-stage-box {
+  padding: 24px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--hairline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hifz-ayah-preview {
+  font-family: var(--font-quran);
+  font-size: 1.85rem;
+  line-height: 2.2;
+  transition: filter 220ms ease;
+}
+
+.hifz-ayah-preview.is-hidden-text {
+  filter: blur(11px);
+  cursor: pointer;
+}
+
+.hifz-ayah-preview.is-hidden-text:hover {
+  filter: blur(0px);
+}
+
+/* 7. Ambient Sounds & Clean Grouped Settings Rows */
+.ambient-group {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--hairline);
+  overflow: hidden;
+}
+
+.ambient-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 42px;
+  padding: 7px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background-color 150ms ease;
+}
+
+.ambient-row:last-child {
+  border-bottom: none;
+}
+
+@media (hover: hover) {
+  .ambient-row:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
+
+.ambient-row > span:first-child {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.settings-val,
+.ambient-val {
+  min-width: 38px;
+  text-align: end;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  direction: ltr;
+}
+
+.tafsir-text {
+  font-size: 1.02rem;
+  line-height: 1.9;
+  color: var(--text-primary);
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(4, 12, 24, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* 8. Unified Translucent Liquid Glass Settings Sheet */
+.settings-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.modal-sheet--settings {
+  width: min(720px, 94vw);
+  max-height: 88vh;
+}
+
+.modal-sheet--settings .modal-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+
+.settings-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 4px;
+}
+
+/* Press-and-hold free spatial drag feedback for interactive buttons/icons/cards */
+.is-holding-drag {
+  translate: var(--drag-x, 0px) var(--drag-y, 0px);
+  transform: scale(1.06) !important;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.42),
+    0 0 0 1.5px rgba(255, 255, 255, 0.72) !important;
+  z-index: 90 !important;
+  cursor: grabbing !important;
+  transition: none !important;
+}
+
+.has-custom-pos {
+  translate: var(--drag-x, 0px) var(--drag-y, 0px);
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+}
+
+.settings-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.settings-section-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 0.86rem;
+}
+
+.settings-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.liquid-slider--setting {
+  width: 150px;
+}
+
+/* 9. Centered 3D Coverflow Sanctuary + VisionOS Liquid Glass Home */
+.home-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  min-height: 0;
+  padding: 6px 20px 18px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.home-centered-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-block: auto;
+  text-align: center;
+}
+
+.home-hero-header--centered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.friday-banner--centered {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.mindful-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.home-hero-title {
+  font-family: var(--font-quran);
+  font-size: clamp(2.85rem, 4.1vw, 3.7rem);
+  font-weight: 400;
+  line-height: 1.26;
+  color: #ffffff;
+  text-shadow:
+    0 2px 18px rgba(4, 14, 30, 0.56),
+    0 8px 34px rgba(4, 14, 30, 0.42);
+}
+
+.home-hero-sub {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 2px 14px rgba(4, 14, 30, 0.62);
+}
+
+/* Mindfulness Dotted-Scale Glass Capsule Bars */
+.mindful-sliders-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(390px, 100%);
+  margin-top: 6px;
+}
+
+.mindful-capsule-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.mindful-capsule-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 55%;
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.mindful-capsule-needle {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  right: 55%;
+  width: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.mindful-action-bar:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.mindful-bar-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.94);
+  white-space: nowrap;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.mindful-dots-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex: 1;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.mindful-dots-track span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.mindful-capsule-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 5;
+}
+
+.mindful-bar-val {
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.84);
+  white-space: nowrap;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* Gooey-Merged Circular Transport Droplet Cluster (from Mindfulness reference) */
+.gooey-transport-cluster {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  margin-top: 6px;
+  filter: url(#gooey-liquid-bridge);
+}
+
+.gooey-circle-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(12, 28, 52, 0.78);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.92);
+  margin-inline: -4px;
+  transition: transform var(--duration-fast) var(--ease-spring), background-color var(--duration-fast) ease;
+}
+
+.gooey-circle-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
+.gooey-num {
+  position: absolute;
+  font-size: 0.62rem;
+  font-weight: 800;
+  margin-top: 2px;
+}
+
+.gooey-circle-btn:hover {
+  background: rgba(22, 52, 92, 0.9);
+  transform: scale(1.06);
+}
+
+.gooey-circle-btn:active {
+  transform: scale(0.95);
+}
+
+.gooey-play-orb {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #f8fbff;
+  color: #0b1b2b;
+  box-shadow:
+    0 10px 26px rgba(0, 10, 26, 0.36),
+    inset 0 2px 3px #ffffff;
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+
+.gooey-play-orb svg {
+  width: 24px;
+  height: 24px;
+  transform: translateX(1.5px);
+}
+
+.gooey-play-orb.is-playing svg {
+  transform: none;
+}
+
+@media (hover: hover) {
+  .gooey-play-orb:hover {
+    transform: scale(1.06);
+  }
+}
+
+.gooey-play-orb:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+/* Opposite Column: Vertical Fine Hairline Meter + Slim Horizontal Curated Capsules */
+.home-mindful-rail-col {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 22px;
+  align-items: stretch;
+}
+
+.mindful-vertical-meter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 6px;
+}
+
+.mindful-meter-time {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: var(--text-shadow-soft);
+}
+
+.mindful-meter-track {
+  position: relative;
+  width: 2px;
+  flex: 1;
+  min-height: 180px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  overflow: hidden;
+}
+
+.mindful-meter-fill {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 18%;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 999px;
+  transition: height 200ms linear;
+}
+
+.home-curated-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.home-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.home-section-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 2px 12px rgba(4, 14, 30, 0.72);
+}
+
+/* Slim Horizontal Liquid Glass Capsules (No bulky box grid) */
+.mixes-stream {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mix-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 13px 16px;
+  border-radius: 22px;
+  background: var(--glass-lens-bg);
+  text-align: start;
+  cursor: pointer;
+}
+
+.mix-card:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.mix-card:active {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.mix-kicker {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.68);
+  text-shadow: var(--text-shadow-soft);
+}
+
+.mix-title {
+  font-family: var(--font-quran);
+  font-size: 1.24rem;
+  line-height: 1.22;
+  color: #ffffff;
+  text-shadow: var(--text-shadow-soft);
+}
+
+.mix-sub {
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.84);
+  line-height: 1.35;
+  text-shadow: var(--text-shadow-soft);
+}
+
+/* Compact 2x3 Crystal Surah Pills */
+.quick-droplets-ribbon {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
+.quick-droplet-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px 7px 14px;
+  border-radius: 999px;
+  background: var(--glass-lens-bg);
+  text-align: start;
+  cursor: pointer;
+}
+
+.quick-droplet-pill .surah-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.quick-droplet-pill:hover {
+  background: rgba(16, 56, 108, 0.36);
+  transform: translateY(-2px);
+}
+
+.quick-droplet-pill:active {
+  transform: scale(0.97);
+}
+
+.quick-droplet-pill .surah-num-badge {
+  width: 26px;
+  height: 26px;
+  font-size: 0.74rem;
+  border-radius: 50%;
+}
+
+.quick-droplet-pill .surah-name-ar {
+  font-size: 0.88rem;
+}
+
+.quick-droplet-pill .surah-sub {
+  font-size: 0.68rem;
+}
+
+.quick-play-arrow {
+  font-size: 0.72rem;
+  color: var(--accent-cyan);
+  opacity: 0.45;
+  transition: opacity var(--duration-fast) var(--ease-liquid), transform var(--duration-fast) var(--ease-liquid);
+}
+
+.quick-droplet-pill:hover .quick-play-arrow {
+  opacity: 1;
+  transform: translateX(-2px);
+}
+
+.empty-state--rich {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 18px;
+  grid-column: 1 / -1;
+}
+
+/* Styles Popover anchored cleanly above Player Dock */
+.style-trigger-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: var(--text-primary);
+  transition: background-color var(--duration-fast) var(--ease-liquid);
+}
+
+.style-trigger-pill:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.reciter-styles-popover {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  inset-inline-start: 0;
+  z-index: 65;
+  width: min(560px, 92vw);
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: rgba(10, 22, 38, 0.48);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  transform-origin: bottom right;
+  animation: popover-in 160ms var(--ease-liquid);
+}
+
+/* Reciter Cards Portrait + Clean Header */
+.reciter-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.reciter-card-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+/* Home Layered Motion Reciter Bio Carousel (matching visual reference card stack) */
+.home-hero-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.bio-carousel-wrap {
+  width: 100%;
+  padding-inline: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.bio-carousel-head {
+  width: min(312px, 84%);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bio-carousel-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bio-nav-btn {
+  width: 32px;
+  height: 32px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  background: rgba(12, 24, 42, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+/* Fused 5-Card 3D Portrait Coverflow (GfUOvjT-h7U + card-animation-26eef8 + 21st.dev + Envato) */
+.bio-coverflow-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(960px, 100%);
+  margin-inline: auto;
+}
+
+.reciter-bio-carousel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 274px;
+  width: 100%;
+  perspective: 1200px;
+  transform-style: preserve-3d;
+  overflow: visible;
+}
+
+.bio-card {
+  position: absolute;
+  top: 4px;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: 214px;
+  height: 254px;
+  padding: 13px 14px 12px;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  text-align: center;
+  cursor: pointer;
+  background: var(--glass-lens-bg);
+  backdrop-filter: blur(14px) saturate(185%) contrast(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(185%) contrast(1.05);
+  isolation: isolate;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    0 22px 48px rgba(0, 8, 24, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  transition:
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms ease,
+    filter 320ms ease,
+    border-color 260ms ease;
+}
+
+.bio-carousel.is-gliding .bio-card {
+  transition:
+    transform 240ms cubic-bezier(0.25, 0.9, 0.32, 1),
+    opacity 190ms ease,
+    filter 190ms ease,
+    border-color 180ms ease;
+}
+
+.bio-card.is-prev,
+.bio-card.is-next,
+.bio-card.is-far-prev,
+.bio-card.is-far-next {
+  background: var(--glass-lens-bg);
+}
+
+html.webgl2-glass-active .bio-card,
+html.webgl2-glass-active .bio-card.is-prev,
+html.webgl2-glass-active .bio-card.is-next,
+html.webgl2-glass-active .bio-card.is-far-prev,
+html.webgl2-glass-active .bio-card.is-far-next {
+  background: rgba(12, 20, 34, 0.14);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.bio-card.is-active {
+  z-index: 6;
+  opacity: 1;
+  background: var(--glass-lens-bg);
+  transform: translate3d(0, 0, 72px) scale(1);
+  border-color: rgba(255, 255, 255, 0.56);
+  box-shadow:
+    0 28px 60px rgba(0, 8, 26, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -16px 26px -14px rgba(122, 231, 255, 0.22);
+}
+
+.bio-card.is-prev {
+  z-index: 4;
+  opacity: 0.85;
+  transform: translate3d(194px, 8px, -28px) scale(0.86) rotateY(-18deg);
+}
+
+.bio-card.is-next {
+  z-index: 4;
+  opacity: 0.85;
+  transform: translate3d(-194px, 8px, -28px) scale(0.86) rotateY(18deg);
+}
+
+.bio-card.is-far-prev {
+  z-index: 2;
+  opacity: 0.48;
+  transform: translate3d(356px, 20px, -110px) scale(0.73) rotateY(-30deg);
+}
+
+.bio-card.is-far-next {
+  z-index: 2;
+  opacity: 0.48;
+  transform: translate3d(-356px, 20px, -110px) scale(0.73) rotateY(30deg);
+}
+
+.bio-card.is-hidden-left {
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(440px, 26px, -170px) scale(0.62) rotateY(-38deg);
+}
+
+.bio-card.is-hidden-right {
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-440px, 26px, -170px) scale(0.62) rotateY(38deg);
+}
+
+.bio-card-portrait-ring {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(135deg, rgba(122, 231, 255, 0.72), rgba(255, 255, 255, 0.25));
+  box-shadow: 0 10px 26px rgba(0, 10, 26, 0.42);
+  flex-shrink: 0;
+}
+
+.reciter-avatar--coverflow {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+
+.bio-card-titles {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+}
+
+.bio-card-name {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #ffffff;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bio-card-role {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--accent-cyan);
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bio-card-text {
+  font-size: 0.72rem;
+  line-height: 1.48;
+  color: rgba(255, 255, 255, 0.84);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bio-card-cta-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(10px);
+}
+
+.bio-card.is-active .bio-card-cta-pill {
+  background: rgba(255, 255, 255, 0.92);
+  color: #09131e;
+  border-color: #ffffff;
+}
+
+.coverflow-controls-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(12, 22, 38, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(16px);
+}
+
+.coverflow-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.coverflow-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  transition: width 240ms var(--ease-spring), background-color 200ms ease;
+}
+
+.coverflow-dot.active {
+  width: 22px;
+  background: #ffffff;
+}
+
+.coverflow-counter {
+  font-size: 0.73rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.8);
+  padding-inline-start: 4px;
+}
+
+@media (max-width: 980px), (max-height: 700px) {
+  .home-hero-title {
+    font-size: clamp(2rem, 3.4vw, 2.75rem);
+  }
+  .reciter-bio-carousel {
+    height: 222px;
+  }
+  .bio-card {
+    width: 186px;
+    height: 214px;
+    padding: 10px 12px;
+    gap: 5px;
+  }
+  .bio-card-portrait-ring {
+    width: 64px;
+    height: 64px;
+  }
+  .bio-card.is-prev {
+    transform: translate3d(150px, 6px, -28px) scale(0.84) rotateY(-18deg);
+  }
+  .bio-card.is-next {
+    transform: translate3d(-150px, 6px, -28px) scale(0.84) rotateY(18deg);
+  }
+  .bio-card.is-far-prev {
+    transform: translate3d(268px, 16px, -110px) scale(0.7) rotateY(-28deg);
+  }
+  .bio-card.is-far-next {
+    transform: translate3d(-268px, 16px, -110px) scale(0.7) rotateY(28deg);
+  }
+}
+
+/* Prayer Times Wheel Timeline Clock (wheel-timeline.webflow.io aesthetic) */
+.prayer-next-pill {
+  font-size: 0.76rem;
+  gap: 6px;
+}
+
+.prayer-wheel-viewport {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  flex: 1;
+  min-height: 0;
+  padding: 6px 10px 14px;
+}
+
+.prayer-wheel-stage {
+  position: relative;
+  width: min(680px, 100%);
+  height: 325px;
+  border-radius: 340px 340px 26px 26px;
+  background:
+    radial-gradient(circle at 50% 96%, rgba(122, 231, 255, 0.14), rgba(8, 16, 28, 0.72) 68%),
+    radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 22px 46px rgba(0, 8, 22, 0.42);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.prayer-wheel-ring {
+  position: absolute;
+  left: 50%;
+  top: 48px;
+  width: 540px;
+  height: 540px;
+  margin-left: -270px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  transform: rotate(var(--wheel-deg, 0deg));
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.prayer-wheel-node {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--node-deg, 0deg));
+  pointer-events: auto;
+}
+
+.prayer-wheel-node-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  transform: translate(-50%, -278px);
+  color: rgba(255, 255, 255, 0.68);
+  cursor: pointer;
+  transition: color 220ms ease, transform 220ms var(--ease-spring);
+}
+
+.prayer-wheel-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.38);
+  border: 2px solid rgba(10, 20, 34, 0.85);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
+  transition: background-color 220ms ease, transform 220ms var(--ease-spring);
+}
+
+.prayer-wheel-node.active .prayer-wheel-node-btn {
+  color: var(--accent-cyan);
+}
+
+.prayer-wheel-node.active .prayer-wheel-dot {
+  background: var(--accent-cyan);
+  box-shadow: 0 0 16px rgba(122, 231, 255, 0.85);
+  transform: scale(1.25);
+}
+
+.prayer-wheel-node.is-next .prayer-wheel-node-btn::after {
+  content: "";
+  width: 2px;
+  height: 36px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--accent-cyan), transparent);
+}
+
+.prayer-wheel-node-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.prayer-wheel-node-time {
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.prayer-wheel-center {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 28px 26px;
+  text-align: center;
+}
+
+.prayer-wheel-center::before {
+  content: "";
+  width: 2px;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(122, 231, 255, 0.92), rgba(122, 231, 255, 0.1));
+}
+
+.prayer-wheel-label {
+  font-family: var(--font-quran);
+  font-size: 2rem;
+  line-height: 1.1;
+  color: #ffffff;
+}
+
+.prayer-wheel-time {
+  font-size: 1.45rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-cyan);
+}
+
+.prayer-wheel-delta {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.prayer-wheel-note {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.prayer-quick-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.prayer-strip-pill {
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 15px;
+  border-radius: 16px;
+}
+
+.prayer-strip-pill.is-next-prayer {
+  border-color: rgba(122, 231, 255, 0.65);
+}
+
+/* Friday Kahf Banner + Settings 5-Category Pills */
+.friday-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 20px;
+}
+
+.friday-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.82rem;
+}
+
+.friday-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-mini-select {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+}
+
+.hifz-mastery-bar {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.reciter-styles-popover .reciter-styles-bar {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
+/* Smooth UI Entrance & Micro-Interactions Everywhere */
+.home-panel:not(.hidden),
+.reader-panel:not(.hidden),
+.feature-panel:not(.hidden) {
+  animation: panel-enter 360ms var(--ease-liquid);
+}
+
+.modal-backdrop:not(.hidden) .modal-sheet {
+  animation: modal-enter 320ms var(--ease-liquid);
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.surah-item,
+.wird-card,
+.variant-chip,
+.reciter-card,
+.ambient-row {
+  transition:
+    transform 240ms var(--ease-spring),
+    background-color 200ms var(--ease-liquid),
+    border-color 200ms var(--ease-liquid);
+}
+
+.reciter-card:hover,
+.wird-card:hover {
+  transform: translateY(-2px) scale(1.01);
+}
+
+.player-card.is-radio-mode .style-trigger-pill,
+.player-card.is-radio-mode .reciter-styles-popover {
+  display: none !important;
+}
+
+/* Optional 7 Themes Swatch Selector */
+.theme-swatches-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.theme-swatch-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 7px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+
+.theme-swatch-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+}
+
+.theme-swatch-btn.active {
+  border-color: var(--accent-gold);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(252, 211, 77, 0.35);
+}
+
+.theme-swatch-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.48);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.3);
+}
+
+/* Media filter segmented row (Photos & Videos / Videos Only / Photos Only) */
+.bg-media-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Sync fine-tuning controls (Settings & optional Zen quick pill) */
+.sync-nudge-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sync-nudge-btn {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 0.73rem;
+}
+
+.zen-sync-toolbar {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 62;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(8, 16, 30, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(16px);
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.9);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+
+.app-shell.zen-mode.has-zen-sync-bar .zen-sync-toolbar {
+  opacity: 0.88;
+  pointer-events: auto;
+}
+
+.app-shell.zen-mode.has-zen-sync-bar .zen-sync-toolbar:hover {
+  opacity: 1;
+}
+
+/* Optional Breathing Zen Focus Aura (toggleable ON/OFF) */
+@keyframes uns-zen-breathe {
+  0%, 100% {
+    box-shadow: 0 24px 70px rgba(0, 8, 22, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.24);
+  }
+  50% {
+    box-shadow: 0 28px 90px rgba(122, 231, 255, 0.22), 0 0 38px rgba(252, 211, 77, 0.14);
+  }
+}
+
+html.breathing-focus-active .fullscreen-ayah-card,
+html.breathing-focus-active .play-btn-main.playing {
+  animation: uns-zen-breathe 6.2s ease-in-out infinite;
+}
+
+/* Subtle Ayah / Surah Progress Hairline Ribbon on Player Dock */
+.ayah-progress-strip {
+  position: absolute;
+  inset-inline: 18px;
+  top: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ayah-progress-strip-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(122, 231, 255, 0.8), rgba(252, 211, 77, 0.85));
+  transition: width 260ms ease;
+}
+
+html.no-progress-ring .ayah-progress-strip {
+  display: none !important;
+}
+
+/* Uns Sanctuary Ambient Lock / Screen Overlay (in-app lockscreen companion) */
+.ambient-lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 28px;
+  background: rgba(4, 10, 20, 0.34);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  text-align: center;
+  transition: opacity 280ms ease;
+}
+
+.ambient-lock-clock {
+  font-size: clamp(3.2rem, 8vw, 5.4rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  text-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+.ambient-lock-date {
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.84);
+  font-weight: 600;
+}
+
+.ambient-lock-card {
+  width: min(560px, 92vw);
+  padding: 18px 22px;
+  border-radius: 26px;
+  background: rgba(8, 18, 34, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(22px) saturate(165%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ambient-lock-ayah {
+  font-family: var(--font-quran);
+  font-size: 1.45rem;
+  line-height: 2;
+  color: #ffffff;
+}
+
+.ambient-lock-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.ambient-lock-controls {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+@media (max-width: 680px) {
+  .theme-swatches-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

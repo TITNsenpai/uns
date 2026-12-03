@@ -1,0 +1,710 @@
+/* Detached Floating Liquid Glass Player Capsule */
+.player-card {
+  --audio-energy: 0;
+  position: relative;
+  z-index: 55;
+  width: min(1090px, calc(100vw - 28px));
+  margin: 0 auto;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: var(--glass-lens-bg);
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.play-btn-main {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--cta-surface);
+  color: var(--cta-ink);
+  box-shadow: 0 5px 16px rgba(0, 12, 30, 0.3);
+  transition: transform var(--duration-fast) var(--ease-spring), background-color var(--duration-fast) var(--ease-liquid);
+}
+
+#play-icon {
+  transform: translateX(1.5px);
+}
+
+.play-btn-main.is-loading::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #ffffff;
+  animation: spin 750ms linear infinite;
+  pointer-events: none;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.audio-visualizer-canvas {
+  display: none;
+}
+
+.player-dock-grid {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(225px, 1fr) minmax(310px, 1.35fr) minmax(295px, 1.15fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.player-track-info {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.surah-art-badge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  overflow: visible;
+  background: rgba(12, 18, 28, 0.56);
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transform: scale(calc(1 + 0.04 * var(--audio-energy)));
+  transition: transform 140ms var(--ease-spring), border-color 180ms ease;
+  flex-shrink: 0;
+}
+
+.surah-art-badge:hover {
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+.surah-art-number {
+  position: absolute;
+  bottom: -3px;
+  inset-inline-end: -4px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(8, 16, 30, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 2px 8px rgba(0, 6, 18, 0.56);
+  font-family: var(--font-quran);
+  font-size: 0.7rem;
+  line-height: 1;
+  z-index: 2;
+}
+
+.reciter-avatar {
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.reciter-avatar--xs {
+  width: 24px;
+  height: 24px;
+}
+
+.reciter-avatar--dock {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: block;
+  border: none;
+}
+
+.reciter-avatar--card {
+  width: 44px;
+  height: 44px;
+}
+
+.player-surah-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-align: start;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-liquid);
+}
+
+.player-surah-btn:hover {
+  color: var(--accent-cyan);
+}
+
+.player-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.player-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.player-surah-name {
+  font-size: 0.96rem;
+  font-weight: 700;
+  text-shadow: var(--text-shadow-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.player-reciter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.player-reciter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  text-align: start;
+  min-width: 0;
+  transition: color var(--duration-fast) var(--ease-liquid);
+}
+
+.player-reciter-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-reciter-btn:hover {
+  color: var(--accent-cyan);
+}
+
+.player-reciter-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.player-center-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.player-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.player-right-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: nowrap;
+}
+
+.time-label {
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  min-width: 38px;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: center;
+}
+
+.liquid-slider {
+  --slider-pct: 0%;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to left,
+    rgba(255, 255, 255, 0.92) var(--slider-pct),
+    rgba(255, 255, 255, 0.22) var(--slider-pct)
+  );
+  cursor: pointer;
+  transition: height 140ms ease;
+}
+
+@media (hover: hover) {
+  .liquid-slider:hover {
+    height: 6px;
+  }
+}
+
+.liquid-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.42);
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+
+.liquid-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+.liquid-slider--volume {
+  width: 62px;
+}
+
+.transport-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.dock-gooey-cluster {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  filter: url(#gooey-liquid-bridge);
+}
+
+.dock-gooey-orb-side {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(12, 28, 52, 0.84);
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.36);
+  color: rgba(255, 255, 255, 0.94);
+  margin-inline: -3px;
+  transition: transform var(--duration-fast) var(--ease-spring), background-color var(--duration-fast) ease;
+}
+
+.dock-gooey-orb-side svg {
+  width: 18px;
+  height: 18px;
+}
+
+.dock-gooey-orb-side:hover {
+  background: rgba(22, 52, 92, 0.94);
+  transform: scale(1.06);
+}
+
+.dock-gooey-orb-side:active {
+  transform: scale(0.95);
+}
+
+.dock-circle-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(18, 34, 58, 0.46);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.28);
+}
+
+.play-btn-main {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  padding: 0;
+  margin-inline: -2px;
+  border-radius: 50%;
+  background: #f8fbff;
+  color: #0b1b2b;
+  box-shadow:
+    0 10px 26px rgba(0, 10, 26, 0.38),
+    inset 0 2px 3px #ffffff;
+  transition: transform var(--duration-fast) var(--ease-spring), background-color var(--duration-fast) var(--ease-liquid);
+}
+
+.radio-icon-btn.active {
+  background: rgba(251, 113, 133, 0.26);
+  border-color: rgba(251, 113, 133, 0.72);
+  color: #ffe4e6;
+}
+
+.radio-icon-btn .radio-live-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  opacity: 0;
+}
+
+.radio-icon-btn.active .radio-live-dot {
+  opacity: 1;
+}
+
+.sleep-mini-badge {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--cta-surface);
+  color: var(--cta-ink);
+  font-size: 0.62rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Floating Liquid Glass Dock Popovers (Zero Overlap with Ayah Subtitle Bar) */
+.app-shell.has-dock-popover .ayah-subtitle-bar {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform: translateY(6px);
+  transition-duration: 90ms !important;
+}
+
+.dock-popover {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  z-index: 70;
+  padding: 14px 16px;
+  border-radius: 24px;
+  background: rgba(8, 18, 32, 0.74);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 22px 54px rgba(0, 8, 20, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  animation: popover-in 170ms var(--ease-liquid);
+}
+
+.dock-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.dock-popover-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.surah-picker-popover {
+  inset-inline-start: 0;
+  width: min(560px, 92vw);
+}
+
+.dock-mini-search {
+  max-width: 210px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+
+.dock-surah-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 270px;
+  overflow-y: auto;
+  padding-inline-end: 4px;
+}
+
+.dock-surah-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.8rem;
+  text-align: start;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.dock-surah-chip:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.dock-surah-chip.active {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.58);
+}
+
+.ambient-popover {
+  inset-inline-end: 0;
+  width: min(640px, 92vw);
+}
+
+.ambient-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.ambient-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.ambient-card.is-active {
+  background: rgba(122, 231, 255, 0.14);
+  border-color: rgba(122, 231, 255, 0.45);
+}
+
+.ambient-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.sleep-popover {
+  inset-inline-end: 40px;
+  width: min(360px, 90vw);
+}
+
+.sleep-pills-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (hover: hover) {
+  .play-btn-main:hover {
+    transform: scale(1.06);
+    background: #ffffff;
+  }
+}
+
+.play-btn-main:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.play-btn-main svg {
+  width: 19px;
+  height: 19px;
+}
+
+.volume-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.player-dock-pill {
+  min-height: 30px;
+  padding: 4px 11px;
+  font-size: 0.74rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.reciter-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--hairline);
+  text-align: start;
+  transition: background-color var(--duration-fast) var(--ease-liquid), border-color var(--duration-fast) var(--ease-liquid);
+}
+
+@media (hover: hover) {
+  .reciter-option:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: var(--hairline-strong);
+  }
+}
+
+.reciter-option.active {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.46);
+}
+
+.reciter-name {
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.reciter-style {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.download-badge {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--accent-emerald);
+}
+
+.download-popover {
+  inset-inline-end: 0;
+  width: min(440px, 92vw);
+}
+
+.dl-dir-pill {
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: ltr;
+  text-align: left;
+  margin-bottom: 8px;
+}
+
+.dl-current-card {
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dl-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dl-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.dl-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7ae7ff, #6ee7b7);
+  transition: width 140ms linear;
+}
+
+.dl-surah-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 215px;
+  overflow-y: auto;
+  padding-inline-end: 4px;
+}
+
+.dl-surah-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.khatma-custom-input {
+  width: 96px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 1020px) {
+  .player-card {
+    width: calc(100vw - 24px);
+    padding: 8px 14px;
+    border-radius: 34px;
+  }
+  .player-dock-grid {
+    grid-template-columns: minmax(175px, 0.9fr) minmax(255px, 1.25fr) minmax(245px, 1.1fr);
+    gap: 6px;
+  }
+  .dock-circle-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .dock-gooey-orb-side {
+    width: 31px;
+    height: 31px;
+  }
+  .play-btn-main {
+    width: 42px;
+    height: 42px;
+  }
+  .liquid-slider--volume {
+    width: 44px;
+  }
+  .player-right-tools {
+    gap: 4px;
+  }
+}

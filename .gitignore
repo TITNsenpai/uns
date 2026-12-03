@@ -1,3 +1,18 @@
-/target
-/dist
-*.part
+# Rust / Tauri
+target/
+src-tauri/target/
+installer/src-tauri/target/
+Cargo.lock
+
+# Node
+node_modules/
+npm-debug.log*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+Uns-Setup-Windows-x64.exe
+.vscode/*
+!.vscode/extensions.json

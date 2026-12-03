@@ -1,0 +1,1205 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>أُنس | Uns</title>
+    <link rel="stylesheet" href="css/vars.css" />
+    <link rel="stylesheet" href="css/glass.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/sidebar.css" />
+    <link rel="stylesheet" href="css/reader.css" />
+    <link rel="stylesheet" href="css/player.css" />
+    <link rel="stylesheet" href="css/features.css" />
+    <link rel="stylesheet" href="css/themes.css" />
+    <script type="module" src="js/main.js" defer></script>
+  </head>
+
+  <body>
+    <div class="bg-stage" aria-hidden="true">
+      <img
+        id="app-bg-img"
+        class="bg-stage-img"
+        src="assets/backgrounds/mountains.jpg"
+        alt=""
+      />
+      <video
+        id="app-bg-video"
+        class="bg-stage-img hidden"
+        autoplay
+        loop
+        muted
+        playsinline
+      ></video>
+      <canvas id="webgl-glass-canvas" class="webgl-glass-canvas" aria-hidden="true"></canvas>
+      <div class="bg-stage-scrim"></div>
+    </div>
+
+    <!-- SVG Optical Filters: Gooey Liquid Merge for Mindfulness Transport Droplets -->
+    <svg width="0" height="0" style="position:fixed;pointer-events:none;z-index:-1" aria-hidden="true">
+      <defs>
+        <filter id="gooey-liquid-bridge">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
+          <feColorMatrix
+            in="blur"
+            mode="matrix"
+            values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"
+            result="goo"
+          />
+          <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+        </filter>
+      </defs>
+    </svg>
+
+    <div id="app-shell" class="app-shell">
+      <!-- Floating visionOS-style Vertical Glass Ornament Rail (Icons only, centered right in RTL) -->
+      <nav
+        class="glass-panel nav-ornament"
+        data-liquid-lens
+        data-lens-bezel="18"
+        aria-label="التنقل الرئيسي"
+      >
+        <div class="ornament-brand" title="أُنس">أُنس</div>
+
+        <button id="mode-home-btn" class="ornament-btn active" type="button" data-tooltip="الرئيسية والمختارات" aria-label="الرئيسية">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
+          </svg>
+        </button>
+
+        <button id="mode-reader-btn" class="ornament-btn" type="button" data-tooltip="المصحف الشريف والقراءة الحرة" aria-label="المصحف">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+          </svg>
+        </button>
+
+        <button id="toggle-sidebar-btn" class="ornament-btn" type="button" data-tooltip="فهرس السور الـ ١١٤ والبحث" aria-label="السور والبحث">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+        </button>
+
+        <button id="mode-khatma-btn" class="ornament-btn" type="button" data-tooltip="خطة الختمة اليومية" aria-label="الختمة">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="3" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+        </button>
+
+        <button id="mode-hifz-btn" class="ornament-btn" type="button" data-tooltip="مُدرّب الحفظ والمراجعة" aria-label="الحفظ">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+        </button>
+
+        <button id="mode-prayer-btn" class="ornament-btn" type="button" data-tooltip="مواعيد الصلوات — ساعة الأفق" aria-label="مواعيد الصلوات">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <polyline class="clock-hands" points="12 7 12 12 15.5 13.5" />
+          </svg>
+        </button>
+
+        <span class="ornament-sep" aria-hidden="true"></span>
+
+        <button
+          id="open-settings-btn"
+          class="ornament-btn"
+          type="button"
+          data-tooltip="الإعدادات والمظهر والخلفيات"
+          aria-label="الإعدادات"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+          </svg>
+        </button>
+      </nav>
+
+      <!-- Minimal Floating Glass Top Capsule (No clutter, Reciter Quick Switch & F11 Focus) -->
+      <header class="topbar" aria-label="شريط التحكم العلوي">
+        <div class="glass-panel topbar-capsule" data-liquid-lens data-lens-bezel="16">
+          <button
+            id="open-reciters-btn"
+            class="capsule-action"
+            type="button"
+            data-tooltip="اختيار القارئ ونوع القراءة"
+          >
+            <img id="topbar-reciter-avatar" class="reciter-avatar reciter-avatar--xs" src="assets/reciters/husary.jpg" alt="" />
+            <span id="topbar-reciter-name">محمود خليل الحصري</span>
+          </button>
+
+          <span class="capsule-sep" aria-hidden="true"></span>
+
+          <div class="island-pins" aria-label="تثبيت سريع">
+            <button class="rail-pin-btn" data-pin-surah="18" type="button" data-tooltip="سورة الكهف">١٨</button>
+            <button class="rail-pin-btn" data-pin-surah="36" type="button" data-tooltip="سورة يس">٣٦</button>
+            <button class="rail-pin-btn" data-pin-surah="55" type="button" data-tooltip="سورة الرحمن">٥٥</button>
+          </div>
+
+          <span class="capsule-sep" aria-hidden="true"></span>
+
+          <button id="prayer-next-pill" class="capsule-action prayer-next-pill" type="button" data-tooltip="فتح ساعة مواعيد الصلوات">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+              <circle cx="12" cy="12" r="9" />
+              <polyline points="12 7 12 12 15 13.5" />
+            </svg>
+            <span id="prayer-next-label">مواعيد الصلاة</span>
+          </button>
+        </div>
+
+        <button
+          id="zen-mode-btn"
+          class="glass-panel glass-icon-btn"
+          data-liquid-lens
+          data-lens-bezel="14"
+          type="button"
+          data-tooltip="وضع الشاشة الكاملة (F11)"
+          aria-label="وضع الشاشة الكاملة"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+            <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+            <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+            <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+          </svg>
+          <span class="zen-btn-label">خروج (F11)</span>
+        </button>
+      </header>
+
+      <div class="workspace-row">
+        <!-- Floating Overlay Surahs Lens Drawer -->
+        <aside class="glass-panel glass-panel--elevated sidebar-panel" data-liquid-lens data-lens-bezel="22" aria-label="فهرس السور والمفضلة">
+          <div class="sidebar-tabs" role="tablist">
+            <button
+              id="tab-all-surahs"
+              class="sidebar-tab active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+            >
+              السور (١١٤)
+            </button>
+            <button
+              id="tab-favorites"
+              class="sidebar-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+            >
+              المفضلة
+            </button>
+            <button
+              id="tab-playlists"
+              class="sidebar-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+            >
+              القوائم
+            </button>
+          </div>
+
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              id="surah-search"
+              class="search-input"
+              type="search"
+              placeholder="ابحث عن سورة أو آية..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div id="surah-list" class="surah-list" role="list"></div>
+        </aside>
+
+        <!-- Full-Canvas Spatial Stage -->
+        <main class="main-workspace">
+          <!-- View 0: Centered 3D Coverflow Sanctuary (Surah/Reciter Hero Center + 5-Card 3D Reciter Coverflow) -->
+          <section id="home-panel" class="home-panel" aria-label="الرئيسية والقراء">
+            <div class="home-centered-stage">
+              <div class="home-hero-header home-hero-header--centered">
+                <span class="glass-panel mindful-tag-pill" data-liquid-lens data-lens-bezel="12">خشوع وتدبّر</span>
+                <h1 id="home-hero-title" class="home-hero-title">سُورَةُ ٱلْفَاتِحَةِ</h1>
+                <div id="home-hero-sub" class="home-hero-sub">محمود خليل الحصري — حفص عن عاصم - مرتل</div>
+              </div>
+
+              <div id="friday-kahf-banner" class="glass-panel friday-banner friday-banner--centered hidden" data-liquid-lens data-lens-bezel="18">
+                <div class="friday-banner-copy">
+                  <b>سنن يوم الجمعة</b>
+                  <span>سورة الكهف — نور ما بين الجمعتين</span>
+                </div>
+                <div class="friday-banner-actions">
+                  <button id="friday-listen-btn" class="glass-pill glass-pill--cta" type="button">استمع</button>
+                  <button id="friday-read-btn" class="glass-pill" type="button">اقرأ</button>
+                </div>
+              </div>
+
+              <!-- Fused 3D Coverflow Stage: Horizontal 5-card arc + depth-of-field + tall Liquid Glass portrait cards -->
+              <div class="bio-coverflow-wrap" aria-label="كروت القراء التفاعلية">
+                <div id="reciter-bio-carousel" class="reciter-bio-carousel"></div>
+                <div class="coverflow-controls-bar">
+                  <button id="bio-prev-btn" class="glass-icon-btn bio-nav-btn" type="button" data-tooltip="القارئ السابق" aria-label="القارئ السابق">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="m9 18 6-6-6-6"/></svg>
+                  </button>
+                  <div id="bio-coverflow-dots" class="coverflow-dots" aria-label="مؤشر الكروت"></div>
+                  <span id="bio-coverflow-counter" class="coverflow-counter">٠١ / ٢٠</span>
+                  <button id="bio-next-btn" class="glass-icon-btn bio-nav-btn" type="button" data-tooltip="القارئ التالي" aria-label="القارئ التالي">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="m15 18-6-6 6-6"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- View 1: Mushaf Reader -->
+          <section id="reader-panel" class="glass-panel reader-panel hidden" data-liquid-lens data-lens-bezel="22" aria-label="قارئ القرآن الكريم">
+          <div class="reader-header">
+            <div class="reader-surah-info">
+              <h1 id="reader-surah-title" class="reader-surah-title">سُورَةُ ٱلْفَاتِحَةِ</h1>
+              <span id="reader-surah-meta" class="reader-surah-meta">مكية • ٧ آيات</span>
+              <span id="sync-status-pill" class="sync-pill hidden">تزامن كلمة بكلمة</span>
+            </div>
+
+            <div class="reader-tools">
+              <button
+                id="add-to-playlist-btn"
+                class="glass-pill"
+                type="button"
+                title="إضافة السورة إلى قائمة استماع"
+              >
+                <span>+ قائمة</span>
+              </button>
+              <button
+                id="toggle-view-mode-btn"
+                class="glass-pill"
+                type="button"
+                title="تبديل نمط القراءة"
+              >
+                <span id="view-mode-label">صفحة متصلة</span>
+              </button>
+              <button
+                id="font-dec-btn"
+                class="glass-icon-btn"
+                type="button"
+                title="تصغير الخط"
+                aria-label="تصغير الخط"
+              >
+                <span>أ-</span>
+              </button>
+              <button
+                id="font-inc-btn"
+                class="glass-icon-btn"
+                type="button"
+                title="تكبير الخط"
+                aria-label="تكبير الخط"
+              >
+                <span>أ+</span>
+              </button>
+              <button
+                id="reader-fav-btn"
+                class="glass-icon-btn"
+                type="button"
+                title="إضافة للمفضلة"
+                aria-label="إضافة للمفضلة"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="reader-scroll" class="reader-scroll">
+            <div class="mushaf-container">
+              <div id="bismillah-banner" class="bismillah-banner">
+                بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+              </div>
+              <div id="ayahs-flow" class="ayahs-flow"></div>
+              <div class="reader-nav-footer">
+                <button id="reader-prev-btn" class="glass-pill" type="button">
+                  السورة السابقة
+                </button>
+                <span class="brand-subtitle">تصفح السور بحرية أو اضغط على أي آية للتفسير أو التلاوة</span>
+                <button id="reader-next-btn" class="glass-pill" type="button">
+                  السورة التالية
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            id="reader-return-btn"
+            class="glass-pill glass-pill--cta reader-return-btn hidden"
+            type="button"
+            data-tooltip="الانتقال إلى الآية التي يتلوها القارئ الآن"
+          >
+            العودة لموضع القارئ ↺
+          </button>
+        </section>
+
+        <!-- View 2: Khatma Planner -->
+        <section id="khatma-panel" class="glass-panel feature-panel hidden" data-liquid-lens data-lens-bezel="22" aria-label="خطة الختمة">
+          <div class="reader-header">
+            <div class="reader-surah-info">
+              <h2 class="reader-surah-title">خطة الختمة اليومية</h2>
+              <span id="khatma-progress-meta" class="reader-surah-meta">قسّم المصحف على عدد الأيام المناسب لك</span>
+            </div>
+            <div class="reader-tools">
+              <select id="khatma-days-select" class="glass-select" aria-label="عدد أيام الختمة">
+                <option value="3">٣ أيام</option>
+                <option value="7">٧ أيام</option>
+                <option value="10">١٠ أيام</option>
+                <option value="15">١٥ يوم</option>
+                <option value="20">٢٠ يوم</option>
+                <option value="30" selected>٣٠ يوم</option>
+                <option value="60">٦٠ يوم</option>
+                <option value="90">٣ شهور</option>
+                <option value="365">سنة كاملة</option>
+              </select>
+              <input id="khatma-custom-days" class="glass-number khatma-custom-input" type="number" min="1" max="1000" placeholder="أيام مخصصة" title="أو اكتب عدد أيام مخصص" />
+              <select id="khatma-mode-select" class="glass-select" aria-label="طريقة الختمة">
+                <option value="listen" selected>استماع</option>
+                <option value="read">قراءة</option>
+              </select>
+              <button id="khatma-start-btn" class="glass-pill glass-pill--cta" type="button">
+                إنشاء / تجديد الخطة
+              </button>
+            </div>
+          </div>
+          <div id="khatma-content" class="wird-list"></div>
+        </section>
+
+        <!-- View 3: Hifz (Memorization) Trainer -->
+        <section id="hifz-panel" class="glass-panel feature-panel hidden" data-liquid-lens data-lens-bezel="22" aria-label="مُحفّظ القرآن">
+          <div class="reader-header">
+            <div class="reader-surah-info">
+              <h2 class="reader-surah-title">مُدرّب الحفظ والمراجعة</h2>
+              <span class="reader-surah-meta">يتطلب قارئًا يدعم توقيت الآيات لتكرار كل آية بدقة</span>
+            </div>
+          </div>
+
+          <div class="feature-grid">
+            <div class="glass-subcard">
+              <label for="hifz-surah-select">السورة</label>
+              <select id="hifz-surah-select" class="glass-select"></select>
+            </div>
+            <div class="glass-subcard">
+              <label for="hifz-from-input">من آية / إلى آية</label>
+              <div class="topbar-group">
+                <input id="hifz-from-input" class="glass-number" type="number" min="1" value="1" />
+                <span>إلى</span>
+                <input id="hifz-to-input" class="glass-number" type="number" min="1" value="7" />
+              </div>
+            </div>
+            <div class="glass-subcard">
+              <label for="hifz-repeat-select">تكرار كل آية &amp; سكتة الترديد</label>
+              <div class="topbar-group">
+                <select id="hifz-repeat-select" class="glass-select">
+                  <option value="1">مرة</option>
+                  <option value="3" selected>٣ مرات</option>
+                  <option value="5">٥ مرات</option>
+                  <option value="7">٧ مرات</option>
+                  <option value="10">١٠ مرات</option>
+                </select>
+                <select id="hifz-pause-select" class="glass-select">
+                  <option value="0">بدون سكتة</option>
+                  <option value="2" selected>سكتة ٢ث</option>
+                  <option value="4">سكتة ٤ث</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="topbar-group" style="flex-wrap: wrap;">
+            <button id="hifz-start-btn" class="glass-pill glass-pill--cta" type="button">ابدأ جلسة الحفظ</button>
+            <button id="hifz-stop-btn" class="glass-pill hidden" type="button">إيقاف الحفظ</button>
+            <button id="hifz-hide-btn" class="glass-pill" type="button">اختبار: إخفاء النص</button>
+            <button id="hifz-mark-mem-btn" class="glass-pill" type="button" data-tooltip="تسجيل الآيات المختارة في سجل المحفوظات">✓ حفظت هذا المقطع</button>
+            <button id="hifz-download-surah-btn" class="glass-pill" type="button" data-tooltip="تحميل السورة الحالية للاستماع بدون إنترنت">⬇ حمّل السورة</button>
+            <div class="topbar-group" style="gap: 4px;" aria-label="سرعة القراءة في التحفيظ">
+              <button class="glass-pill hifz-speed-pill" data-hifz-speed="0.75" type="button">0.75x</button>
+              <button class="glass-pill hifz-speed-pill active" data-hifz-speed="1" type="button">1x</button>
+              <button class="glass-pill hifz-speed-pill" data-hifz-speed="1.25" type="button">1.25x</button>
+            </div>
+          </div>
+
+          <div id="hifz-mastery-bar" class="glass-subcard hifz-mastery-bar"></div>
+
+          <div class="hifz-stage-box">
+            <div id="hifz-status-badge" class="brand-subtitle">اختر المقطع واضغط «ابدأ جلسة الحفظ»</div>
+            <div id="hifz-ayah-preview" class="hifz-ayah-preview">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+          </div>
+        </section>
+
+        <!-- View 4: Prayer Times Wheel Timeline Clock -->
+        <section id="prayer-panel" class="glass-panel feature-panel prayer-panel hidden" data-liquid-lens data-lens-bezel="22" aria-label="ساعة مواعيد الصلوات">
+          <div class="reader-header">
+            <div class="reader-surah-info">
+              <h2 class="reader-surah-title">مواعيد الصلوات</h2>
+              <span id="prayer-date-meta" class="reader-surah-meta">ساعة الأفق اليومية</span>
+            </div>
+            <div class="reader-tools">
+              <select id="prayer-city-select" class="glass-select" aria-label="اختر المدينة"></select>
+              <span id="prayer-live-clock" class="glass-pill prayer-live-clock">--:--</span>
+            </div>
+          </div>
+
+          <div class="prayer-wheel-viewport">
+            <div class="prayer-wheel-stage">
+              <div id="prayer-wheel-ring" class="prayer-wheel-ring" aria-label="قرص مواعيد الصلوات الدوّار"></div>
+              <div class="prayer-wheel-center">
+                <div id="prayer-wheel-label" class="prayer-wheel-label">العصر</div>
+                <div id="prayer-wheel-time" class="prayer-wheel-time">٠٣:١٥ م</div>
+                <div id="prayer-wheel-delta" class="prayer-wheel-delta">الصلاة التالية بعد ساعة و١٢ دقيقة</div>
+                <div id="prayer-wheel-note" class="prayer-wheel-note">الصلاة الوسطى وأذكار المساء</div>
+              </div>
+            </div>
+
+            <div id="prayer-quick-strip" class="prayer-quick-strip" aria-label="جميع الصلوات"></div>
+          </div>
+        </section>
+
+          <!-- Live Synced Ayah Subtitle Strip -->
+          <div id="ayah-subtitle-bar" class="glass-panel ayah-subtitle-bar hidden"></div>
+        </main>
+      </div>
+
+      <!-- Unified Floating Liquid Glass Player Capsule -->
+      <section
+        id="player-card"
+        class="glass-panel player-card"
+        data-liquid-lens
+        data-lens-bezel="24"
+        aria-label="مشغل التلاوة الصوتي"
+      >
+        <div class="ayah-progress-strip" aria-hidden="true">
+          <div id="ayah-progress-strip-fill" class="ayah-progress-strip-fill"></div>
+        </div>
+        <canvas id="audio-visualizer-canvas" class="audio-visualizer-canvas" aria-hidden="true"></canvas>
+
+        <!-- Floating Popover 1: Reading Styles of Active Reciter -->
+        <div id="reciter-styles-popover" class="glass-panel glass-panel--elevated dock-popover reciter-styles-popover hidden" data-liquid-lens data-lens-bezel="20">
+          <div id="reciter-styles-bar" class="reciter-styles-bar hidden" aria-label="أنواع قراءة القارئ"></div>
+        </div>
+
+        <!-- Floating Popover 2: Quick Surah Picker above Player Dock -->
+        <div id="surah-picker-popover" class="glass-panel glass-panel--elevated dock-popover surah-picker-popover hidden" data-liquid-lens data-lens-bezel="20">
+          <div class="dock-popover-head">
+            <span class="dock-popover-title">اختيار سريع للسورة</span>
+            <input id="dock-surah-search" class="search-input dock-mini-search" type="search" placeholder="ابحث عن سورة..." autocomplete="off" />
+          </div>
+          <div id="dock-surah-grid" class="dock-surah-grid"></div>
+        </div>
+
+        <!-- Floating Popover 3: 12 Real Nature Ambient Sound Cards -->
+        <div id="ambient-popover" class="glass-panel glass-panel--elevated dock-popover ambient-popover hidden" data-liquid-lens data-lens-bezel="20">
+          <div class="dock-popover-head">
+            <span class="dock-popover-title">أصوات الطبيعة الهادئة (تسجيلات حقيقية)</span>
+            <button id="ambient-stop-all-btn" class="glass-pill settings-pill" type="button">إيقاف الكل</button>
+          </div>
+          <div id="ambient-cards-grid" class="ambient-cards-grid"></div>
+        </div>
+
+        <!-- Floating Popover 4: Sleep Timer Presets with Gentle Fade-Out -->
+        <div id="sleep-popover" class="glass-panel glass-panel--elevated dock-popover sleep-popover hidden" data-liquid-lens data-lens-bezel="20">
+          <div class="dock-popover-head">
+            <span class="dock-popover-title">مؤقت النوم (تلاشي هادئ للصوت)</span>
+            <span id="sleep-status-sub" class="brand-subtitle">غير مفعّل</span>
+          </div>
+          <div class="sleep-pills-grid">
+            <button class="glass-pill" data-sleep-mins="15" type="button">١٥ د</button>
+            <button class="glass-pill" data-sleep-mins="30" type="button">٣٠ د</button>
+            <button class="glass-pill" data-sleep-mins="45" type="button">٤٥ د</button>
+            <button class="glass-pill" data-sleep-mins="60" type="button">٦٠ د</button>
+            <button id="sleep-end-surah-btn" class="glass-pill" data-sleep-mins="end" type="button">آخر السورة</button>
+            <button class="glass-pill" data-sleep-mins="0" type="button">إلغاء</button>
+          </div>
+        </div>
+
+        <!-- Floating Popover 5: Real-Time Offline Download Manager & Folder Selector -->
+        <div id="download-popover" class="glass-panel glass-panel--elevated dock-popover download-popover hidden" data-liquid-lens data-lens-bezel="20">
+          <div class="dock-popover-head">
+            <span class="dock-popover-title">التحميل للأوفلاين (في الوقت الفعلي)</span>
+            <div class="topbar-group">
+              <button id="dl-open-dir-btn" class="glass-pill settings-pill" type="button" data-tooltip="فتح مجلد التحميلات">فتح</button>
+              <button id="dl-pick-dir-btn" class="glass-pill settings-pill" type="button" data-tooltip="تغيير مكان حفظ السور (مع نقل المحمّلة)">تغيير المكان...</button>
+            </div>
+          </div>
+          <div id="dl-dir-path-pill" class="dl-dir-pill" title="مسار حفظ التلاوات">—</div>
+          <div id="dl-current-box" class="dl-current-card"></div>
+          <div class="dock-popover-head" style="margin-top:8px; margin-bottom:6px;">
+            <span class="brand-subtitle">تحميل أي سورة للقارئ الحالي (إيقاف/استئناف فوري)</span>
+            <input id="dl-surah-search" class="search-input dock-mini-search" type="search" placeholder="ابحث عن سورة..." autocomplete="off" />
+          </div>
+          <div id="dl-surah-list" class="dl-surah-list"></div>
+        </div>
+
+        <div class="player-dock-grid">
+          <!-- Right Zone (RTL start): Portrait + Quick Surah Picker + Reciter + Style Switcher -->
+          <div class="player-track-info">
+            <button id="surah-art-badge" class="surah-art-badge" type="button" data-tooltip="السورة الحالية — اضغط للتغيير السريع">
+              <img id="player-reciter-avatar" class="reciter-avatar reciter-avatar--dock" src="assets/reciters/husary.jpg" alt="" />
+              <span id="player-surah-num" class="surah-art-number">١</span>
+            </button>
+            <div class="player-titles">
+              <div class="player-title-row">
+                <button id="player-surah-btn" class="player-surah-name player-surah-btn" type="button" data-tooltip="اختيار سورة أخرى (قائمة عائمة)">
+                  <span id="player-surah-name">سُورَةُ ٱلْفَاتِحَةِ</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13"><path d="m6 15 6-6 6 6"/></svg>
+                </button>
+                <div id="audio-visualizer" class="audio-visualizer" aria-hidden="true">
+                  <span class="viz-bar"></span>
+                  <span class="viz-bar"></span>
+                  <span class="viz-bar"></span>
+                  <span class="viz-bar"></span>
+                  <span class="viz-bar"></span>
+                </div>
+              </div>
+              <div class="player-reciter-row">
+                <button id="player-reciter-btn" class="player-reciter-btn" type="button" data-tooltip="تغيير القارئ">
+                  <span id="player-reciter-name">محمود خليل الحصري</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+                <button
+                  id="reciter-style-trigger-btn"
+                  class="style-trigger-pill hidden"
+                  type="button"
+                  data-tooltip="تبديل نوع القراءة أو الرواية"
+                >
+                  <span id="reciter-style-trigger-label">حفص • مرتل</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="12" height="12" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Center Zone: Gooey Liquid-Metal Transport Cluster + Clean Scrubber -->
+          <div class="player-center-stack">
+            <div class="transport-center">
+              <button
+                id="repeat-btn"
+                class="glass-icon-btn dock-circle-btn active"
+                type="button"
+                data-tooltip="الانتقال التلقائي للسورة التالية"
+                aria-label="وضع التكرار"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m17 2 4 4-4 4" />
+                  <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                  <path d="m7 22-4-4 4-4" />
+                  <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+                </svg>
+              </button>
+
+              <div class="dock-gooey-cluster">
+                <button
+                  id="prev-surah-btn"
+                  class="dock-gooey-orb-side"
+                  type="button"
+                  data-tooltip="السورة السابقة"
+                  aria-label="السورة السابقة"
+                >
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" transform="scale(-1,1) translate(-24,0)" />
+                  </svg>
+                </button>
+
+                <button id="seek-back-btn" class="dock-gooey-orb-side" type="button" data-tooltip="تأخير ١٠ ثوانٍ" aria-label="تأخير ١٠ ثوانٍ">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 3-6.7" />
+                    <path d="M3 3v5h5" />
+                    <text x="12" y="15.3" text-anchor="middle" fill="currentColor" stroke="none" font-size="7.4" font-weight="800">10</text>
+                  </svg>
+                </button>
+
+                <button
+                  id="play-pause-btn"
+                  class="play-btn-main"
+                  type="button"
+                  data-tooltip="تشغيل أو إيقاف (Space)"
+                  aria-label="تشغيل أو إيقاف"
+                >
+                  <svg id="play-icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                  <svg id="pause-icon" class="hidden" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                  </svg>
+                </button>
+
+                <button id="seek-fwd-btn" class="dock-gooey-orb-side" type="button" data-tooltip="تقديم ١٠ ثوانٍ" aria-label="تقديم ١٠ ثوانٍ">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 1 1-3-6.7" />
+                    <path d="M21 3v5h-5" />
+                    <text x="12" y="15.3" text-anchor="middle" fill="currentColor" stroke="none" font-size="7.4" font-weight="800">10</text>
+                  </svg>
+                </button>
+
+                <button
+                  id="next-surah-btn"
+                  class="dock-gooey-orb-side"
+                  type="button"
+                  data-tooltip="السورة التالية"
+                  aria-label="السورة التالية"
+                >
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="player-progress-row">
+              <span id="time-elapsed" class="time-label">0:00</span>
+              <input
+                id="seek-slider"
+                class="liquid-slider"
+                type="range"
+                min="0"
+                max="100"
+                value="0"
+                step="0.1"
+                aria-label="موضع التلاوة"
+              />
+              <span id="time-remaining" class="time-label end">-0:00</span>
+            </div>
+          </div>
+
+          <!-- Left Zone (RTL end): Radio Icon, Ambient Cards Icon, Sleep Timer, Speed, Cache, Volume -->
+          <div class="player-right-tools">
+            <button
+              id="radio-toggle-btn"
+              class="glass-icon-btn dock-circle-btn radio-icon-btn"
+              type="button"
+              data-tooltip="إذاعة القرآن الكريم من القاهرة (بث مباشر)"
+              aria-label="راديو القاهرة"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+                <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+                <circle cx="12" cy="12" r="2" fill="currentColor" />
+                <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+                <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1" />
+              </svg>
+              <span class="radio-live-dot" aria-hidden="true"></span>
+            </button>
+
+            <button
+              id="ambient-popover-btn"
+              class="glass-icon-btn dock-circle-btn"
+              type="button"
+              data-tooltip="أصوات الطبيعة الهادئة (مطر، بحر، رياح...)"
+              aria-label="أصوات الطبيعة"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+                <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+              </svg>
+            </button>
+
+            <button
+              id="sleep-timer-btn"
+              class="glass-icon-btn dock-circle-btn"
+              type="button"
+              data-tooltip="مؤقت النوم والتلاشي الهادئ"
+              aria-label="مؤقت النوم"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+              </svg>
+              <span id="sleep-timer-label" class="sleep-mini-badge hidden"></span>
+            </button>
+
+            <button id="speed-btn" class="glass-pill player-dock-pill" type="button" data-tooltip="سرعة التلاوة">
+              <span id="speed-label">1x</span>
+            </button>
+
+            <button
+              id="cache-audio-btn"
+              class="glass-icon-btn dock-circle-btn"
+              type="button"
+              data-tooltip="إدارة التحميل والأوفلاين (إيقاف/استئناف/اختيار المجلد)"
+              aria-label="إدارة التحميل والأوفلاين"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 19h14" />
+              </svg>
+              <span id="cache-progress-badge" class="sleep-mini-badge hidden"></span>
+              <span id="cache-audio-label" class="sr-only">أوفلاين</span>
+            </button>
+
+            <div class="volume-group">
+              <button
+                id="mute-btn"
+                class="glass-icon-btn dock-circle-btn"
+                type="button"
+                data-tooltip="كتم أو استعادة الصوت"
+                aria-label="كتم الصوت"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                </svg>
+              </button>
+              <input
+                id="volume-slider"
+                class="liquid-slider liquid-slider--volume"
+                type="range"
+                min="0"
+                max="1"
+                step="0.02"
+                value="0.85"
+                aria-label="مستوى الصوت"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Fullscreen Living Cinema Ayah Card (F11) -->
+      <div id="fullscreen-ayah-stage" class="fullscreen-ayah-stage hidden" aria-live="polite">
+        <div
+          id="fullscreen-ayah-card"
+          class="glass-panel fullscreen-ayah-card len-short"
+          data-liquid-lens
+          data-lens-bezel="26"
+        >
+          <div id="fullscreen-ayah-meta" class="fullscreen-ayah-meta">سُورَةُ ٱلْفَاتِحَةِ • آية ١</div>
+          <div id="fullscreen-ayah-text" class="fullscreen-ayah-text">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+        </div>
+        <div class="fullscreen-exit-hint">اضغط F11 للخروج من وضع الشاشة الكاملة</div>
+      </div>
+    </div>
+
+    <!-- GTA Radio-style 244 Reciters Modal -->
+    <div id="reciter-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="glass-panel glass-panel--elevated modal-sheet modal-sheet--wide" data-liquid-lens data-lens-bezel="24">
+        <div class="modal-header">
+          <h2 id="reciter-modal-title" class="modal-title">القراء والروايات</h2>
+          <button id="close-reciters-btn" class="glass-icon-btn" type="button" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            id="reciter-search"
+            class="search-input"
+            type="search"
+            placeholder="ابحث باسم القارئ أو الرواية..."
+            autocomplete="off"
+          />
+        </div>
+        <div id="reciter-filters" class="filter-row">
+          <button class="glass-pill active" data-filter="all" type="button">الكل</button>
+          <button class="glass-pill" data-filter="murattal" type="button" title="تلاوة هادئة متأنية بأحكام التجويد">المرتل (الترتيل)</button>
+          <button class="glass-pill" data-filter="mujawwad" type="button" title="تلاوة مجودة بالمدود والمقامات">المجود (التجويد)</button>
+          <button class="glass-pill" data-filter="muallim" type="button" title="المصحف التعليمي والترديد للأطفال">المصحف المعلم</button>
+          <button class="glass-pill" data-filter="taraweeh" type="button" title="تسجيلات التراويح والمسجد الحرام والنبوي">تراويح والحرمين</button>
+          <button class="glass-pill" data-filter="special" type="button" title="تسجيلات إذاعية ونادرة وإصدارات خاصة">إذاعية ونادرة</button>
+          <button class="glass-pill" data-filter="word_sync" type="button">تزامن كلمة بكلمة</button>
+          <button class="glass-pill" data-filter="sync" type="button">تتبع الآيات</button>
+          <button class="glass-pill" data-filter="fav" type="button">المفضلة</button>
+        </div>
+        <div class="reciter-filter-toolbar">
+          <select id="riwaya-filter" class="glass-select" aria-label="تصفية حسب الرواية والقراءة">
+            <option value="all">كل الروايات والقراءات</option>
+            <option value="حفص عن عاصم">حفص عن عاصم</option>
+            <option value="ورش عن نافع">ورش عن نافع</option>
+            <option value="قالون عن نافع">قالون عن نافع</option>
+            <option value="الدوري عن أبي عمرو">الدوري عن أبي عمرو</option>
+            <option value="الدوري عن الكسائي">الدوري عن الكسائي</option>
+            <option value="السوسي عن أبي عمرو">السوسي عن أبي عمرو</option>
+            <option value="شعبة عن عاصم">شعبة عن عاصم</option>
+            <option value="خلف عن حمزة">خلف عن حمزة</option>
+            <option value="البزي وقنبل عن ابن كثير">البزي وقنبل عن ابن كثير</option>
+            <option value="هشام وابن ذكوان عن ابن عامر">هشام وابن ذكوان عن ابن عامر</option>
+            <option value="يعقوب الحضرمي (رويس وروح)">يعقوب الحضرمي (رويس وروح)</option>
+            <option value="ابن جماز عن أبي جعفر">ابن جماز عن أبي جعفر</option>
+            <option value="أبو الحارث عن الكسائي">أبو الحارث عن الكسائي</option>
+          </select>
+          <div id="era-filters" class="era-filter-row">
+            <button class="glass-pill active" data-era="all" type="button">كل الأزمنة</button>
+            <button class="glass-pill" data-era="classic" type="button">الزمن الذهبي (١٩٦٠–١٩٩٩)</button>
+            <button class="glass-pill" data-era="2000s" type="button">الألفينات (٢٠٠٠–٢٠١٢)</button>
+            <button class="glass-pill" data-era="modern" type="button">الحديث (٢٠١٣–٢٠٢٠)</button>
+            <button class="glass-pill" data-era="recent" type="button">المعاصر (٢٠٢١–٢٠٢٦)</button>
+          </div>
+          <button id="reciter-full-only-btn" class="glass-pill" type="button" data-tooltip="عرض القراء الذين لديهم المصحف كامل (١١٤ سورة) فقط">المصحف كامل (١١٤ سورة)</button>
+        </div>
+        <div id="current-reciter-variants" class="current-variants-strip hidden"></div>
+        <div id="reciter-list" class="reciter-grid"></div>
+      </div>
+    </div>
+
+    <!-- Unified Settings Modal: Backgrounds, Liquid Glass, Reading & Ambient Audio -->
+    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="glass-panel glass-panel--elevated modal-sheet modal-sheet--settings" data-liquid-lens data-lens-bezel="24">
+        <div class="modal-header">
+          <h2 class="modal-title">الإعدادات والمظهر</h2>
+          <button id="close-settings-btn" class="glass-icon-btn" type="button" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="settings-scroll">
+          <div class="settings-section">
+            <div class="settings-section-head">
+              <span class="settings-section-title">الخلفيات والمشاهد الحية (٧ أقسام • ١٠ فيديوهات لكل قسم)</span>
+              <label class="glass-pill" for="custom-bg-input">
+                <span>رفع صورة أو فيديو</span>
+              </label>
+              <input id="custom-bg-input" class="hidden" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" />
+            </div>
+
+            <div class="settings-row settings-row--switch">
+              <span>نوع العرض والتبديل التلقائي</span>
+              <div id="bg-media-filters" class="bg-media-filters" role="group" aria-label="تصفية الوسائط">
+                <button class="glass-pill active" data-bg-media="all" type="button">صور وفيديوهات</button>
+                <button class="glass-pill" data-bg-media="videos" type="button">فيديوهات فقط</button>
+                <button class="glass-pill" data-bg-media="photos" type="button">صور فقط</button>
+              </div>
+            </div>
+
+            <div class="settings-row settings-row--switch">
+              <span>تغيير تلقائي للمشاهد والصور</span>
+              <div class="settings-control">
+                <select id="setting-auto-rotate-interval" class="glass-select settings-mini-select" aria-label="مدة التبديل التلقائي">
+                  <option value="60">كل ١ دقيقة</option>
+                  <option value="120" selected>كل دقيقتين</option>
+                  <option value="300">كل ٥ دقائق</option>
+                </select>
+                <button
+                  id="setting-auto-rotate-toggle"
+                  class="ios-switch"
+                  type="button"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="تفعيل التغيير التلقائي للخلفيات"
+                >
+                  <span class="ios-switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
+
+            <div id="bg-category-filters" class="filter-row bg-category-filters"></div>
+            <div id="bg-grid" class="modal-grid"></div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-head">
+              <span class="settings-section-title">الثيمات والمظهر (الافتراضي Liquid Glass + ٧ ثيمات اختيارية)</span>
+            </div>
+            <div id="theme-swatches-grid" class="theme-swatches-grid" role="radiogroup" aria-label="اختر مظهر البرنامج"></div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">الزجاج السائل (Liquid Glass)</div>
+            <div class="settings-row">
+              <span>شدة الشفافية والتأثير الزجاجي</span>
+              <div class="settings-control">
+                <input id="setting-glass-slider" class="liquid-slider liquid-slider--setting" type="range" min="0" max="1" step="0.01" value="0.55" />
+                <span id="setting-glass-val" class="settings-val">55%</span>
+              </div>
+            </div>
+            <div class="settings-row">
+              <span>إضاءة وسطوع الخلفية</span>
+              <div class="settings-control">
+                <input id="setting-bg-slider" class="liquid-slider liquid-slider--setting" type="range" min="0.4" max="1.15" step="0.05" value="0.92" />
+                <span id="setting-bg-val" class="settings-val">92%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">المصحف والقراءة والتزامن</div>
+            <div class="settings-row">
+              <span>حجم الخط القرآني</span>
+              <div class="settings-control">
+                <input id="setting-font-slider" class="liquid-slider liquid-slider--setting" type="range" min="0.75" max="1.65" step="0.05" value="1" />
+                <span id="setting-font-val" class="settings-val">100%</span>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div>معايرة تزامن الكلام مع الصوت</div>
+                <div class="brand-subtitle">تقديم أو تأخير تظليل الآية والكلمة في الوقت الفعلي</div>
+              </div>
+              <div class="settings-control" style="flex-wrap:wrap;">
+                <button id="setting-sync-earlier-btn" class="glass-pill sync-nudge-btn" type="button">-٠.١ث</button>
+                <input id="setting-sync-offset-slider" class="liquid-slider liquid-slider--setting" type="range" min="-1500" max="1500" step="25" value="75" />
+                <span id="setting-sync-offset-val" class="settings-val">+75ms</span>
+                <button id="setting-sync-later-btn" class="glass-pill sync-nudge-btn" type="button">+٠.١ث</button>
+                <button id="setting-sync-reset-btn" class="glass-pill sync-nudge-btn" type="button">ضبط</button>
+              </div>
+            </div>
+            <div class="settings-row settings-row--switch">
+              <span>شريط الآية المتزامنة أسفل القارئ</span>
+              <button
+                id="setting-subtitle-toggle"
+                class="ios-switch active"
+                type="button"
+                role="switch"
+                aria-checked="true"
+                aria-label="شريط الآية المتزامنة أسفل القارئ"
+              >
+                <span class="ios-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="settings-row settings-row--switch">
+              <span>إظهار أزرار المعايرة السريعة في الشاشة الكاملة</span>
+              <button
+                id="setting-zen-sync-toggle"
+                class="ios-switch active"
+                type="button"
+                role="switch"
+                aria-checked="true"
+                aria-label="إظهار أزرار المعايرة في الشاشة الكاملة"
+              >
+                <span class="ios-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">التحميلات والعمل بدون إنترنت</div>
+            <div class="settings-row">
+              <div>
+                <div>مكان حفظ السور</div>
+                <div id="setting-download-dir-text" class="brand-subtitle">—</div>
+              </div>
+              <div class="settings-control">
+                <button id="setting-pick-dir-btn" class="glass-pill" type="button">تغيير...</button>
+                <button id="setting-open-dir-btn" class="glass-pill" type="button">فتح</button>
+                <button id="setting-reset-dir-btn" class="glass-pill" type="button">الافتراضي</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div>نص المصحف والتفسير بدون إنترنت</div>
+                <div id="setting-tafsir-status" class="brand-subtitle">محفوظ منه ٠ من ١١٤ سورة</div>
+              </div>
+              <button id="setting-download-tafsir-btn" class="glass-pill glass-pill--cta" type="button">تحميل التفسير كله</button>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">النظام والاختصارات</div>
+            <div class="settings-row settings-row--switch">
+              <span>مؤثرات صوتية خفيفة للواجهة</span>
+              <button
+                id="setting-sfx-toggle"
+                class="ios-switch active"
+                type="button"
+                role="switch"
+                aria-checked="true"
+                aria-label="مؤثرات صوتية خفيفة للواجهة"
+              >
+                <span class="ios-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="settings-row">
+              <span>مستوى صوت المؤثرات (القطرات والموجات)</span>
+              <div class="settings-control">
+                <input id="setting-sfx-volume-slider" class="liquid-slider liquid-slider--setting" type="range" min="0" max="1" step="0.05" value="0.85" />
+                <span id="setting-sfx-volume-val" class="settings-val">85%</span>
+              </div>
+            </div>
+            <div class="settings-row settings-row--switch">
+              <span>الجزيرة التفاعلية أعلى الشاشة (Dynamic Island)</span>
+              <button
+                id="setting-notch-toggle"
+                class="ios-switch active"
+                type="button"
+                role="switch"
+                aria-checked="true"
+                aria-label="الجزيرة التفاعلية أعلى الشاشة"
+              >
+                <span class="ios-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="settings-row settings-row--switch">
+              <span>إخفاء الجزيرة التفاعلية تلقائيًا لزر قطرة علوي عند عدم الاستخدام</span>
+              <button
+                id="setting-notch-autohide-toggle"
+                class="ios-switch active"
+                type="button"
+                role="switch"
+                aria-checked="true"
+                aria-label="إخفاء الجزيرة تلقائيًا"
+              >
+                <span class="ios-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="settings-row settings-row--switch">
+              <span>بطاقة أُنس على شاشة القفل وتسجيل الدخول (Windows SMTC)</span>
+              <button
+                id="setting-lock-media-toggle"
+                class="ios-switch active"
+                type="button"
+                role="switch"
+                aria-checked="true"
+                aria-label="إظهار التلاوة على شاشة القفل"
+              >
+                <span class="ios-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div>شاشة السكينة والتوقف بتصميم أُنس</div>
+                <div class="brand-subtitle">شاشة ساعة وآية متزامنة مريحة عند الاستراحة أو القفل</div>
+              </div>
+              <button id="open-ambient-lock-btn" class="glass-pill glass-pill--cta" type="button">معاينة وتشغيل</button>
+            </div>
+            <div class="settings-row settings-row--switch">
+              <span>هالة التنفس والسكينة الهادئة أثناء وضع التركيز</span>
+              <button
+                id="setting-breathing-toggle"
+                class="ios-switch"
+                type="button"
+                role="switch"
+                aria-checked="false"
+                aria-label="هالة التنفس والسكينة"
+              >
+                <span class="ios-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="settings-row settings-row--switch">
+              <span>مؤشر تقدم السورة العلوي في المشغل</span>
+              <button
+                id="setting-progress-ring-toggle"
+                class="ios-switch active"
+                type="button"
+                role="switch"
+                aria-checked="true"
+                aria-label="مؤشر تقدم السورة"
+              >
+                <span class="ios-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="settings-row settings-row--switch">
+              <span>تشغيل أُنس تلقائيًا عند فتح Windows</span>
+              <button
+                id="setting-autostart-toggle"
+                class="ios-switch"
+                type="button"
+                role="switch"
+                aria-checked="false"
+                aria-label="تشغيل تلقائي مع فتح الجهاز"
+              >
+                <span class="ios-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div>تخصيص مواضع الأزرار والبطاقات</div>
+                <div class="brand-subtitle">اضغط مطولًا على أي زر أو بطاقة لتحريكه بحرية</div>
+              </div>
+              <button id="setting-reset-layout-btn" class="glass-pill" type="button">إعادة المواضع</button>
+            </div>
+            <div class="settings-row" style="flex-wrap:wrap; gap:6px;">
+              <span class="mini-tag">Space: تشغيل/إيقاف</span>
+              <span class="mini-tag">←/→: ±١٠ ث</span>
+              <span class="mini-tag">↑/↓: الصوت</span>
+              <span class="mini-tag">M: كتم</span>
+              <span class="mini-tag">F11: ملء الشاشة</span>
+              <span class="mini-tag">Esc: إغلاق</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tafsir & Ayah Actions Modal -->
+    <div id="tafsir-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="glass-panel glass-panel--elevated modal-sheet" data-liquid-lens data-lens-bezel="24">
+        <div class="modal-header">
+          <h2 id="tafsir-modal-title" class="modal-title">التفسير الميسر</h2>
+          <button id="close-tafsir-btn" class="glass-icon-btn" type="button" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="tafsir-ayah-text" class="ayah-subtitle-bar"></div>
+        <div id="tafsir-body" class="tafsir-text">جاري تحميل التفسير...</div>
+        <div class="topbar-group">
+          <button id="tafsir-play-from-btn" class="glass-pill glass-pill--cta" type="button">استمع من هذه الآية</button>
+          <button id="tafsir-bookmark-btn" class="glass-pill" type="button">حفظ علامة مرجعية</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Playlist Assignment Modal -->
+    <div id="playlist-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="glass-panel glass-panel--elevated modal-sheet" data-liquid-lens data-lens-bezel="24">
+        <div class="modal-header">
+          <h2 class="modal-title">إضافة السورة إلى قائمة</h2>
+          <button id="close-playlist-btn" class="glass-icon-btn" type="button" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="playlist-create-row">
+          <input
+            id="new-playlist-input"
+            class="search-input"
+            type="text"
+            placeholder="اسم قائمة جديدة..."
+          />
+          <button id="create-playlist-btn" class="glass-pill glass-pill--cta" type="button">إنشاء</button>
+        </div>
+        <div id="playlist-modal-list" class="modal-list"></div>
+      </div>
+    </div>
+
+    <div id="zen-sync-toolbar" class="zen-sync-toolbar" aria-label="معايرة التزامن السريعة">
+      <button id="zen-sync-earlier-btn" class="glass-pill sync-nudge-btn" type="button">-٠.١ث أسرع</button>
+      <span id="zen-sync-offset-label">+75ms</span>
+      <button id="zen-sync-later-btn" class="glass-pill sync-nudge-btn" type="button">+٠.١ث أبطأ</button>
+    </div>
+
+    <div id="ambient-lock-screen" class="ambient-lock-screen hidden" role="dialog" aria-label="شاشة السكينة بتصميم أُنس">
+      <div id="ambient-lock-clock" class="ambient-lock-clock">--:--</div>
+      <div id="ambient-lock-date" class="ambient-lock-date">—</div>
+      <div class="ambient-lock-card">
+        <div id="ambient-lock-ayah" class="ambient-lock-ayah">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+        <div id="ambient-lock-meta" class="ambient-lock-meta">سورة الفاتحة • محمود خليل الحصري</div>
+        <div class="ambient-lock-controls">
+          <button id="ambient-lock-prev-btn" class="glass-pill" type="button">السابقة</button>
+          <button id="ambient-lock-play-btn" class="glass-pill glass-pill--cta" type="button">تشغيل / إيقاف</button>
+          <button id="ambient-lock-next-btn" class="glass-pill" type="button">التالية</button>
+        </div>
+      </div>
+      <button id="close-ambient-lock-btn" class="glass-pill" type="button">فتح البرنامج والعودة للواجهة</button>
+    </div>
+
+    <div id="glass-tooltip" class="glass-panel glass-tooltip hidden" role="tooltip"></div>
+    <div id="toast" class="glass-panel glass-panel--elevated toast hidden" role="status"></div>
+  </body>
+</html>

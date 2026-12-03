@@ -1,0 +1,195 @@
+@font-face {
+  font-family: "AmiriQuran";
+  src: url("../assets/fonts/AmiriQuran-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "CairoUI";
+  src: url("../assets/fonts/Cairo-Variable.ttf") format("truetype");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Active Nature Backdrop Brightness & Feathered Edge Scrim (Leaves Nature Alive) */
+  --bg-fallback-color: #071728;
+  --bg-brightness: 0.94;
+  --bg-vignette: linear-gradient(
+    180deg,
+    rgba(6, 18, 36, 0.24) 0%,
+    rgba(6, 18, 36, 0.04) 36%,
+    rgba(6, 18, 36, 0.06) 68%,
+    rgba(6, 16, 32, 0.36) 100%
+  );
+
+  /* Optical Wet-Lens Liquid Glass Tokens */
+  --glass-lens-blur: 5px;
+  --glass-blur: 12px;
+  --glass-lens-bg: rgba(8, 26, 52, 0.22);
+  --glass-bg: rgba(8, 24, 48, 0.28);
+  --glass-surface-control: rgba(8, 24, 48, 0.36);
+  --glass-reader-bg: rgba(6, 18, 36, 0.54);
+  --glass-bg-elevated: rgba(8, 18, 34, 0.86);
+  --glass-bg-hover: rgba(16, 44, 82, 0.44);
+  --glass-bg-active: rgba(24, 62, 110, 0.54);
+  /* Pure Optical Apple Liquid Glass Edge (No Colored Neon Glow) */
+  --glass-border-width: 1px;
+  --glass-radius: 26px;
+  --glass-radius-sm: 14px;
+  --glass-radius-pill: 999px;
+  --glass-shadow-ambient: 0 20px 50px rgba(0, 0, 0, 0.34);
+  --glass-shadow-contact: 0 6px 18px rgba(0, 0, 0, 0.22);
+
+  --glass-rim-gradient: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.14) 36%,
+    rgba(255, 255, 255, 0.10) 68%,
+    rgba(255, 255, 255, 0.28) 100%
+  );
+  --glass-specular-glow: none;
+
+  /* Typography */
+  --font-ui: "CairoUI", "Segoe UI", "Tahoma", system-ui, sans-serif;
+  --font-quran: "AmiriQuran", "Traditional Arabic", "Scheherazade New", serif;
+  --quran-font-scale: 1;
+
+  /* Text & Intentional Accent Hierarchy (Mobbin iOS Neutral Dark-Glass) */
+  --text-primary: rgba(255, 255, 255, 0.96);
+  --text-secondary: rgba(255, 255, 255, 0.68);
+  --text-muted: rgba(255, 255, 255, 0.46);
+  --cta-surface: rgba(247, 246, 242, 0.96);
+  --cta-ink: #0b1622;
+  --hairline: rgba(255, 255, 255, 0.14);
+  --hairline-strong: rgba(255, 255, 255, 0.34);
+  --accent-cyan: #f1f5f9;
+  --accent-emerald: #6ee7b7;
+  --accent-gold: #fcd34d;
+  --accent-rose: #fda4af;
+  --text-shadow-soft: 0 1px 10px rgba(0, 8, 18, 0.42);
+
+  /* Emil Kowalski Design Engineering Curves */
+  --ease-liquid: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.23, 1, 0.32, 1);
+  --duration-fast: 160ms;
+  --duration-glass: 280ms;
+}
+
+/* Optional 7 Themes (Additive ONLY — Default "liquid_glass" leaves :root untouched) */
+html[data-ui-theme="mushaf_parchment"] {
+  --glass-lens-bg: rgba(48, 36, 22, 0.72);
+  --glass-bg: rgba(42, 31, 18, 0.78);
+  --glass-surface-control: rgba(58, 43, 25, 0.84);
+  --glass-reader-bg: rgba(34, 24, 14, 0.88);
+  --glass-bg-elevated: rgba(30, 22, 14, 0.94);
+  --glass-bg-hover: rgba(88, 66, 36, 0.62);
+  --glass-bg-active: rgba(112, 84, 44, 0.72);
+  --glass-rim-gradient: linear-gradient(145deg, rgba(242, 206, 132, 0.56), rgba(242, 206, 132, 0.14) 55%, rgba(242, 206, 132, 0.34));
+  --cta-surface: #f3dfb3;
+  --cta-ink: #24180b;
+  --accent-gold: #f5cd78;
+  --accent-emerald: #86efac;
+  --hairline: rgba(242, 206, 132, 0.22);
+}
+
+html[data-ui-theme="masjid_emerald"] {
+  --glass-lens-bg: rgba(8, 34, 27, 0.68);
+  --glass-bg: rgba(8, 32, 25, 0.76);
+  --glass-surface-control: rgba(12, 46, 36, 0.82);
+  --glass-reader-bg: rgba(6, 26, 20, 0.86);
+  --glass-bg-elevated: rgba(6, 24, 19, 0.94);
+  --glass-bg-hover: rgba(18, 72, 56, 0.64);
+  --glass-bg-active: rgba(24, 92, 70, 0.74);
+  --glass-rim-gradient: linear-gradient(145deg, rgba(110, 231, 183, 0.52), rgba(252, 211, 77, 0.16) 55%, rgba(110, 231, 183, 0.30));
+  --cta-surface: #d1fae5;
+  --cta-ink: #052219;
+  --accent-emerald: #6ee7b7;
+  --accent-gold: #fde68a;
+  --hairline: rgba(110, 231, 183, 0.22);
+}
+
+html[data-ui-theme="madinah_sandstone"] {
+  --glass-lens-bg: rgba(42, 34, 28, 0.68);
+  --glass-bg: rgba(38, 31, 25, 0.74);
+  --glass-surface-control: rgba(54, 44, 35, 0.80);
+  --glass-reader-bg: rgba(28, 22, 18, 0.86);
+  --glass-bg-elevated: rgba(26, 20, 16, 0.94);
+  --glass-bg-hover: rgba(78, 64, 52, 0.62);
+  --glass-bg-active: rgba(96, 78, 62, 0.74);
+  --glass-rim-gradient: linear-gradient(145deg, rgba(236, 213, 186, 0.46), rgba(236, 213, 186, 0.12) 60%, rgba(212, 165, 116, 0.32));
+  --cta-surface: #f5ebe0;
+  --cta-ink: #241b13;
+  --accent-gold: #e9b872;
+  --hairline: rgba(236, 213, 186, 0.20);
+}
+
+html[data-ui-theme="midnight_oled"] {
+  --glass-lens-bg: rgba(4, 6, 10, 0.88);
+  --glass-bg: rgba(4, 6, 10, 0.92);
+  --glass-surface-control: rgba(12, 15, 22, 0.94);
+  --glass-reader-bg: rgba(2, 4, 8, 0.96);
+  --glass-bg-elevated: rgba(4, 6, 10, 0.98);
+  --glass-bg-hover: rgba(28, 34, 48, 0.82);
+  --glass-bg-active: rgba(38, 46, 66, 0.90);
+  --glass-rim-gradient: linear-gradient(145deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.16));
+  --cta-surface: #ffffff;
+  --cta-ink: #04060a;
+  --hairline: rgba(255, 255, 255, 0.14);
+}
+
+html[data-ui-theme="frosted_ceramic"] {
+  --glass-lens-bg: rgba(24, 30, 42, 0.82);
+  --glass-bg: rgba(24, 30, 42, 0.86);
+  --glass-surface-control: rgba(36, 44, 60, 0.90);
+  --glass-reader-bg: rgba(18, 24, 34, 0.92);
+  --glass-bg-elevated: rgba(20, 26, 36, 0.96);
+  --glass-bg-hover: rgba(54, 66, 88, 0.80);
+  --glass-bg-active: rgba(70, 84, 112, 0.88);
+  --glass-rim-gradient: linear-gradient(145deg, rgba(226, 232, 240, 0.36), rgba(226, 232, 240, 0.10) 60%, rgba(226, 232, 240, 0.22));
+  --cta-surface: #e2e8f0;
+  --cta-ink: #0f172a;
+  --hairline: rgba(226, 232, 240, 0.20);
+}
+
+html[data-ui-theme="nordic_mist"] {
+  --glass-lens-bg: rgba(14, 32, 48, 0.66);
+  --glass-bg: rgba(14, 30, 46, 0.72);
+  --glass-surface-control: rgba(22, 48, 70, 0.78);
+  --glass-reader-bg: rgba(10, 24, 38, 0.84);
+  --glass-bg-elevated: rgba(10, 24, 38, 0.94);
+  --glass-bg-hover: rgba(34, 72, 102, 0.62);
+  --glass-bg-active: rgba(46, 92, 128, 0.72);
+  --glass-rim-gradient: linear-gradient(145deg, rgba(165, 243, 252, 0.50), rgba(165, 243, 252, 0.14) 55%, rgba(165, 243, 252, 0.28));
+  --cta-surface: #ecfeff;
+  --cta-ink: #082f49;
+  --accent-cyan: #a5f3fc;
+  --hairline: rgba(165, 243, 252, 0.22);
+}
+
+html[data-ui-theme="ottoman_lapis"] {
+  --glass-lens-bg: rgba(13, 22, 56, 0.72);
+  --glass-bg: rgba(13, 22, 56, 0.78);
+  --glass-surface-control: rgba(20, 34, 82, 0.84);
+  --glass-reader-bg: rgba(9, 16, 44, 0.88);
+  --glass-bg-elevated: rgba(9, 16, 44, 0.95);
+  --glass-bg-hover: rgba(32, 52, 118, 0.66);
+  --glass-bg-active: rgba(44, 68, 142, 0.76);
+  --glass-rim-gradient: linear-gradient(145deg, rgba(251, 191, 36, 0.52), rgba(147, 197, 253, 0.18) 55%, rgba(251, 191, 36, 0.34));
+  --cta-surface: #fef3c7;
+  --cta-ink: #0b1333;
+  --accent-gold: #fbbf24;
+  --hairline: rgba(251, 191, 36, 0.24);
+}
+
+/* Solid/Matte optional themes override [data-liquid-lens] translucency cleanly without breaking layout */
+html[data-ui-theme]:not([data-ui-theme="liquid_glass"]) [data-liquid-lens] {
+  background: var(--glass-lens-bg);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}

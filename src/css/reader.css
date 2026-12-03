@@ -1,0 +1,218 @@
+.reader-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  max-width: 1140px;
+  margin: 0 auto;
+  min-height: 0;
+  padding: 18px 26px 18px;
+  gap: 10px;
+  border-radius: 32px;
+  background: var(--glass-reader-bg);
+}
+
+.reader-return-btn {
+  position: absolute;
+  bottom: 14px;
+  inset-inline-end: 22px;
+  z-index: 15;
+  box-shadow: 0 12px 28px rgba(0, 8, 22, 0.46);
+  animation: popover-in 180ms var(--ease-liquid);
+}
+
+.reader-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+}
+
+.reader-surah-info {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.reader-surah-title {
+  font-family: var(--font-quran);
+  font-size: 1.65rem;
+  font-weight: 400;
+  line-height: 1.25;
+  text-shadow: var(--text-shadow-soft);
+}
+
+.reader-surah-meta {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.reader-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reader-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 6px 12px;
+}
+
+.mushaf-container {
+  max-width: 780px;
+  margin-inline: auto;
+  padding: 10px 20px 18px;
+}
+
+.bismillah-banner {
+  font-family: var(--font-quran);
+  font-size: calc(1.85rem * var(--quran-font-scale));
+  line-height: 2.1;
+  text-align: center;
+  color: var(--text-primary);
+  text-shadow: var(--text-shadow-soft);
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ayahs-flow {
+  font-family: var(--font-quran);
+  font-size: calc(1.75rem * var(--quran-font-scale));
+  line-height: 2.45;
+  text-align: justify;
+  text-align-last: center;
+  color: var(--text-primary);
+  text-shadow: 0 1px 10px rgba(0, 10, 22, 0.45);
+  word-spacing: 2px;
+  padding-bottom: 54px;
+}
+
+.ayahs-flow.verse-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: start;
+  text-align-last: auto;
+}
+
+.ayah-unit {
+  display: inline;
+  border-radius: 10px;
+  padding: 2px 6px;
+  cursor: pointer;
+  transition:
+    background-color 240ms var(--ease-liquid),
+    opacity 320ms var(--ease-liquid),
+    filter 320ms var(--ease-liquid),
+    transform 320ms var(--ease-liquid),
+    box-shadow 240ms var(--ease-liquid);
+}
+
+.ayahs-flow.verse-mode .ayah-unit {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ayah-unit:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ayah-unit.is-active-ayah {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ayahs-flow.verse-mode .ayah-unit.is-active-ayah {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.ayah-word {
+  border-radius: 6px;
+  transition: color 140ms ease, text-shadow 140ms ease, background-color 140ms ease;
+}
+
+.ayah-word.is-active-word {
+  color: var(--accent-gold);
+  background: rgba(252, 211, 77, 0.16);
+  text-shadow: 0 0 16px rgba(252, 211, 77, 0.6);
+}
+
+/* Liner-inspired Focus / Tadabbur Mode */
+.app-shell.focus-mode {
+  grid-template-columns: 0px minmax(0, 1fr);
+  gap: 0px;
+}
+
+.app-shell.focus-mode .sidebar-panel {
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.app-shell.focus-mode .mushaf-container {
+  max-width: 900px;
+  background: rgba(4, 12, 22, 0.14);
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+.app-shell.focus-mode .ayahs-flow.has-active-sync .ayah-unit {
+  opacity: 0.36;
+  filter: blur(0.6px);
+}
+
+.app-shell.focus-mode .ayahs-flow.has-active-sync .ayah-unit.is-active-ayah {
+  opacity: 1;
+  filter: none;
+  transform: scale(1.015);
+}
+
+.sync-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(110, 231, 183, 0.16);
+  border: 1px solid rgba(110, 231, 183, 0.42);
+  color: var(--accent-emerald);
+}
+
+.ayah-marker {
+  display: inline;
+  margin-inline: 0 6px;
+  font-family: var(--font-quran);
+  font-size: 0.92em;
+  color: var(--accent-cyan);
+  white-space: nowrap;
+}
+
+.ayahs-flow.verse-mode .ayah-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline: 5px;
+}
+
+.reader-nav-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}

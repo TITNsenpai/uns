@@ -1,0 +1,498 @@
+.glass-panel {
+  --lg-mx: 50%;
+  --lg-my: 50%;
+  position: relative;
+  overflow: hidden;
+  background: var(--glass-bg);
+  border-radius: var(--glass-radius);
+  backdrop-filter: var(--lg-filter, none) blur(var(--glass-blur, 12px)) saturate(175%) contrast(1.04);
+  -webkit-backdrop-filter: var(--lg-filter, none) blur(var(--glass-blur, 12px)) saturate(175%) contrast(1.04);
+  box-shadow:
+    var(--glass-shadow-ambient),
+    var(--glass-shadow-contact),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  will-change: transform;
+  transition:
+    opacity var(--duration-glass) var(--ease-liquid),
+    background-color var(--duration-fast) var(--ease-liquid);
+}
+
+[data-liquid-lens] {
+  background: var(--glass-lens-bg);
+  backdrop-filter: var(--lg-filter, none) blur(var(--glass-lens-blur, 5px)) saturate(185%) contrast(1.05);
+  -webkit-backdrop-filter: var(--lg-filter, none) blur(var(--glass-lens-blur, 5px)) saturate(185%) contrast(1.05);
+}
+
+/* Pure WebGL2 Liquid Glass: crystal watery clarity with refractive curved edge */
+html.webgl2-glass-active [data-liquid-lens] {
+  background: rgba(12, 18, 28, 0.06);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html.webgl2-glass-active .glass-panel--elevated[data-liquid-lens] {
+  background: rgba(10, 20, 36, 0.34);
+  backdrop-filter: blur(22px) saturate(185%) contrast(1.04);
+  -webkit-backdrop-filter: blur(22px) saturate(185%) contrast(1.04);
+}
+
+.glass-panel--elevated {
+  background: rgba(10, 20, 36, 0.44);
+  backdrop-filter: blur(calc(var(--glass-blur, 12px) + 12px)) saturate(175%);
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur, 12px) + 12px)) saturate(175%);
+}
+
+.glass-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    180px circle at var(--lg-mx, 50%) var(--lg-my, 50%),
+    rgba(255, 255, 255, 0.08) 0%,
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.glass-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: var(--glass-border-width);
+  border-radius: inherit;
+  background: var(--glass-rim-gradient);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.glass-panel > * {
+  position: relative;
+  z-index: 3;
+}
+
+@property --btn-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@property --btn-angle-offset {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@property --btn-glow-pct {
+  syntax: "<percentage>";
+  initial-value: 6%;
+  inherits: false;
+}
+
+@keyframes btn-rim-spin {
+  to {
+    --btn-angle: 360deg;
+  }
+}
+
+/* Interactive Translucent Liquid Glass Pills & Icon Buttons + Hollow Conic Light Rim */
+.glass-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: var(--glass-radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px) saturate(180%) contrast(1.04);
+  -webkit-backdrop-filter: blur(14px) saturate(180%) contrast(1.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 6px 16px rgba(0, 8, 22, 0.18);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease-liquid),
+    border-color var(--duration-fast) var(--ease-liquid),
+    color var(--duration-fast) var(--ease-liquid),
+    transform 240ms var(--ease-spring);
+}
+
+.glass-pill::after,
+.glass-icon-btn::after,
+.ornament-btn::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1.25px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from calc(var(--btn-angle) - var(--btn-angle-offset)),
+    rgba(255, 255, 255, 0.14),
+    rgba(122, 231, 255, 0.85) var(--btn-glow-pct),
+    rgba(255, 255, 255, 0.96) calc(var(--btn-glow-pct) * 2),
+    rgba(122, 231, 255, 0.65) calc(var(--btn-glow-pct) * 3),
+    rgba(255, 255, 255, 0.14) calc(var(--btn-glow-pct) * 4)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.65;
+  animation: btn-rim-spin 5.5s linear infinite;
+  transition:
+    --btn-glow-pct 450ms cubic-bezier(0.25, 1, 0.5, 1),
+    --btn-angle-offset 450ms cubic-bezier(0.25, 1, 0.5, 1),
+    opacity 220ms ease;
+}
+
+@media (hover: hover) {
+  .glass-pill:hover {
+    background: rgba(255, 255, 255, 0.16);
+    transform: perspective(600px) translate3d(0, -1px, 6px);
+  }
+  .glass-pill:hover::after,
+  .glass-icon-btn:hover::after,
+  .ornament-btn:hover::after {
+    --btn-glow-pct: 18%;
+    --btn-angle-offset: 85deg;
+    opacity: 1;
+    animation-duration: 2.6s;
+  }
+}
+
+.glass-pill:not(:disabled):active {
+  transform: perspective(600px) translate3d(0, 1px, 0) scale(0.96);
+}
+
+.glass-pill.active {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.glass-pill.active::after,
+.ornament-btn.active::after {
+  --btn-glow-pct: 16%;
+  opacity: 0.95;
+}
+
+.glass-pill--cta {
+  min-height: 40px;
+  padding: 8px 18px;
+  background: var(--cta-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  color: var(--cta-ink);
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 10, 24, 0.28);
+}
+
+.glass-pill--cta::after {
+  inset: -1.5px;
+  padding: 1.6px;
+  opacity: 0.9;
+}
+
+@media (hover: hover) {
+  .glass-pill--cta:hover {
+    background: #ffffff;
+    transform: perspective(600px) translate3d(0, -1.5px, 8px);
+  }
+}
+
+.glass-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: var(--text-primary);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease-liquid),
+    color var(--duration-fast) var(--ease-liquid),
+    transform 240ms var(--ease-spring);
+}
+
+@media (hover: hover) {
+  .glass-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    transform: perspective(500px) translate3d(0, -1px, 6px) scale(1.06);
+  }
+}
+
+.glass-icon-btn:not(:disabled):active {
+  transform: perspective(500px) translate3d(0, 1px, 0) scale(0.94);
+}
+
+.glass-icon-btn.active {
+  color: rgba(255, 255, 255, 0.98);
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.46);
+}
+
+/* Genuine iOS / stoic. Capsule Switch */
+.ios-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 48px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition:
+    background-color 200ms var(--ease-liquid),
+    border-color 200ms var(--ease-liquid),
+    transform 150ms ease-out;
+  flex-shrink: 0;
+}
+
+.ios-switch-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34);
+  transform: translateX(0);
+  transition: transform 220ms var(--ease-liquid);
+  pointer-events: none;
+}
+
+.ios-switch.active {
+  background: rgba(247, 246, 242, 0.92);
+  border-color: rgba(255, 255, 255, 0.96);
+}
+
+[dir="rtl"] .ios-switch.active .ios-switch-thumb {
+  transform: translateX(-20px);
+}
+
+[dir="ltr"] .ios-switch.active .ios-switch-thumb {
+  transform: translateX(20px);
+}
+
+.ios-switch:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.settings-row--switch.is-off > span:first-child {
+  color: var(--text-muted);
+}
+
+.glass-icon-btn svg,
+.glass-pill svg,
+.ornament-btn svg,
+.gooey-play-orb svg,
+.gooey-circle-btn svg,
+.mix-card > *,
+.quick-droplet-pill .surah-num-badge {
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
+  will-change: transform;
+}
+
+.glass-icon-btn svg,
+.glass-pill svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* Global Floating Liquid Glass Hover Tooltip */
+.glass-tooltip {
+  position: fixed;
+  z-index: 120;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.96);
+  background: rgba(10, 22, 38, 0.54);
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 8, 22, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  pointer-events: none;
+  white-space: nowrap;
+  transform-origin: bottom center;
+  transition: opacity 120ms ease, transform 160ms var(--ease-liquid);
+}
+
+button:focus-visible,
+[tabindex]:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid rgba(122, 231, 255, 0.85);
+  outline-offset: 2px;
+}
+
+/* Animated Vector Micro-Icons (Offline, Zero-Latency SVG Motion) */
+.ornament-btn svg,
+.dock-circle-btn svg,
+.dock-gooey-orb-side svg,
+#zen-mode-btn svg,
+.play-btn-main svg {
+  overflow: visible;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 280ms var(--ease-spring), opacity 180ms ease;
+}
+
+#open-settings-btn:hover svg {
+  transform: rotate(72deg) scale(1.06);
+}
+
+#mode-home-btn:hover svg,
+#mode-home-btn.active svg {
+  transform: translateY(-1px) scale(1.06);
+}
+
+#mode-reader-btn:hover svg,
+#mode-reader-btn.active svg {
+  transform: scale(1.07) rotate(-4deg);
+}
+
+#toggle-sidebar-btn:hover svg circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: icon-lens-pulse 1.1s var(--ease-spring) infinite;
+}
+
+#mode-khatma-btn:hover svg,
+#mode-hifz-btn:hover svg {
+  transform: rotate(-6deg) scale(1.07);
+}
+
+#mode-prayer-btn:hover svg .clock-hands,
+#prayer-next-pill:hover svg {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: rotate(36deg);
+  transition: transform 420ms var(--ease-spring);
+}
+
+.ornament-btn {
+  position: relative;
+}
+
+@media (hover: hover) {
+  .ornament-btn:hover {
+    box-shadow:
+      0 6px 18px rgba(0, 12, 32, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      inset 0 -8px 14px -8px rgba(122, 231, 255, 0.36);
+    transform: perspective(480px) translate3d(0, -1px, 6px) scale(1.06);
+  }
+}
+
+#zen-mode-btn:hover svg {
+  transform: scale(1.14);
+}
+
+#repeat-btn:hover svg {
+  transform: rotate(24deg) scale(1.06);
+}
+
+#seek-back-btn:hover svg {
+  transform: rotate(-16deg) scale(1.06);
+}
+
+#seek-fwd-btn:hover svg {
+  transform: rotate(16deg) scale(1.06);
+}
+
+#radio-toggle-btn:hover svg,
+#radio-toggle-btn.active svg {
+  animation: icon-radio-wave 1.8s ease-in-out infinite;
+}
+
+#ambient-popover-btn:hover svg,
+#ambient-popover-btn.active svg {
+  animation: icon-leaf-sway 2.8s ease-in-out infinite;
+}
+
+#sleep-timer-btn:hover svg,
+#sleep-timer-btn.active svg {
+  animation: icon-moon-rock 3s ease-in-out infinite;
+}
+
+#cache-audio-btn:hover svg,
+#cache-audio-btn.is-downloading svg {
+  animation: icon-download-bob 1.2s ease-in-out infinite;
+}
+
+#mute-btn:hover svg {
+  transform: scale(1.1);
+}
+
+@keyframes icon-lens-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+@keyframes icon-radio-wave {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+
+@keyframes icon-leaf-sway {
+  0%, 100% { transform: rotate(-4deg) scale(1.02); }
+  50% { transform: rotate(5deg) scale(1.06); }
+}
+
+@keyframes icon-moon-rock {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(7deg); }
+}
+
+@keyframes icon-download-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(2.5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+  }
+}
