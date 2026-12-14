@@ -200,6 +200,7 @@ uniform vec2 u_res;
 uniform float u_dpr;
 uniform vec2 u_pointer;
 uniform float u_glassIntensity;
+uniform float u_blurScale;
 uniform float u_sceneAlpha;
 uniform int u_lensCount;
 uniform vec4 u_rects[40];
@@ -261,14 +262,17 @@ void main() {
       vec2 glNorm = vec2(normal.x, -normal.y);
 
       float refractAmp = (0.002 + 0.052 * u_glassIntensity) * pow(dome, 1.25);
-      float blurAmp = (u_glassIntensity * u_glassIntensity) * 0.0075;
+      float blurAmp = (u_glassIntensity * u_glassIntensity) * 0.0075 * u_blurScale;
 
-      // Chromatic RGB split strictly inside curved glass bezel (scales smoothly with u_glassIntensity 0..1)
-      float disp = (0.04 + 0.30 * u_glassIntensity) * pow(rimT, 1.65);
-      float red = sampleBlurredTex(texUV - glNorm * refractAmp * (1.0 + disp), blurAmp).r;
-      float grn = sampleBlurredTex(texUV - glNorm * refractAmp, blurAmp).g;
-      float blu = sampleBlurredTex(texUV - glNorm * refractAmp * (1.0 - disp), blurAmp).b;
-      vec3 glassCol = vec3(red, grn, blu) * (1.0 + 0.08 * u_glassIntensity);
+      // Chromatic RGB split only runs inside the curved bevel (rimT > 0.02), avoiding 18 wasted taps in flat interiors
+      vec2 baseUv = texUV - glNorm * refractAmp;
+      vec3 glassCol = sampleBlurredTex(baseUv, blurAmp);
+      if (rimT > 0.02 && u_glassIntensity > 0.02) {
+        float disp = (0.04 + 0.30 * u_glassIntensity) * pow(rimT, 1.65);
+        glassCol.r = texture(u_sceneTex, clamp(texUV - glNorm * refractAmp * (1.0 + disp), 0.002, 0.998)).r;
+        glassCol.b = texture(u_sceneTex, clamp(texUV - glNorm * refractAmp * (1.0 - disp), 0.002, 0.998)).b;
+      }
+      glassCol *= (1.0 + 0.08 * u_glassIntensity);
 
       float tintAmt = sty.z * (0.06 + 1.45 * u_glassIntensity);
       glassCol = mix(glassCol, vec3(0.04, 0.07, 0.12), clamp(tintAmt, 0.0, 0.45));
@@ -325,7 +329,7 @@ class WebGL2LiquidGlassRenderer {
     this.gl = canvas?.getContext("webgl2", {
       alpha: true,
       antialias: false,
-      powerPreference: "high-performance",
+      powerPreference: "low-power",
     });
     if (!this.gl) return;
 
@@ -383,6 +387,7 @@ class WebGL2LiquidGlassRenderer {
       u_dpr: gl.getUniformLocation(this.glassProg, "u_dpr"),
       u_pointer: gl.getUniformLocation(this.glassProg, "u_pointer"),
       u_glassIntensity: gl.getUniformLocation(this.glassProg, "u_glassIntensity"),
+      u_blurScale: gl.getUniformLocation(this.glassProg, "u_blurScale"),
       u_sceneAlpha: gl.getUniformLocation(this.glassProg, "u_sceneAlpha"),
       u_lensCount: gl.getUniformLocation(this.glassProg, "u_lensCount"),
       u_rects: gl.getUniformLocation(this.glassProg, "u_rects"),
@@ -400,17 +405,19 @@ class WebGL2LiquidGlassRenderer {
     this.lensStyles = new Float32Array(40 * 4);
     this.lensCount = 0;
     this.lensesDirty = true;
+    this.radiusCache = new WeakMap();
     this.lastLensCollectAt = 0;
     this.liveLensesUntil = 0;
     this.lastVideoUploadAt = 0;
     this.lastVideoTime = -1;
     this.pendingVideoFrame = true;
+    this.lowRamMode = false;
     this.activeUntil = performance.now() + 900;
     this.rafRunning = false;
 
     document.documentElement.classList.add("webgl2-glass-active");
 
-    window.addEventListener("resize", () => { this.invalidateLenses(); this.bumpActivity(600); }, { passive: true });
+    window.addEventListener("resize", () => { this.radiusCache = new WeakMap(); this.invalidateLenses(); this.bumpActivity(600); }, { passive: true });
     window.addEventListener("scroll", () => { this.invalidateLenses(); this.bumpActivity(500); }, { capture: true, passive: true });
     window.addEventListener("click", () => { this.lensesDirty = true; this.bumpActivity(600); }, { passive: true });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.bumpActivity(500); });
@@ -420,7 +427,9 @@ class WebGL2LiquidGlassRenderer {
       (e) => {
         this.targetPointer.x = e.clientX;
         this.targetPointer.y = e.clientY;
-        this.bumpActivity(480);
+        if (!this.lowRamMode) {
+          this.bumpActivity(480);
+        }
       },
       { passive: true }
     );
@@ -501,9 +510,9 @@ class WebGL2LiquidGlassRenderer {
     if (!this.gl || !this.videoEl || this.videoEl.readyState < 2) return;
     const now = performance.now();
     const curTime = this.videoEl.currentTime;
-    // Upload at most ~30fps and skip duplicate video frames to avoid saturating GPU bandwidth
+    const uploadGapMs = this.lowRamMode ? 42 : 33;
     if (curTime === this.lastVideoTime && this.texReady) return;
-    if (now - this.lastVideoUploadAt < 33 && this.texReady) return;
+    if (now - this.lastVideoUploadAt < uploadGapMs && this.texReady) return;
     this.lastVideoTime = curTime;
     this.lastVideoUploadAt = now;
 
@@ -522,12 +531,19 @@ class WebGL2LiquidGlassRenderer {
     }
   }
 
-  setPreferences({ glassIntensity, bgBrightness }) {
+  setPreferences({ glassIntensity, bgBrightness, lowRamMode } = {}) {
     if (glassIntensity !== undefined) this.glassIntensity = glassIntensity;
     if (bgBrightness !== undefined) this.brightness = bgBrightness;
+    if (lowRamMode !== undefined) {
+      this.lowRamMode = Boolean(lowRamMode);
+      this.bumpActivity(400);
+    }
   }
 
-  invalidateLenses() {
+  invalidateLenses(clearRadii = false) {
+    if (clearRadii) {
+      this.radiusCache = new WeakMap();
+    }
     this.lensesDirty = true;
     this.bumpActivity(450);
   }
@@ -563,11 +579,11 @@ class WebGL2LiquidGlassRenderer {
     let count = 0;
     for (const el of nodes) {
       if (count >= 40) break;
+      if (el.offsetWidth <= 4 || el.offsetHeight <= 4) continue;
       const raw = el.getBoundingClientRect();
       if (raw.width <= 4 || raw.height <= 4) continue;
-      const cs = getComputedStyle(el);
-      const op = parseFloat(cs.opacity);
-      if (cs.display === "none" || cs.visibility === "hidden" || op < 0.03) continue;
+      const op = parseFloat(getComputedStyle(el).opacity);
+      if (op < 0.03) continue;
 
       let left = raw.left;
       let top = raw.top;
@@ -594,7 +610,11 @@ class WebGL2LiquidGlassRenderer {
       this.lensRects[idx + 2] = w;
       this.lensRects[idx + 3] = h;
 
-      const rad = parseFloat(cs.borderTopLeftRadius) || 24;
+      let rad = this.radiusCache.get(el);
+      if (rad === undefined) {
+        rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 24;
+        this.radiusCache.set(el, rad);
+      }
       const bezel = Number(el.dataset.lensBezel) || 18;
       let tint = 0.07;
       if (el.classList.contains("modal-sheet") || el.classList.contains("sidebar-panel")) tint = 0.24;
@@ -621,7 +641,8 @@ class WebGL2LiquidGlassRenderer {
     }
     this.rafRunning = true;
     const gl = this.gl;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
+    const rawDpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(rawDpr, this.lowRamMode ? 0.85 : 1.25);
     const wCss = window.innerWidth || 1280;
     const hCss = window.innerHeight || 720;
     const wPx = Math.max(1, Math.round(wCss * dpr));
@@ -671,6 +692,7 @@ class WebGL2LiquidGlassRenderer {
       gl.uniform1f(this.glassLocs.u_dpr, dpr);
       gl.uniform2f(this.glassLocs.u_pointer, this.pointer.x, this.pointer.y);
       gl.uniform1f(this.glassLocs.u_glassIntensity, this.glassIntensity);
+      gl.uniform1f(this.glassLocs.u_blurScale, this.lowRamMode ? 0.0 : 1.0);
       // Slight <1.0 alpha while a background <video> plays prevents Win11 WebView2 occlusion throttling
       gl.uniform1f(this.glassLocs.u_sceneAlpha, this.videoEl ? 0.994 : 1.0);
       gl.uniform1i(this.glassLocs.u_lensCount, this.lensCount);

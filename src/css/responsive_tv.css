@@ -1,0 +1,325 @@
+/* Responsive Adaptation: Android Mobile, Tablet & 10-Foot Android TV Remote Experience */
+
+.mobile-bottom-nav,
+.tv-quick-bar {
+  display: none;
+}
+
+/* ============ Shared Modals: Help / Install / FAQ ============ */
+.help-modal-sheet {
+  width: min(860px, 94vw);
+  max-height: min(640px, 86vh);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.help-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.help-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-inline-end: 4px;
+}
+
+.help-card {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.help-card h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  color: var(--gold);
+}
+
+.help-card p,
+.help-card li {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.72;
+  color: var(--text-primary);
+}
+
+.help-card ul,
+.help-card ol {
+  margin: 4px 0 0;
+  padding-inline-start: 20px;
+}
+
+/* ============ Tablet (641px .. 1080px) ============ */
+@media (max-width: 1080px) {
+  .topbar-capsule {
+    max-width: calc(100vw - 94px);
+    gap: 6px;
+  }
+  .player-dock {
+    width: calc(100vw - 24px);
+  }
+  .player-dock-grid {
+    gap: 10px;
+  }
+  .home-hero-title {
+    font-size: clamp(1.9rem, 4.2vw, 2.8rem);
+  }
+}
+
+/* ============ Phone / Mobile (<= 640px) ============ */
+@media (max-width: 640px) {
+  .nav-ornament {
+    display: none !important;
+  }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    z-index: 48;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 3px;
+    padding: 5px;
+    border-radius: 18px;
+    background: rgba(8, 15, 28, 0.9);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .mob-nav-btn {
+    min-height: 44px;
+    min-width: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.68rem;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 2px;
+    white-space: nowrap;
+  }
+
+  .mob-nav-btn.active {
+    background: rgba(45, 196, 182, 0.22);
+    color: #fff;
+  }
+
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    padding: 8px 8px 68px !important;
+    gap: 6px !important;
+  }
+
+  .workspace-row {
+    padding-inline-start: 0 !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .topbar {
+    padding: 2px 2px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .topbar-capsule {
+    max-width: calc(100% - 48px) !important;
+    min-width: 0 !important;
+    padding: 4px 8px;
+  }
+
+  .island-pins,
+  .prayer-next-pill {
+    display: none;
+  }
+
+  .main-workspace {
+    padding: 2px 2px 4px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto;
+  }
+
+  .home-panel,
+  .home-stage,
+  .home-hero,
+  .home-hero-header,
+  .bio-coverflow-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    align-items: center !important;
+    text-align: center !important;
+  }
+
+  .home-panel {
+    gap: 6px !important;
+    padding: 4px !important;
+  }
+
+  .home-hero-title {
+    font-size: 1.7rem !important;
+  }
+
+  .home-hero-sub {
+    white-space: normal !important;
+    font-size: 0.86rem !important;
+    text-align: center !important;
+    max-width: 100% !important;
+  }
+
+  .bio-carousel-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    padding-inline: 4px !important;
+    padding-block: 2px;
+  }
+
+  .reciter-bio-carousel {
+    width: 100% !important;
+    height: 220px !important;
+    overflow: visible !important;
+    transform: scale(0.86);
+    transform-origin: center center;
+  }
+
+  .player-card,
+  .player-dock {
+    width: calc(100vw - 16px) !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 8px 10px !important;
+    border-radius: 20px !important;
+    z-index: 44;
+    overflow: hidden;
+  }
+
+  .player-dock-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 6px !important;
+  }
+
+  .player-track-info {
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .player-controls-col {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .player-right-tools {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    overflow-x: auto;
+    gap: 6px;
+  }
+
+  .volume-group {
+    display: none;
+  }
+
+  .ayah-subtitle-bar {
+    position: relative !important;
+    inset: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    width: calc(100% - 8px) !important;
+    margin: 6px auto 2px !important;
+    padding: 6px 10px !important;
+    font-size: 0.92rem !important;
+    flex-shrink: 0;
+  }
+
+  .sidebar-panel {
+    width: calc(100vw - 20px) !important;
+    right: 10px !important;
+    max-height: calc(100vh - 150px);
+  }
+
+  .mushaf3d-panel {
+    height: calc(100vh - 236px);
+    padding: 6px 6px 8px;
+  }
+
+  .modal-sheet,
+  .settings-modal-sheet {
+    width: calc(100vw - 16px) !important;
+    max-height: 86vh !important;
+  }
+}
+
+/* ============ Android TV 10-Foot Experience ============ */
+:root[data-platform="tv"] body {
+  font-size: 18px;
+}
+
+:root[data-platform="tv"] .app-shell {
+  padding: 20px 36px 22px;
+}
+
+:root[data-platform="tv"] .tv-quick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 6px auto 12px;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: rgba(10, 18, 30, 0.72);
+  border: 1px solid rgba(231, 200, 115, 0.28);
+  max-width: 980px;
+}
+
+:root[data-platform="tv"] .tv-action-btn {
+  min-height: 48px;
+  padding: 10px 20px;
+  border-radius: 16px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+:root[data-platform="tv"] button:focus,
+:root[data-platform="tv"] select:focus,
+:root[data-platform="tv"] input:focus {
+  outline: 3px solid #e7c873 !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(231, 200, 115, 0.24), 0 10px 26px rgba(0, 0, 0, 0.45) !important;
+  transform: scale(1.04);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+:root[data-platform="tv"] .ayah-subtitle-bar {
+  font-size: 1.55rem !important;
+  padding: 12px 24px !important;
+}
+
+:root[data-platform="tv"] .fullscreen-ayah-text {
+  font-size: clamp(2rem, 3.6vw, 3.3rem) !important;
+}

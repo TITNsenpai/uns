@@ -1,114 +1,94 @@
-# أُنس | Uns
+# أُنس | Uns (v2.2.0)
 
-تطبيق سطح مكتب مجاني ومفتوح المصدر لنظام **Windows** للاستماع إلى القرآن الكريم وقراءته بواجهة **Liquid Glass** تفاعلية مدعومة بمحرك **WebGL2**، مبني بـ **Rust (Tauri v2)** و **Vanilla HTML/CSS/JS**.
+رفيق قرآني متكامل مجاني ١٠٠٪ ومفتوح المصدر **بلا أي إعلانات أو تتبع** — يعمل الآن على **Windows (المثبت الرسمي + النسخة المحمولة Portable)**، و**Android للموبايل والتابلت**، و**شاشات Android TV**.
 
 <p align="center">
-  <img src="docs/screenshots/home-liquid-glass.png" alt="الواجهة الرئيسية لبرنامج أُنس - Liquid Glass" width="880" />
+  <img src="docs/screenshots/windows-home.png" alt="الواجهة الرئيسية لبرنامج أُنس - Liquid Glass v2.2" width="880" />
 </p>
 
-## التحميل السريع (Windows x64)
+## التحميل السريع (الإصدار v2.2.0)
 
-- **المثبّت الرسمي (المُوصى به):** حمّل [`Uns-Setup-Windows-x64.exe`](https://github.com/TITNsenpai/uns/releases/latest) من صفحة الإصدارات الرسمية.
-- **النسخة المحمولة (Portable):** تتوفر أيضًا حزمة [`Uns-Portable-Windows-x64.zip`](https://github.com/TITNsenpai/uns/releases/latest) مع ملف التحقق [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/latest).
+- **المثبت الرسمي لـ Windows 10/11 (`Uns-Setup-Windows-x64.exe` — 412.86 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — يفتح التطبيق تلقائيًا بعد التثبيت ويحفظ بياناتك عند التحديث.
+- **النسخة المحمولة لـ Windows (`Uns-Portable-Windows-x64.zip` — 405.58 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — تعمل مباشرة بدون تثبيت عبر `portable.flag` مع مجلد `resources/`.
+- **تطبيق Android & Android TV (`Uns-Android-TV.apk` — 66.65 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — حزمة موحدة للموبايل والتابلت (لمس وسحب) وللتلفاز (10-Foot UI + ريموت `D-Pad`).
+- **التحقق وبوابة التحميل المصورة:** ملف [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/latest) • صفحة الدليل المصور [`docs/index.html`](docs/index.html).
 
 ---
 
-## المعاينة البصرية للتطبيق والثيمات
+## معاينة المنصات والمصحف ثلاثي الأبعاد
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/mushaf-reader.png" alt="قارئ المصحف الشريف" width="420" /><br />
-      <b>قارئ المصحف الشريف والتزامن الحي</b>
+      <img src="docs/screenshots/mushaf-3d.png" alt="المصحف العتيق ثلاثي الأبعاد" width="420" /><br />
+      <b>المصحف العتيق 3D (٦٠٤ صفحة بتقليب حقيقي وإضاءة هادئة)</b>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/dynamic-island.png" alt="الجزيرة التفاعلية Dynamic Island" width="420" /><br />
-      <b>الجزيرة التفاعلية أعلى الشاشة (Dynamic Island)</b>
+      <img src="docs/screenshots/android-tv.png" alt="واجهة أُنس على Android TV" width="420" /><br />
+      <b>واجهة Android TV عن بُعد مع شريط الريموت وإذاعة القاهرة</b>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/theme-vinyl.png" alt="ثيم قرص الفينيل الذهبي" width="420" /><br />
-      <b>ثيم قرص الفينيل الذهبي (أحد ٧ هياكل للمشغل)</b>
+      <img src="docs/screenshots/android-mobile.png" alt="أُنس على هاتف Android" width="240" /><br />
+      <b>Android للموبايل (شريط تنقل سفلي واستجابة كاملة)</b>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/theme-island-split.png" alt="ثيم الجزر الزمردية المنقسمة" width="420" /><br />
-      <b>ثيم الجُزر الزمردية المنقسمة</b>
+      <img src="docs/screenshots/android-tablet-3d.png" alt="أُنس 3D على التابلت" width="420" /><br />
+      <b>Android للتابلت مع المصحف العتيق 3D المفتوح</b>
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <img src="docs/screenshots/installer-liquid-glass.png" alt="المثبّت الرسمي لبرنامج أُنس" width="520" /><br />
-      <b>المثبّت الرسمي المدمج بواجهة Liquid Glass والكتاب ثلاثي الأبعاد (<code>uns-setup.exe</code>)</b>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/help-faq.png" alt="صفحة المساعدة والأسئلة الشائعة" width="420" /><br />
+      <b>نافذة المساعدة، الأوفلاين والأونلاين، ودليل التثبيت</b>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/windows-installer.png" alt="المثبت الرسمي لبرنامج أُنس" width="420" /><br />
+      <b>المثبت التفاعلي على Windows بواجهة Liquid Glass</b>
     </td>
   </tr>
 </table>
 
 ---
 
-## أبرز المميزات (الإصدار ٢.٠)
+## أبرز المميزات (الإصدار ٢.٢.٠)
 
-- **٤٤٠+ قارئًا ورواية:** يضم مشاهير القرّاء بمختلف الروايات (حفص، ورش، قالون، الدوري، السوسي، شعبة، خلف، وغيرها) مع التصنيف حسب الأسلوب (مرتل، مجوّد، معلم، تراويح والحرمين، إذاعية ونادرة) والحِقب الزمنية وصور القرّاء في عرض Coverflow ثلاثي الأبعاد.
-- **مصحف عثماني كامل أوفلاين (١١٤ سورة / ٦٢٣٦ آية):** بخط `AmiriQuran` مع التفسير، والمفضلة، وقوائم الاستماع، والبحث الذكي المتجاهل للتشكيل والهمزات.
-- **مزامنة حية للآية والكلمة:** تتبّع لحظي كلمة بكلمة وآية بآية مع التلاوة عبر Quran.com و MP3Quran، وإظهار استهلال البسملة، ومعايرة فورية للتوقيت (`sync_offset_ms`)، بالإضافة إلى تقدير صوتي موزون لغير الموقّتين.
-- **واجهة Liquid Glass + ٧ هياكل ثيمات مختلفة كليًا:**
-  - الوضع الافتراضي: زجاج سائل بانكسار ضوئي لحظي عبر **WebGL2** مع شريط تحكم في الشفافية والإضاءة.
-  - ٧ ثيمات اختيارية تغيّر تصميم المشغل والأزرار والأيقونات والحركة بالكامل:
-    1. **قرص الفينيل الذهبي** (قرص دوّار أثناء التلاوة وأزرار استوديو).
-    2. **كاسيت كلاسيكي دوّار** (بكرتان دوّارتان وأزرار ميكانيكية حقيقية).
-    3. **المصحف الأندلسي الفاخر** (أزرار مثمّنة وزخرفة ذهبية).
-    4. **الشبكة السويسرية** (أطر هندسية حادة وتباين عالٍ).
-    5. **واجهة الكون HUD** (تصميم مستقبلي مائل ومضيء).
-    6. **الصلصال ثلاثي الأبعاد** (أزرار ناعمة منفوخة بحركة مطاطية).
-    7. **الجُزر الزمردية المنقسمة** (تقسيم شريط المشغل إلى ٣ كبسولات عائمة).
-- **١٠١ خلفية مدمجة أوفلاين:** تشمل **٧٠ فيديو سينمائيًا** موزّعة على **٧ أقسام** (١٠ فيديوهات لكل قسم) + **٣١ صورة طبيعية**، مع خيارات عرض (الكل / فيديوهات فقط / صور فقط)، والتبديل التلقائي، ورفع خلفيات خاصة.
-- **الجزيرة التفاعلية أعلى الشاشة (Dynamic Island):** تنكمش تلقائيًا إلى قطرة علوية هادئة عند الخمول وتتمدد بحركة مائية عند مرور المؤشر (مع مفتاح تشغيل وإخفاء تلقائي في الإعدادات).
-- **تخصيص الواجهة بالسحب والإفلات + مؤثرات مائية طبيعية:** تحريك الأزرار والبطاقات بالماوس وحفظ مواضعها، مع مؤثرات قطرات ماء وموجات طبيعية متوازنة.
-- **شاشة القفل والأدوات الإيمانية:** دعم أزرار شاشة القفل (Windows SMTC)، شاشة السكينة والتوقف، خطة الختمة اليومية، مُدرّب الحفظ بالتكرار، مواقيت الصلاة لـ ١٦ مدينة، إذاعة القاهرة، و١٢ صوت طبيعة.
+- **دعم ٤ منصات كاملة بواجهة متجاوبة واحدة:** Windows Desktop الأصلي (Direct3D11 + Direct2D)، والنسخة المحمولة `Portable`، وAndroid للموبايل والتابلت، وAndroid TV (`LEANBACK_LAUNCHER` + تحكم `D-Pad ↑↓←→` و`OK` و`Back` وأزرار الوسائط).
+- **المصحف العتيق ثلاثي الأبعاد (3D Vintage Mushaf):** غلاف جلدي مذهّب، خامة ورق عتيق بـ ٣ درجات إضاءة (نهاري دافئ / مصباح ليلي / عتيق مذهّب)، حواف صفحات ديناميكية، تنقل فوري بالسور (١١٤) والأجزاء (٣٠) والصفحات (٦٠٤)، وتشغيل أي آية بمجرد لمسها.
+- **مصحف عثماني كامل أوفلاين + ٤٤٠+ قارئًا ورواية:** بخط `AmiriQuran` مع التفسير، والمفضلة، وقوائم الاستماع، والبحث الفوري، مع التزامن اللحظي كلمةً بكلمة وآيةً بآية ومعالجة إعادة التوجيه والتقدير الفوري الموزون لنسبة مدة التلاوة.
+- **١٢ صوت طبيعة حقيقيًا (تسجيلات ميدانية نقية ١٠٠٪):** مطر هادئ على الأوراق، مطر على الزجاج، مطر غزير، أمواج البحر، جدول ونهر، شلال، قطرات ندى، رياح، عصافير الفجر، غابة، رعد بعيد، ومدفأة — بدون أي توليد برمجي.
+- **١٣٦ خلفية بدون علامات مائية (٨٤ فيديو سينمائيًا + ٥٢ صورة HD):** مع تبديل تلقائي مستقر (بما فيها فاصل ٣٠ ثانية) وزر تبديل فوري ورفع خلفيات خاصة.
+- **الجزيرة التفاعلية (Dynamic Island)، الشاشة الكاملة الحية، الختمة، الحفظ، ومواقيت الصلاة:** مدعومة بأزرار شاشة القفل (SMTC)، وإذاعة القرآن الكريم من القاهرة، ونافذة المساعدة والأسئلة الشائعة المدمجة.
 
 ---
 
-## الاعتمادية والشبكة
+## الاعتمادية والشبكة (الأوفلاين والأونلاين)
 
-- **يعمل بدون إنترنت بالكامل:** نص المصحف العثماني، الخطوط، صور القراء المدمجة، الـ ١٠١ خلفية، والمؤثرات الصوتية.
-- **يستخدم الإنترنت عند الحاجة:** تحديث كتالوج القرّاء، البث الصوتي المباشر، بيانات توقيت الآيات، إذاعة القرآن الكريم من القاهرة، وتحميل التفسير والسور للحفظ المحلي (Offline).
+- **يعمل أوفلاين ١٠٠٪:** نص المصحف العثماني كاملًا، المصحف 3D، البحث، خطة الختمة، العلامات، مواقيت الصلاة، الثيمات، الـ ١٢ صوت طبيعة، والخلفيات والصور المدمجة، وأي سورة أو تفسير محمّل مسبقًا.
+- **يحتاج إنترنت:** البث المباشر لتلاوات القرّاء وإذاعة القرآن الكريم من القاهرة، وجلب توقيتات الكلمات وتنزيل السور/التفسير لأول مرة.
 
 ---
 
-## البناء والتشغيل من المصدر (Windows)
+## البناء والتشغيل من المصدر
 
-### المتطلبات
-- [Rust & Cargo](https://rustup.rs/)
-- [Node.js](https://nodejs.org/) (الإصدار 20 أو أحدث مع WebView2 Runtime)
-
-### تشغيل وضع التطوير
+### Windows (محرك Rust الأصيل + المثبّت)
 ```powershell
-npm install
-npm run tauri dev
-```
+cargo test --manifest-path src-tauri/Cargo.toml --offline
+cargo build --manifest-path src-tauri/Cargo.toml --release --offline
 
-### تشغيل الاختبارات
-```powershell
-cargo test --manifest-path src-tauri/Cargo.toml
-npx tauri build --no-bundle
-cargo test --manifest-path installer/src-tauri/Cargo.toml
-```
-
-### بناء التطبيق والمثبّت النهائي (`uns-setup.exe`)
-يجب بناء التطبيق الرئيسي أولًا لأن المثبّت يدمج ملف `uns.exe` داخليًا:
-
-```powershell
-# 1. بناء التطبيق الرئيسي
-npx tauri build --no-bundle
-
-# 2. بناء المثبّت (uns-setup.exe)
 cd installer
 ..\node_modules\.bin\tauri.cmd build --no-bundle
+cd ..
+
+.\installer\src-tauri\target\release\uns-setup.exe --pack .\uns-setup.exe .\src-tauri\target\release\uns.exe .\src
 ```
 
-المخرجات النهائية:
-- `src-tauri/target/release/uns.exe`
-- `installer/src-tauri/target/release/uns-setup.exe`
+### Android & Android TV APK
+```powershell
+$env:UNS_KEYSTORE_PASS = "<your-keystore-password>"
+.\android\build_apk.ps1
+```
 
 ---
 
@@ -116,16 +96,14 @@ cd installer
 
 ```text
 uns/
-├── src/                  # الواجهة (Vanilla HTML/CSS/JS + WebGL2 Glass + الخلفيات والأصول)
-├── src-tauri/            # نواة Rust (الكتالوج، التحميل الأوفلاين، التزامن، Dynamic Island، و SMTC)
-├── installer/            # مشروع المثبّت ومزيل التثبيت المستقل (Tauri v2 + Win32 COM)
-├── docs/screenshots/     # لقطات شاشة حقيقية من التشغيل الفعلي
-├── .github/workflows/    # أتمتة الاختبار وبناء المثبّت لنظام Windows
-├── LICENSE               # رخصة MIT
-└── README.md
+├── src/                  # الواجهة المشتركة (HTML/CSS/JS + 3D Mushaf + Android TV D-Pad)
+├── src-tauri/            # نواة Rust لنظام Windows (Direct3D11/Direct2D + Audio + Sync + Island)
+├── installer/            # المثبّت ومزيل التثبيت المستقل (uns-setup.exe)
+├── android/              # مشروع Android & Android TV الأصلي (MainActivity + WebView + Leanback)
+├── docs/                 # بوابة التحميل والدليل المصوّر (docs/index.html) ولقطات الشاشة
+├── .github/workflows/    # أتمتة الاختبار والبناء وإصدار Windows
+└── LICENSE               # رخصة MIT
 ```
-
----
 
 ## الترخيص
 

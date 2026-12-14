@@ -2,8 +2,10 @@
 <html lang="ar-EG" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c1d30" />
     <title>أُنس | Uns</title>
+    <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="css/vars.css" />
     <link rel="stylesheet" href="css/glass.css" />
     <link rel="stylesheet" href="css/layout.css" />
@@ -12,6 +14,8 @@
     <link rel="stylesheet" href="css/player.css" />
     <link rel="stylesheet" href="css/features.css" />
     <link rel="stylesheet" href="css/themes.css" />
+    <link rel="stylesheet" href="css/mushaf3d.css" />
+    <link rel="stylesheet" href="css/responsive_tv.css" />
     <script type="module" src="js/main.js" defer></script>
   </head>
 
@@ -73,6 +77,14 @@
           </svg>
         </button>
 
+        <button id="mode-mushaf3d-btn" class="ornament-btn" type="button" data-tooltip="المصحف العتيق ثلاثي الأبعاد (3D)" aria-label="المصحف 3D">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22Z" />
+            <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5A2.5 2.5 0 0 1 22 22Z" />
+            <path d="M6.5 7.5h2.5M6.5 11.5h2.5M15 7.5h2.5M15 11.5h2.5" />
+          </svg>
+        </button>
+
         <button id="toggle-sidebar-btn" class="ornament-btn" type="button" data-tooltip="فهرس السور الـ ١١٤ والبحث" aria-label="السور والبحث">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7" />
@@ -102,6 +114,20 @@
         </button>
 
         <span class="ornament-sep" aria-hidden="true"></span>
+
+        <button
+          id="open-help-btn"
+          class="ornament-btn"
+          type="button"
+          data-tooltip="المساعدة، دليل التثبيت والأسئلة الشائعة"
+          aria-label="المساعدة والأسئلة الشائعة"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M9.4 9.4a2.8 2.8 0 0 1 5.3 1c0 1.8-2.7 2.4-2.7 4" />
+            <circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
 
         <button
           id="open-settings-btn"
@@ -167,6 +193,16 @@
           <span class="zen-btn-label">خروج (F11)</span>
         </button>
       </header>
+
+      <div id="tv-quick-bar" class="tv-quick-bar" aria-label="شريط التحكم السريع لشاشات التلفاز">
+        <button id="tv-play-toggle-btn" class="glass-pill tv-action-btn" type="button">▶ تشغيل / إيقاف</button>
+        <button id="tv-radio-btn" class="glass-pill tv-action-btn" type="button">📻 إذاعة القاهرة</button>
+        <button id="tv-mushaf3d-btn" class="glass-pill tv-action-btn" type="button">📖 المصحف 3D</button>
+        <button id="tv-prev-surah-btn" class="glass-pill tv-action-btn" type="button">⏮ السورة السابقة</button>
+        <button id="tv-next-surah-btn" class="glass-pill tv-action-btn" type="button">⏭ السورة التالية</button>
+        <button id="tv-zen-btn" class="glass-pill tv-action-btn" type="button">⛶ عرض الشاشة الكاملة</button>
+        <button id="tv-help-btn" class="glass-pill tv-action-btn" type="button">؟ المساعدة والتثبيت</button>
+      </div>
 
       <div class="workspace-row">
         <!-- Floating Overlay Surahs Lens Drawer -->
@@ -341,6 +377,56 @@
           >
             العودة لموضع القارئ ↺
           </button>
+        </section>
+
+        <!-- View 1B: 3D Vintage Mushaf -->
+        <section
+          id="mushaf3d-panel"
+          class="glass-panel mushaf3d-panel hidden"
+          data-m3d-light="warm"
+          data-liquid-lens
+          data-lens-bezel="22"
+          aria-label="المصحف العتيق ثلاثي الأبعاد"
+        >
+          <div class="m3d-toolbar">
+            <div class="m3d-toolbar-group">
+              <button id="m3d-prev-btn" class="glass-pill" type="button">◀ السابق</button>
+              <select id="m3d-surah-select" class="glass-select" aria-label="اختر السورة"></select>
+              <select id="m3d-juz-select" class="glass-select" aria-label="اختر الجزء"></select>
+              <input
+                id="m3d-page-input"
+                class="m3d-page-num"
+                type="number"
+                min="1"
+                max="604"
+                value="1"
+                aria-label="رقم الصفحة"
+              />
+              <button id="m3d-next-btn" class="glass-pill" type="button">التالي ▶</button>
+            </div>
+            <div class="m3d-toolbar-group">
+              <span id="m3d-page-meta" class="m3d-page-meta">سورة الفاتحة • الجزء ١ • ص ١ من ٦٠٤</span>
+              <button id="m3d-light-btn" class="glass-pill" type="button" data-tooltip="تغيير إضاءة الورق العتيق">
+                نهاري دافئ
+              </button>
+            </div>
+          </div>
+
+          <div id="m3d-stage" class="m3d-stage">
+            <div id="m3d-book" class="m3d-book">
+              <div id="m3d-stack-right" class="m3d-stack"></div>
+              <div class="m3d-spread">
+                <div id="m3d-leaf-right" class="m3d-leaf m3d-leaf--right"></div>
+                <div class="m3d-spine" aria-hidden="true"></div>
+                <div id="m3d-leaf-left" class="m3d-leaf m3d-leaf--left"></div>
+                <div id="m3d-flip-sheet" class="m3d-flip-sheet hidden" aria-hidden="true">
+                  <div id="m3d-flip-front" class="m3d-flip-face m3d-flip-front"></div>
+                  <div id="m3d-flip-back" class="m3d-flip-face m3d-flip-back"></div>
+                </div>
+              </div>
+              <div id="m3d-stack-left" class="m3d-stack"></div>
+            </div>
+          </div>
         </section>
 
         <!-- View 2: Khatma Planner -->
@@ -1100,6 +1186,22 @@
               </button>
             </div>
             <div class="settings-row settings-row--switch">
+              <div>
+                <div>وضع توفير الرامات (أداء خفيف فوري)</div>
+                <div class="brand-subtitle">يخفّض استهلاك الذاكرة فورًا عبر تثبيت خلفية ثابتة عالية الدقة وتخفيف الـ blur</div>
+              </div>
+              <button
+                id="setting-low-ram-toggle"
+                class="ios-switch"
+                type="button"
+                role="switch"
+                aria-checked="false"
+                aria-label="وضع تقليل استهلاك الرامات"
+              >
+                <span class="ios-switch-thumb" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="settings-row settings-row--switch">
               <span>تشغيل أُنس تلقائيًا عند فتح Windows</span>
               <button
                 id="setting-autostart-toggle"
@@ -1197,6 +1299,120 @@
         </div>
       </div>
       <button id="close-ambient-lock-btn" class="glass-pill" type="button">فتح البرنامج والعودة للواجهة</button>
+    </div>
+
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="التنقل السريع للموبايل والتابلت">
+      <button class="mob-nav-btn active" type="button" data-mob-view="home"><span>🏠</span><span>الرئيسية</span></button>
+      <button class="mob-nav-btn" type="button" data-mob-view="reader"><span>📖</span><span>المصحف</span></button>
+      <button class="mob-nav-btn" type="button" data-mob-view="mushaf3d"><span>📜</span><span>3D</span></button>
+      <button class="mob-nav-btn" type="button" data-mob-view="sidebar"><span>🔍</span><span>السور</span></button>
+      <button class="mob-nav-btn" type="button" data-mob-view="khatma"><span>📅</span><span>الختمة</span></button>
+      <button class="mob-nav-btn" type="button" data-mob-view="help"><span>؟</span><span>مساعدة</span></button>
+    </nav>
+
+    <!-- Help, Install Guide & FAQ Modal -->
+    <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="المساعدة، دليل التثبيت والأسئلة الشائعة">
+      <div class="glass-panel glass-panel--elevated modal-sheet help-modal-sheet">
+        <div class="modal-header">
+          <h2 class="modal-title">أُنس | المساعدة، التثبيت والأسئلة الشائعة</h2>
+          <button id="close-help-btn" class="glass-pill" type="button">إغلاق</button>
+        </div>
+
+        <div class="help-tabs" role="tablist" aria-label="أقسام المساعدة">
+          <button class="glass-pill active" type="button" data-help-tab="about">عن أُنس والمنصات</button>
+          <button class="glass-pill" type="button" data-help-tab="offline">الأوفلاين والأونلاين</button>
+          <button class="glass-pill" type="button" data-help-tab="install">التثبيت والتحديث</button>
+          <button class="glass-pill" type="button" data-help-tab="faq">الأسئلة الشائعة</button>
+        </div>
+
+        <div id="help-tab-about" class="help-body" data-help-panel="about">
+          <div class="help-card">
+            <h3>ما هو تطبيق «أُنس | Uns»؟</h3>
+            <p>
+              «أُنس» رفيق قرآني هادئ مجاني 100% بدون أي إعلانات أو تتبع، يجمع بين القراءة المريحة في المصحف الشريف والمصحف العتيق ثلاثي الأبعاد (3D)، والتلاوات الخاشعة لعشرات القراء مع تتبع الآيات كلمةً بكلمة، ومُدرّب الحفظ، وخطة الختمة، ومواقيت الصلاة، وخلفيات وأصوات طبيعية حقيقية.
+            </p>
+          </div>
+          <div class="help-card">
+            <h3>المنصات المدعومة رسميًا</h3>
+            <ul>
+              <li><strong>Windows Desktop (نسخة التثبيت المباشر uns-setup.exe):</strong> محرك عرض Direct3D11 + Direct2D مع Dynamic Island وشاشة كاملة وتنزيل السور محليًا.</li>
+              <li><strong>Windows Portable (uns-portable.zip):</strong> تعمل مباشرة من الفلاشة أو أي مجلد بدون تثبيت وتُحفظ بياناتها بجانب البرنامج.</li>
+              <li><strong>Android للموبايل والتابلت (uns-android.apk):</strong> واجهة مستجيبة تدعم اللمس، السحب لتقليب صفحات المصحف 3D، وشريط تنقل سفلي مريح.</li>
+              <li><strong>شاشات Android TV:</strong> واجهة بمسافات مريحة للعرض عن بُعد (10-Foot UI) تتحكم بها بالريموت (الأسهم + OK + Back + أزرار الوسائط) وتشغّل التلاوة أو إذاعة القاهرة بضغطة واحدة.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div id="help-tab-offline" class="help-body hidden" data-help-panel="offline">
+          <div class="help-card">
+            <h3>ما يعمل بالكامل بدون إنترنت (Offline)</h3>
+            <ul>
+              <li>تصفح القرآن الكريم كاملًا (١١٤ سورة / ٦٠٤ صفحات) في القارئ العادي والمصحف العتيق 3D، مع البحث الفوري في الآيات والسور.</li>
+              <li>جميع الأصوات المحيطية الـ ١٢ الحقيقية المسجلة من الطبيعة (مطر، رعد، غابة، أمواج، نار...) والمؤثرات الصوتية.</li>
+              <li>الخلفيات والصور المدمجة، كل الثيمات الأربعة، خطة الختمة اليومية، العلامات المرجعية، ومواقيت الصلاة المحلية.</li>
+              <li>أي سورة أو تفسير قمت بتحميله مسبقًا يشتغل فورًا بدون اتصال.</li>
+            </ul>
+          </div>
+          <div class="help-card">
+            <h3>ما يحتاج إلى إنترنت (Online)</h3>
+            <ul>
+              <li>البث المباشر لتلاوات القراء غير المحفوظة محليًا (وتنزيلها لأول مرة).</li>
+              <li>بث إذاعة القرآن الكريم من القاهرة المباشر.</li>
+              <li>جلب توقيتات الكلمات الدقيقة لأول مرة للسور غير المخبأة (مع استخدام التقدير الذكي الفوري لحين اكتمال الجلب).</li>
+            </ul>
+          </div>
+        </div>
+
+        <div id="help-tab-install" class="help-body hidden" data-help-panel="install">
+          <div class="help-card">
+            <h3>1) التثبيت على Windows</h3>
+            <ol>
+              <li>حمّل <strong>uns-setup.exe</strong> وشغّله — اختر مجلد التثبيت واضغط «تثبيت أُنس الآن».</li>
+              <li>بعد الانتهاء يفتح التطبيق تلقائيًا وتظهر أيقونة موحدة في قائمة ابدأ وسطح المكتب.</li>
+              <li>للنسخة المحمولة: فك ضغط <strong>uns-portable.zip</strong> وشغّل <code>uns.exe</code> مباشرة (بوجود <code>portable.flag</code>).</li>
+            </ol>
+          </div>
+          <div class="help-card">
+            <h3>2) التثبيت على Android (موبايل وتابلت)</h3>
+            <ol>
+              <li>حمّل ملف <strong>uns-android.apk</strong> على جهازك.</li>
+              <li>اسمح بالتثبيت من مصادر غير معروفة عند المطالبة واضغط «تثبيت».</li>
+            </ol>
+          </div>
+          <div class="help-card">
+            <h3>3) التثبيت على شاشة Android TV</h3>
+            <ol>
+              <li>انقل <strong>uns-android.apk</strong> إلى الشاشة عبر تطبيق <code>Downloader</code> أو فلاشة USB أو أمر <code>adb install uns-android.apk</code>.</li>
+              <li>افتح التطبيق من قائمة التطبيقات على التلفاز: ستظهر الواجهة المخصصة للريموت تلقائيًا مع التركيز المضيء وتنقل الأسهم.</li>
+            </ol>
+          </div>
+          <div class="help-card">
+            <h3>التحديث</h3>
+            <p>
+              أثناء التحديث على Windows أو Android، تبقى ملفات حفظك وختمتك وإعداداتك محفوظة تلقائيًا كما هي.
+            </p>
+          </div>
+        </div>
+
+        <div id="help-tab-faq" class="help-body hidden" data-help-panel="faq">
+          <div class="help-card">
+            <h3>ما اسم التطبيق الرسمي؟</h3>
+            <p><strong>أُنس | Uns</strong> — رفيق القرآن الهادئ (الإصدار v2.2.0)، بدون أي إعلانات أو اشتراكات.</p>
+          </div>
+          <div class="help-card">
+            <h3>بعض القراء لا يبدأ تشغيلهم أو تزامن الآيات متأخر، ماذا أفعل؟</h3>
+            <p>
+              يعمل أُنس تلقائيًا على تبديل السيرفرات الاحتياطية وحساب توقيت الآيات الفوري مع نسبة المدة، كما يمكنك ضبط إزاحة التزامن بدقة (± أجزاء الثانية) من الإعدادات أو شريط الشاشة الكاملة، أو تنزيل السورة للاستماع الأوفلاين.
+            </p>
+          </div>
+          <div class="help-card">
+            <h3>كيف أجعل الخلفيات الحية تتغير تلقائيًا؟</h3>
+            <p>
+              افتح الإعدادات ← «المظهر والخلفيات»، فعّل «تبديل الخلفية تلقائيًا» واختر المدة (مثل كل ٣٠ ثانية أو دقيقتين)، أو اضغط «تبديل الآن ↻» للتبديل الفوري.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div id="glass-tooltip" class="glass-panel glass-tooltip hidden" role="tooltip"></div>

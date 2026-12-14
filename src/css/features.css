@@ -76,7 +76,6 @@ html.webgl2-glass-active .fullscreen-ayah-card {
   overscroll-behavior: contain;
   overflow-x: hidden;
   overflow-y: auto;
-  will-change: width, height;
   transition:
     width 460ms cubic-bezier(0.22, 1, 0.36, 1),
     height 460ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -1428,7 +1427,6 @@ html.webgl2-glass-active .fullscreen-ayah-card {
     0 22px 48px rgba(0, 8, 24, 0.32),
     inset 0 1px 0 rgba(255, 255, 255, 0.36);
   transform-style: preserve-3d;
-  will-change: transform, opacity;
   transition:
     transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 320ms ease,
@@ -1437,6 +1435,7 @@ html.webgl2-glass-active .fullscreen-ayah-card {
 }
 
 .bio-carousel.is-gliding .bio-card {
+  will-change: transform, opacity;
   transition:
     transform 240ms cubic-bezier(0.25, 0.9, 0.32, 1),
     opacity 190ms ease,

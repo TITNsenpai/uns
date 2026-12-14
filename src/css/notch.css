@@ -134,8 +134,13 @@ body.notch-viewport {
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: notch-rim-spin 9s linear infinite;
+  animation: none;
   transition: opacity 220ms ease;
+}
+
+.notch-shell.is-expanded .notch-conic-rim,
+.notch-shell:hover .notch-conic-rim {
+  animation: notch-rim-spin 9s linear infinite;
 }
 
 .notch-shell.is-playing .notch-conic-rim,

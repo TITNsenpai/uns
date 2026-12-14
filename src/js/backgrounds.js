@@ -502,7 +502,11 @@ export function resolveBackgroundUrl(backgroundId, customPath) {
   return found?.src || BUILTIN_BACKGROUNDS[0].src;
 }
 
-export async function applyBackground(backgroundId, customPath) {
+export async function applyBackground(backgroundId, customPath, { lowRamMode = null } = {}) {
+  const useLowRam =
+    lowRamMode !== null
+      ? Boolean(lowRamMode)
+      : document.documentElement.classList.contains("low-ram-mode");
   const cleanId = normalizeBackgroundId(backgroundId);
   const preset = BUILTIN_BACKGROUNDS.find((bg) => bg.id === cleanId);
   const bgImg = document.getElementById("app-bg-img");
@@ -511,7 +515,7 @@ export async function applyBackground(backgroundId, customPath) {
 
   engine?.setSceneMode?.(0);
 
-  if (preset?.kind === "video") {
+  if (preset?.kind === "video" && !useLowRam) {
     if (bgVideo) {
       bgVideo.loop = true;
       bgVideo.muted = true;
@@ -527,6 +531,16 @@ export async function applyBackground(backgroundId, customPath) {
       }
       if (!bgVideo.dataset.watchdogBound) {
         bgVideo.dataset.watchdogBound = "1";
+        bgVideo.addEventListener("error", () => {
+          // Graceful HD photo fallback when video clips are omitted (e.g., compact Android/TV APK)
+          const curPreset = BUILTIN_BACKGROUNDS.find((b) => bgVideo.getAttribute("src")?.endsWith(b.src));
+          bgVideo.pause();
+          bgVideo.classList.add("hidden");
+          engine?.setVideoSource?.(null);
+          if (bgImg && curPreset?.thumb) {
+            bgImg.src = curPreset.thumb;
+          }
+        });
         bgVideo.addEventListener("ended", () => {
           if (!bgVideo.classList.contains("hidden")) {
             bgVideo.currentTime = 0;
@@ -557,7 +571,9 @@ export async function applyBackground(backgroundId, customPath) {
           }
         });
         document.addEventListener("visibilitychange", () => {
-          if (!document.hidden && !bgVideo.classList.contains("hidden") && bgVideo.paused) {
+          if (document.hidden) {
+            if (!bgVideo.paused) bgVideo.pause();
+          } else if (!bgVideo.classList.contains("hidden") && bgVideo.paused) {
             bgVideo.play().catch(() => {});
           }
         });
@@ -571,7 +587,7 @@ export async function applyBackground(backgroundId, customPath) {
     return;
   }
 
-  if (cleanId === "custom" && isVideoPath(customPath)) {
+  if (cleanId === "custom" && isVideoPath(customPath) && !useLowRam) {
     const videoUrl = tauriCore?.convertFileSrc ? tauriCore.convertFileSrc(customPath) : customPath;
     if (bgVideo && videoUrl) {
       bgVideo.loop = true;
@@ -596,7 +612,12 @@ export async function applyBackground(backgroundId, customPath) {
   }
   engine?.setVideoSource?.(null);
 
-  let src = resolveBackgroundUrl(cleanId, customPath);
+  let src =
+    preset?.kind === "video" && preset.thumb
+      ? preset.thumb
+      : cleanId === "custom" && isVideoPath(customPath)
+      ? BUILTIN_BACKGROUNDS[0].thumb || BUILTIN_BACKGROUNDS[0].src
+      : resolveBackgroundUrl(cleanId, customPath);
 
   if (cleanId === "custom" && !customDataUrlCache && tauriCore?.invoke) {
     try {

@@ -236,7 +236,8 @@ export function initInstallerWebGLGlass() {
   const target = { ...pointer };
   const cardSpring = { rx: 0, ry: 0, tx: 0, ty: 0, sx: 1, sy: 1, vrx: 0, vry: 0, vtx: 0, vty: 0, vsx: 0, vsy: 0, trx: 0, try: 0, ttx: 0, tty: 0, tsx: 1, tsy: 1 };
   const btnSprings = new WeakMap();
-  const BTN_SEL = ".glass-btn-primary, .glass-btn-ghost, .glass-btn-danger, .mindful-check-pill, .info-chip, .step-item";
+  const BTN_SEL = ".glass-btn-primary, .glass-btn-ghost, .glass-btn-danger, .mindful-check-pill, .info-chip, .step-item, .path-change-btn, .scene-pill-btn";
+  const LENS_SEL = "[data-liquid-lens]";
   const getBtnSpring = (el) => {
     let s = btnSprings.get(el);
     if (!s) {
@@ -247,18 +248,45 @@ export function initInstallerWebGLGlass() {
   };
   let pressedBtn = null;
 
+  let installerCard = document.getElementById("installer-card");
+  let glassPanels = [];
+  let btnNodes = [];
+  let lensNodes = [];
+  let domDirty = true;
+
+  const refreshDomCache = () => {
+    installerCard = document.getElementById("installer-card");
+    glassPanels = Array.from(document.querySelectorAll(".glass-panel"));
+    btnNodes = Array.from(document.querySelectorAll(BTN_SEL));
+    lensNodes = Array.from(document.querySelectorAll(LENS_SEL));
+    domDirty = false;
+  };
+  refreshDomCache();
+
+  if (typeof MutationObserver === "function") {
+    const mo = new MutationObserver(() => {
+      domDirty = true;
+    });
+    mo.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "data-liquid-lens"],
+    });
+  }
+
   window.addEventListener("pointermove", (e) => {
+    if (domDirty) refreshDomCache();
     target.x = e.clientX;
     target.y = e.clientY;
-    for (const node of document.querySelectorAll(".glass-panel")) {
+    for (const node of glassPanels) {
       const r = node.getBoundingClientRect();
       if (r.width <= 0) continue;
       node.style.setProperty("--lg-mx", `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
       node.style.setProperty("--lg-my", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
     }
-    const card = document.getElementById("installer-card");
-    if (card && !card.classList.contains("is-dissolving")) {
-      const r = card.getBoundingClientRect();
+    if (installerCard && !installerCard.classList.contains("is-dissolving")) {
+      const r = installerCard.getBoundingClientRect();
       const nx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width * 0.5)) / (r.width * 0.5)));
       const ny = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height * 0.5)) / (r.height * 0.5)));
       cardSpring.trx = -ny * 3.8;
@@ -269,7 +297,7 @@ export function initInstallerWebGLGlass() {
       cardSpring.tsx = 1 + 0.008 * Math.abs(nx) * pull;
       cardSpring.tsy = 1 + 0.008 * Math.abs(ny) * pull;
     }
-    for (const btn of document.querySelectorAll(BTN_SEL)) {
+    for (const btn of btnNodes) {
       const s = getBtnSpring(btn);
       const r = btn.getBoundingClientRect();
       if (r.width <= 2) continue;
@@ -318,6 +346,7 @@ export function initInstallerWebGLGlass() {
   const start = performance.now();
 
   const frame = () => {
+    if (domDirty) refreshDomCache();
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const wCss = window.innerWidth || 940;
     const hCss = window.innerHeight || 640;
@@ -331,8 +360,7 @@ export function initInstallerWebGLGlass() {
     pointer.x += (target.x - pointer.x) * 0.14;
     pointer.y += (target.y - pointer.y) * 0.14;
 
-    const card = document.getElementById("installer-card");
-    if (card && !card.classList.contains("is-dissolving")) {
+    if (installerCard && !installerCard.classList.contains("is-dissolving")) {
       cardSpring.vrx = (cardSpring.vrx + (cardSpring.trx - cardSpring.rx) * 0.14) * 0.72;
       cardSpring.rx += cardSpring.vrx;
       cardSpring.vry = (cardSpring.vry + (cardSpring.try - cardSpring.ry) * 0.14) * 0.72;
@@ -345,10 +373,10 @@ export function initInstallerWebGLGlass() {
       cardSpring.sx += cardSpring.vsx;
       cardSpring.vsy = (cardSpring.vsy + (cardSpring.tsy - cardSpring.sy) * 0.16) * 0.70;
       cardSpring.sy += cardSpring.vsy;
-      card.style.transform = `perspective(960px) translate3d(${cardSpring.tx.toFixed(2)}px, ${cardSpring.ty.toFixed(2)}px, 0) rotateX(${cardSpring.rx.toFixed(2)}deg) rotateY(${cardSpring.ry.toFixed(2)}deg) scale3d(${cardSpring.sx.toFixed(3)}, ${cardSpring.sy.toFixed(3)}, 1)`;
+      installerCard.style.transform = `perspective(960px) translate3d(${cardSpring.tx.toFixed(2)}px, ${cardSpring.ty.toFixed(2)}px, 0) rotateX(${cardSpring.rx.toFixed(2)}deg) rotateY(${cardSpring.ry.toFixed(2)}deg) scale3d(${cardSpring.sx.toFixed(3)}, ${cardSpring.sy.toFixed(3)}, 1)`;
     }
 
-    for (const btn of document.querySelectorAll(BTN_SEL)) {
+    for (const btn of btnNodes) {
       const s = getBtnSpring(btn);
       s.vtx = (s.vtx + (s.ttx - s.tx) * 0.15) * 0.72; s.tx += s.vtx;
       s.vty = (s.vty + (s.tty - s.ty) * 0.15) * 0.72; s.ty += s.vty;
@@ -363,7 +391,7 @@ export function initInstallerWebGLGlass() {
 
     if (texReady) {
       let count = 0;
-      for (const el of document.querySelectorAll("[data-liquid-lens]")) {
+      for (const el of lensNodes) {
         if (count >= 16) break;
         const r = el.getBoundingClientRect();
         if (r.width <= 4 || r.height <= 4) continue;

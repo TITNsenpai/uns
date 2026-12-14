@@ -253,7 +253,8 @@ const FALLBACK_RECITERS = [
     readingType: "murattal",
     readingTypeLabel: "المصحف المرتل (الترتيل)",
     riwaya: "حفص عن عاصم",
-    server: "https://archive.org/download/omar-hisham-al-arabi/",
+    server: "https://archive.org/download/alfirdwsiy1433_gmail_116_201457447457577457472477245747457777/",
+    fallbackServers: ["https://archive.org/download/omar-hisham-al-arabi/"],
     surahs: [1,12,14,16,17,18,19,20,22,25,32,36,40,44,49,50,51,52,53,54,55,56,58,59,61,62,66,67,68,69,70,71,72,73,75,76,77,78,79,80,81,82,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,109,110,111,112,113,114],
     timingId: null,
     era: "modern",
@@ -337,7 +338,66 @@ export function getReciterVariants(reciterId) {
 }
 
 export async function loadFullRecitersCatalog() {
-  if (!invoke) return catalog;
+  if (!invoke) {
+    try {
+      const cachedRaw = localStorage.getItem("uns_web_catalog_v2");
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (Array.isArray(cached) && cached.length > 80) {
+          catalog = cached.map(enrichReciter);
+          return catalog;
+        }
+      }
+      const [recRes, readRes] = await Promise.all([
+        fetch("https://www.mp3quran.net/api/v3/reciters?language=ar").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch("https://www.mp3quran.net/api/v3/ayat_timing/reads").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
+      const timingMap = new Map();
+      if (Array.isArray(readRes)) {
+        for (const r of readRes) {
+          if (r?.folder_url && r?.id) {
+            timingMap.set(String(r.folder_url).replace(/\/+$/, ""), r.id);
+          }
+        }
+      }
+      if (Array.isArray(recRes?.reciters)) {
+        const built = [];
+        for (const rec of recRes.reciters) {
+          const name = String(rec.name || "").trim();
+          for (const m of rec.moshaf || []) {
+            const srv = String(m.server || "").trim();
+            if (!srv.startsWith("https://")) continue;
+            const surahs = String(m.surah_list || "")
+              .split(",")
+              .map((s) => parseInt(s.trim(), 10))
+              .filter((n) => n >= 1 && n <= 114);
+            if (!surahs.length) continue;
+            const normSrv = srv.replace(/\/+$/, "");
+            built.push({
+              id: `${rec.id}_${m.id}`,
+              name,
+              style: String(m.name || "").trim(),
+              server: `${normSrv}/`,
+              surahs,
+              timingId: timingMap.get(normSrv) ?? null,
+            });
+          }
+        }
+        if (built.length > 80) {
+          for (const f of FALLBACK_RECITERS) {
+            if (!built.some((x) => x.id === f.id)) built.push(f);
+          }
+          catalog = built.map(enrichReciter);
+          try {
+            localStorage.setItem("uns_web_catalog_v2", JSON.stringify(built));
+          } catch {}
+        }
+      }
+    } catch (err) {
+      console.warn("Web catalog fetch fallback:", err);
+    }
+    return catalog;
+  }
   try {
     const list = await invoke("fetch_reciters_catalog");
     if (Array.isArray(list) && list.length > 0) {
@@ -350,9 +410,26 @@ export async function loadFullRecitersCatalog() {
 }
 
 export async function resolveQaSurahsForReciter(reciter) {
-  if (!reciter?.qaQariId || !invoke || reciter.qaFileMap) return reciter;
+  if (!reciter?.qaQariId || reciter.qaFileMap) return reciter;
   try {
-    const fileMap = await invoke("fetch_qa_surahs", { qaQariId: reciter.qaQariId });
+    let fileMap = null;
+    if (invoke) {
+      fileMap = await invoke("fetch_qa_surahs", { qaQariId: reciter.qaQariId });
+    } else {
+      const resp = await fetch(`https://quranicaudio.com/api/qaris/${reciter.qaQariId}/audio_files/mp3`);
+      if (resp.ok) {
+        const arr = await resp.json();
+        if (Array.isArray(arr)) {
+          fileMap = {};
+          for (const item of arr) {
+            const sid = Number(item?.surah_id);
+            if (sid >= 1 && sid <= 114 && item?.file_name) {
+              fileMap[String(sid)] = String(item.file_name);
+            }
+          }
+        }
+      }
+    }
     if (fileMap && typeof fileMap === "object") {
       const available = Object.keys(fileMap)
         .map(Number)

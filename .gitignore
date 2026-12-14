@@ -13,6 +13,20 @@ npm-debug.log*
 Thumbs.db
 *.swp
 *.tmp
+# Local build outputs & release packages
 Uns-Setup-Windows-x64.exe
+Uns-Portable-Windows-x64.zip
+Uns-Android-TV.apk
+SHA256SUMS.txt
+uns-setup.exe
+uns-portable.zip
+uns-android.apk
+uns-android.apk.idsig
+
+# Android build & signing secrets
+android/build/
+android/uns-release.keystore
+*.keystore
+*.jks
 .vscode/*
 !.vscode/extensions.json

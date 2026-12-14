@@ -26,10 +26,12 @@ export class QuranAudioPlayer {
     // Sync state: wordSegments (Quran.com) or ayahTimings (mp3quran.net)
     this.wordSegments = [];
     this.ayahTimings = [];
+    this.isEstimatedSync = false;
     this.activeSyncUrl = null;
     this.usingSyncStreamUrl = false;
     this.syncRafId = null;
     this.syncOffsetMs = 75;
+    this.surahAyahsProvider = null;
 
     this.isSeeking = false;
     this.lastMutedVolume = 0.85;
@@ -98,7 +100,11 @@ export class QuranAudioPlayer {
     this.audio.addEventListener("loadedmetadata", () => {
       this.audio.playbackRate = this.playbackRate;
       this.callbacks.onLoadingStateChange?.(false);
+      if (this.isEstimatedSync && Number.isFinite(this.audio.duration) && this.audio.duration > 1.5) {
+        this.applyEstimatedFallback(this.currentSurah, this.audio.duration);
+      }
       this.callbacks.onTimeUpdate?.(this.audio.currentTime, this.audio.duration || 0);
+      this.emitSyncPosition();
     });
     this.audio.addEventListener("ended", () => {
       this.stopSyncLoop();
@@ -270,12 +276,60 @@ export class QuranAudioPlayer {
     }
   }
 
+  setSurahAyahsProvider(fn) {
+    this.surahAyahsProvider = fn;
+  }
+
+  applyEstimatedFallback(surahNumber, durationSecs = 0) {
+    const ayahs = this.surahAyahsProvider?.(surahNumber);
+    if (!Array.isArray(ayahs) || ayahs.length === 0) return false;
+    const totalChars = ayahs.reduce((sum, a) => sum + Math.max(8, String(a.t || "").length), 0);
+    const estDur = durationSecs > 2
+      ? durationSecs
+      : Math.max(18, totalChars * 0.13 + ayahs.length * 0.95);
+    const totalMs = estDur * 1000;
+    const hasBismillah = surahNumber !== 1 && surahNumber !== 9 && estDur > 12;
+    const introMs = hasBismillah ? Math.max(2400, Math.min(4400, totalMs * 0.08)) : 0;
+    const availMs = Math.max(1000, totalMs - introMs);
+    const weights = ayahs.map((a) => String(a.t || "").replace(/\s+/g, "").length + 10);
+    const wSum = weights.reduce((a, b) => a + b, 0) || 1;
+    const out = [];
+    if (hasBismillah) {
+      out.push({ ayah: 0, start_time: 0, end_time: introMs });
+    }
+    let cursor = introMs;
+    ayahs.forEach((a, i) => {
+      const span = availMs * (weights[i] / wSum);
+      const next = i + 1 === ayahs.length ? totalMs : cursor + span;
+      out.push({ ayah: a.n, start_time: cursor, end_time: next });
+      cursor = next;
+    });
+    this.ayahTimings = out;
+    this.isEstimatedSync = true;
+    return true;
+  }
+
   emitSyncPosition() {
     if (this.wordSegments.length === 0 && this.ayahTimings.length === 0) {
-      return;
+      this.applyEstimatedFallback(this.currentSurah, Number.isFinite(this.audio.duration) ? this.audio.duration : 0);
+      if (this.ayahTimings.length === 0) return;
+    }
+    // Scale timestamps proportionally if active audio master differs noticeably in total duration
+    let posSecs = this.audio.currentTime || 0;
+    if (!this.isEstimatedSync && Number.isFinite(this.audio.duration) && this.audio.duration > 15) {
+      const refMs = this.wordSegments.length > 0
+        ? (this.wordSegments[this.wordSegments.length - 1]?.timestamp_to || 0)
+        : (this.ayahTimings[this.ayahTimings.length - 1]?.end_time || 0);
+      const refSecs = refMs / 1000;
+      if (refSecs > 15) {
+        const ratio = refSecs / this.audio.duration;
+        if (Math.abs(ratio - 1) > 0.035 && ratio > 0.45 && ratio < 2.2) {
+          posSecs *= ratio;
+        }
+      }
     }
     // User-calibratable offset (default +75ms lookahead) compensates audio output latency or early/late tracks
-    const ms = Math.max(0, (this.audio.currentTime || 0) * 1000 + this.syncOffsetMs);
+    const ms = Math.max(0, posSecs * 1000 + this.syncOffsetMs);
     const hasOpeningBismillah = this.currentSurah !== 1 && this.currentSurah !== 9;
     let activeAyah = null;
     let activeWord = null;
@@ -447,35 +501,37 @@ export class QuranAudioPlayer {
   async loadSyncMetadata(reciter, surahNumber) {
     this.wordSegments = [];
     this.ayahTimings = [];
+    this.isEstimatedSync = false;
     this.activeSyncUrl = null;
     this.usingSyncStreamUrl = false;
 
-    if (!tauriCore?.invoke) {
-      this.callbacks.onSyncMetadataLoaded?.("none");
-      return;
-    }
-
     if (reciter.quranComId) {
       try {
-        const raw = await tauriCore.invoke("fetch_surah_sync_data", {
-          quranReciterId: reciter.quranComId,
-          reciterId: reciter.id,
-          surah: surahNumber,
-        });
-        const parsed = JSON.parse(raw);
-        const audioFile = parsed?.audio_file;
-        if (audioFile?.audio_url && Array.isArray(audioFile?.timestamps)) {
-          this.activeSyncUrl = audioFile.audio_url;
-          this.wordSegments = audioFile.timestamps
-            .map((item, idx) => ({
-              ...item,
-              ayahNum: Number(String(item.verse_key || "").split(":")[1]) || idx + 1,
-              timestamp_from: Number(item.timestamp_from) || 0,
-              timestamp_to: Number(item.timestamp_to) || 0,
-            }))
-            .sort((a, b) => a.timestamp_from - b.timestamp_from);
-          this.callbacks.onSyncMetadataLoaded?.("word");
-          return;
+        const raw = tauriCore?.invoke
+          ? await tauriCore.invoke("fetch_surah_sync_data", {
+              quranReciterId: reciter.quranComId,
+              reciterId: reciter.id,
+              surah: surahNumber,
+            })
+          : await fetch(`https://api.quran.com/api/v4/chapter_recitations/${reciter.quranComId}/${surahNumber}?segments=true`).then((r) => (r.ok ? r.text() : ""));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const audioFile = parsed?.audio_file;
+          if (audioFile?.audio_url && Array.isArray(audioFile?.timestamps)) {
+            this.activeSyncUrl = String(audioFile.audio_url).startsWith("http")
+              ? audioFile.audio_url
+              : `https://verses.quran.com/${String(audioFile.audio_url).replace(/^\/+/, "")}`;
+            this.wordSegments = audioFile.timestamps
+              .map((item, idx) => ({
+                ...item,
+                ayahNum: Number(String(item.verse_key || "").split(":")[1]) || idx + 1,
+                timestamp_from: Number(item.timestamp_from) || 0,
+                timestamp_to: Number(item.timestamp_to) || 0,
+              }))
+              .sort((a, b) => a.timestamp_from - b.timestamp_from);
+            this.callbacks.onSyncMetadataLoaded?.("word");
+            return;
+          }
         }
       } catch (err) {
         console.warn("Word sync fetch failed, checking mp3quran timings:", err);
@@ -484,10 +540,12 @@ export class QuranAudioPlayer {
 
     if (reciter.timingId) {
       try {
-        const data = await tauriCore.invoke("fetch_ayah_timings", {
-          timingId: reciter.timingId,
-          surah: surahNumber,
-        });
+        const data = tauriCore?.invoke
+          ? await tauriCore.invoke("fetch_ayah_timings", {
+              timingId: reciter.timingId,
+              surah: surahNumber,
+            })
+          : await fetch(`https://www.mp3quran.net/api/v3/ayat_timing?surah=${surahNumber}&read=${reciter.timingId}`).then((r) => (r.ok ? r.json() : null));
         if (Array.isArray(data) && data.length > 0) {
           this.ayahTimings = data
             .filter((t) => Number(t.ayah) >= 0)
@@ -500,7 +558,8 @@ export class QuranAudioPlayer {
       }
     }
 
-    this.callbacks.onSyncMetadataLoaded?.("none");
+    this.applyEstimatedFallback(surahNumber, Number.isFinite(this.audio.duration) ? this.audio.duration : 0);
+    this.callbacks.onSyncMetadataLoaded?.(this.ayahTimings.length > 0 ? "ayah" : "none");
   }
 
   async loadTrack(reciter, surahNumber, autoplay = false, seekToSecs = 0) {

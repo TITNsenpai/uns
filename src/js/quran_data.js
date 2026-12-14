@@ -8,7 +8,7 @@ const ARABIC_INDIC = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"
 const ORNAMENT_ONLY_RE = /^[\u06D6-\u06ED\u06DE\u06E9]+$/;
 
 let cachedSurahs = [];
-let searchIndex = [];
+let searchIndex = null;
 
 export function toArabicDigits(value) {
   return String(value).replace(/\d/g, (d) => ARABIC_INDIC[Number(d)]);
@@ -31,13 +31,18 @@ export async function loadQuranData() {
     throw new Error(`Failed to load offline Quran dataset (${response.status})`);
   }
   cachedSurahs = await response.json();
+  searchIndex = null;
+  return cachedSurahs;
+}
 
-  searchIndex = [];
+function ensureSearchIndex() {
+  if (searchIndex) return searchIndex;
+  const idx = [];
   for (const surah of cachedSurahs) {
     const surahNorm = normalizeArabic(surah.name);
     for (const ayah of surah.ayahs) {
       const cleanText = formatAyahText(surah.n, ayah);
-      searchIndex.push({
+      idx.push({
         surahNumber: surah.n,
         surahName: surah.name,
         surahNorm,
@@ -47,7 +52,8 @@ export async function loadQuranData() {
       });
     }
   }
-  return cachedSurahs;
+  searchIndex = idx;
+  return searchIndex;
 }
 
 export function getSurahByNumber(number) {
@@ -89,7 +95,7 @@ export function searchAyahs(query, limit = 30) {
   const norm = normalizeArabic(query);
   if (norm.length < 2) return [];
   const results = [];
-  for (const entry of searchIndex) {
+  for (const entry of ensureSearchIndex()) {
     if (entry.normText.includes(norm)) {
       results.push(entry);
       if (results.length >= limit) break;

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>أُنس | Uns Sanctuary Logo</title>
+  <defs>
+    <linearGradient id="bgGrad" x1="20" y1="16" x2="236" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d2238"/>
+      <stop offset="55%" stop-color="#081625"/>
+      <stop offset="100%" stop-color="#0e2c45"/>
+    </linearGradient>
+    <radialGradient id="aura" cx="128" cy="112" r="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7ae7ff" stop-opacity="0.34"/>
+      <stop offset="62%" stop-color="#38bdf8" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#071320" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wingGrad" x1="128" y1="68" x2="128" y2="196" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f7fcff"/>
+      <stop offset="55%" stop-color="#c2f0ff"/>
+      <stop offset="100%" stop-color="#60d7fa"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="110" y1="48" x2="146" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffecb3"/>
+      <stop offset="52%" stop-color="#f7c459"/>
+      <stop offset="100%" stop-color="#dc9120"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="20" y1="20" x2="236" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.48"/>
+      <stop offset="50%" stop-color="#7ae7ff" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#f7c459" stop-opacity="0.42"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Celestial squircle tile -->
+  <rect x="10" y="10" width="236" height="236" rx="58" fill="url(#bgGrad)"/>
+  <circle cx="128" cy="112" r="94" fill="url(#aura)"/>
+  <rect x="13" y="13" width="230" height="230" rx="55" fill="none" stroke="url(#rimGrad)" stroke-width="3"/>
+
+  <!-- Golden crescent cradle beneath Mushaf pages -->
+  <path d="M 52 178 C 80 205, 176 205, 204 178 C 178 218, 78 218, 52 178 Z" fill="url(#goldGrad)" opacity="0.92"/>
+
+  <!-- Left Mushaf wing curving gently into Mihrab window -->
+  <path d="M 122 190
+           C 103 175, 72 172, 48 179
+           L 48 118
+           C 48 80, 82 62, 121 82
+           C 100 84, 83 99, 83 124
+           C 83 142, 86 150, 98 153
+           C 108 156, 117 162, 122 170
+           Z"
+        fill="url(#wingGrad)"/>
+
+  <!-- Right mirrored Mushaf wing -->
+  <path d="M 134 190
+           C 153 175, 184 172, 208 179
+           L 208 118
+           C 208 80, 174 62, 135 82
+           C 156 84, 173 99, 173 124
+           C 173 142, 170 150, 158 153
+           C 148 156, 139 162, 134 170
+           Z"
+        fill="url(#wingGrad)"/>
+
+  <!-- Golden Noor jewel crowned at Mihrab apex -->
+  <path d="M 128 46
+           C 143 62, 148 75, 148 87
+           A 20 20 0 1 1 108 87
+           C 108 75, 113 62, 128 46 Z"
+        fill="url(#goldGrad)"/>
+  <circle cx="128" cy="86" r="6.5" fill="#fff9e6" opacity="0.94"/>
+</svg>

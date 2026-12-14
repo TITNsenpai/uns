@@ -128,7 +128,14 @@ function createOpticalLensFilter(filterId) {
 const attachedSet = new WeakSet();
 
 export function attachLiquidGlassRefraction(targetEl) {
-  if (!targetEl || attachedSet.has(targetEl)) return;
+  if (
+    !targetEl ||
+    attachedSet.has(targetEl) ||
+    document.documentElement.classList.contains("webgl2-glass-active") ||
+    document.documentElement.classList.contains("low-ram-mode")
+  ) {
+    return;
+  }
   attachedSet.add(targetEl);
 
   const filterId = `lg-lens-${++lensCounter}`;
@@ -181,22 +188,37 @@ export function attachLiquidGlassRefraction(targetEl) {
 let pointerBound = false;
 
 export function initLiquidGlassEngine() {
+  if (
+    document.documentElement.classList.contains("webgl2-glass-active") ||
+    document.documentElement.classList.contains("low-ram-mode")
+  ) {
+    return;
+  }
   document.querySelectorAll("[data-liquid-lens]").forEach((el) => attachLiquidGlassRefraction(el));
 
   if (!pointerBound) {
     pointerBound = true;
+    let moveRaf = 0;
+    let lastEvent = null;
     document.addEventListener(
       "pointermove",
       (e) => {
-        const els = document.querySelectorAll(".glass-panel, [data-liquid-lens]");
-        for (const el of els) {
+        if (document.documentElement.classList.contains("low-ram-mode")) return;
+        lastEvent = e;
+        if (moveRaf) return;
+        moveRaf = requestAnimationFrame(() => {
+          moveRaf = 0;
+          const ev = lastEvent;
+          lastEvent = null;
+          const el = ev?.target?.closest?.(".glass-panel, [data-liquid-lens]");
+          if (!el) return;
           const rect = el.getBoundingClientRect();
-          if (rect.width <= 0 || rect.height <= 0) continue;
-          const px = ((e.clientX - rect.left) / rect.width) * 100;
-          const py = ((e.clientY - rect.top) / rect.height) * 100;
+          if (rect.width <= 0 || rect.height <= 0) return;
+          const px = ((ev.clientX - rect.left) / rect.width) * 100;
+          const py = ((ev.clientY - rect.top) / rect.height) * 100;
           el.style.setProperty("--lg-mx", `${px.toFixed(1)}%`);
           el.style.setProperty("--lg-my", `${py.toFixed(1)}%`);
-        }
+        });
       },
       { passive: true }
     );

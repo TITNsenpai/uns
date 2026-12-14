@@ -44,8 +44,10 @@ const DEFAULT_STATE = {
   breathing_focus_enabled: false,
   ayah_progress_ring_enabled: true,
   zen_sync_controls_enabled: true,
+  low_ram_mode: false,
 };
 
+const WEB_STORAGE_KEY = "uns_app_state_v2";
 let currentState = { ...DEFAULT_STATE };
 let saveTimer = null;
 
@@ -54,7 +56,22 @@ export function getState() {
 }
 
 export async function initState() {
-  if (!invoke) return currentState;
+  if (!invoke) {
+    try {
+      const raw = localStorage.getItem(WEB_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        currentState = {
+          ...DEFAULT_STATE,
+          ...parsed,
+          playlists: parsed?.playlists?.length ? parsed.playlists : DEFAULT_STATE.playlists,
+        };
+      }
+    } catch (err) {
+      console.warn("Could not read localStorage state:", err);
+    }
+    return currentState;
+  }
   try {
     const loaded = await invoke("load_app_state");
     currentState = {
@@ -70,7 +87,12 @@ export async function initState() {
 
 export function updateState(patch, immediate = false) {
   currentState = { ...currentState, ...patch };
-  if (!invoke) return;
+  if (!invoke) {
+    try {
+      localStorage.setItem(WEB_STORAGE_KEY, JSON.stringify(currentState));
+    } catch {}
+    return;
+  }
 
   clearTimeout(saveTimer);
   const persist = () => {

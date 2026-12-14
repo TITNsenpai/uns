@@ -31,21 +31,43 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Uns release binary
-        run: npx tauri build --no-bundle
+        run: cargo build --manifest-path src-tauri/Cargo.toml --release
+
+      - name: Strip local Cargo patch override for CI
+        shell: pwsh
+        run: |
+          $tomlPath = "installer/src-tauri/Cargo.toml"
+          $toml = Get-Content $tomlPath -Raw
+          $toml = $toml -replace "(?ms)^\[patch\.crates-io\]\r?\nsha2\s*=[^\r\n]*\r?\n?", ""
+          Set-Content -Path $tomlPath -Value $toml -NoNewline
 
       - name: Test installer Rust crate
         run: cargo test --manifest-path installer/src-tauri/Cargo.toml
 
       - name: Build Uns-Setup installer
+        shell: pwsh
         run: |
-          cd installer
-          ..\node_modules\.bin\tauri.cmd build --no-bundle
+          Push-Location installer
+          try {
+            ..\node_modules\.bin\tauri.cmd build --no-bundle
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+          }
 
       - name: Package release assets
         shell: pwsh
         run: |
-          Copy-Item "installer/src-tauri/target/release/uns-setup.exe" "Uns-Setup-Windows-x64.exe"
-          Compress-Archive -Path "src-tauri/target/release/uns.exe" -DestinationPath "Uns-Portable-Windows-x64.zip" -Force
+          $p = Start-Process -FilePath "installer/src-tauri/target/release/uns-setup.exe" -ArgumentList @("--pack", "Uns-Setup-Windows-x64.exe", "src-tauri/target/release/uns.exe", "src") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+
+          $stage = Join-Path $env:RUNNER_TEMP "uns_portable_ci"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          Copy-Item "src-tauri/target/release/uns.exe" (Join-Path $stage "uns.exe") -Force
+          Set-Content -Path (Join-Path $stage "portable.flag") -Encoding UTF8 -Value "Uns Portable Mode (v2.2.0): user state & cache are saved inside local data\ beside uns.exe."
+          Copy-Item "src" (Join-Path $stage "resources") -Recurse -Force
+          Compress-Archive -Path "$stage\*" -DestinationPath "Uns-Portable-Windows-x64.zip" -Force
+
           $sums = @("Uns-Setup-Windows-x64.exe", "Uns-Portable-Windows-x64.zip") | ForEach-Object {
             $h = (Get-FileHash -Path $_ -Algorithm SHA256).Hash.ToLowerInvariant()
             "$h  $_"

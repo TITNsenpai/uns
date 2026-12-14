@@ -31,8 +31,13 @@ export class AnimatedBookStage {
     this.leaves = Array.from(document.querySelectorAll(".book-leaf"));
     this.floatLayer = document.getElementById("book-floating-reciters");
     this.waveCursor = 0;
+    this.waveIdx = 0;
     this.ambientTimer = null;
     this.idlePageStep = 0;
+    for (const rec of FLOATING_RECITERS) {
+      const preload = new Image();
+      preload.src = rec.img;
+    }
   }
 
   startAmbientReciterCycle() {
@@ -56,15 +61,20 @@ export class AnimatedBookStage {
 
   spawnReciterWave(count = 3) {
     if (!this.floatLayer) return;
+    while (this.floatLayer.children.length > Math.max(0, 3 - count)) {
+      this.floatLayer.firstElementChild?.remove();
+    }
     // Fan 3 vertical Liquid Glass Coverflow cards out from the center spine of the open 3D book
     const fanSlots = [
       { endX: "-176px", rot: "-9deg", ry: "14deg" },
       { endX: "0px", rot: "0deg", ry: "0deg" },
       { endX: "176px", rot: "9deg", ry: "-14deg" },
     ];
+    const waveIdx = this.waveIdx;
+    this.waveIdx = (this.waveIdx + 1) % fanSlots.length;
     for (let i = 0; i < count; i += 1) {
       const rec = FLOATING_RECITERS[this.waveCursor % FLOATING_RECITERS.length];
-      const slot = fanSlots[i % fanSlots.length];
+      const slot = fanSlots[(i + waveIdx) % fanSlots.length];
       this.waveCursor += 1;
 
       const card = document.createElement("div");
@@ -81,7 +91,6 @@ export class AnimatedBookStage {
           <div class="book-float-name">${rec.name}</div>
           <div class="book-float-role">${rec.role}</div>
         </div>
-        <span class="book-float-pill">يتلو بخشوع</span>
       `;
       this.floatLayer.appendChild(card);
       setTimeout(() => card.remove(), 5100);

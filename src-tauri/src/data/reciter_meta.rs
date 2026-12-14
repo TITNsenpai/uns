@@ -1,0 +1,437 @@
+use crate::catalog::classify_reading_metadata;
+use serde::Deserialize;
+use serde_json::Value;
+use std::collections::HashMap;
+
+#[derive(Debug, Clone)]
+pub struct ReciterEntry {
+    pub id: String,
+    pub name: String,
+    pub style: String,
+    pub reciter_key: String,
+    pub reading_type: String,
+    pub reading_type_label: String,
+    pub riwaya: String,
+    pub era: String,
+    pub era_label: String,
+    pub server: String,
+    pub fallback_servers: Vec<String>,
+    pub surahs: Vec<u16>,
+    pub timing_id: Option<i64>,
+    pub quran_com_id: Option<u16>,
+    pub qa_qari_id: Option<i64>,
+    pub qa_file_map: Option<HashMap<u16, String>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ReciterProfile {
+    pub photo_rel: Option<&'static str>,
+    pub title: String,
+    pub era: String,
+    pub bio: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct StaticProfile {
+    matches: &'static [&'static str],
+    photo: &'static str,
+    title: &'static str,
+    era: &'static str,
+    bio: &'static str,
+}
+
+const STATIC_PROFILES: &[StaticProfile] = &[
+    StaticProfile { matches: &["الحصري"], photo: "assets/reciters/husary.jpg", title: "شيخ عموم المقارئ المصرية", era: "١٩١٧–١٩٨٠م • مصر", bio: "أول من سجل المصحف المرتل بصوت الإذاعة المصرية (١٩٦١م)، مرجع التجويد وضبط المخارج لكل القراء حول العالم." },
+    StaticProfile { matches: &["عبدالباسط", "عبد الباسط"], photo: "assets/reciters/abdulbasit.jpg", title: "صوت السماء والحنجرة الذهبية", era: "١٩٢٧–١٩٨٨م • مصر", bio: "سفير القرآن الكريم بأعذب نفسٍ وأجمل قرار وجواب، صدح في الحرمين والأقصى وأسَرَ القلوب بتلاواته المجودة الخالدة." },
+    StaticProfile { matches: &["المنشاوي"], photo: "assets/reciters/minshawi.jpg", title: "الصوت الباكي الخاشع", era: "١٩٢٠–١٩٦٩م • مصر", bio: "قارئ الروحانية والخشوع؛ تميز بنبرة حزينة آسرة تلامس القلوب وتدفع السامع إلى التدبر في معاني الآيات." },
+    StaticProfile { matches: &["مصطفى إسماعيل"], photo: "assets/reciters/mustafa.jpg", title: "أستاذ المقامات والأداء", era: "١٩٠٥–١٩٧٨م • مصر", bio: "أمير التلاوة وصاحب المدرسة الفريدة في تنويع المقامات العربية ببراعة وتصوير بديع لمعاني القصص القرآني." },
+    StaticProfile { matches: &["الطبلاوي"], photo: "assets/reciters/tablawi.jpg", title: "سلطان القراءات النَّفَسية", era: "١٩٣٤–٢٠٢٠م • مصر", bio: "آخِر عمالقة دولة التلاوة المصرية؛ عُرف بقوة الصوت وطول النَّفَس والانتقال المهيب بين الطبقات." },
+    StaticProfile { matches: &["البنا"], photo: "assets/reciters/banna.jpg", title: "صاحب الصوت العذب المتزن", era: "١٩٢٦–١٩٨٥م • مصر", bio: "ركن الإذاعة المصرية الأصيل؛ جمع بين جلال التلاوة ورقة الإحساس مع التزام تام بأصول التجويد." },
+    StaticProfile { matches: &["رفعت"], photo: "assets/reciters/muhammad_refaat.jpg", title: "قيثارة السماء ورائد التلاوة الإذاعية", era: "١٨٨٢–١٩٥٠م • مصر", bio: "أحد أعظم أعلام القراءة في التاريخ المعاصر؛ افتتح البث الإذاعي للقرآن عام ١٩٣٤م بصوت خاشع لا يُنسى." },
+    StaticProfile { matches: &["السديس"], photo: "assets/reciters/sudais.jpg", title: "إمام وخطيب المسجد الحرام", era: "١٩٨٤م–الآن • السعودية", bio: "أشهر أصوات الحرم المكي في العصر الحديث؛ يأسر الملايين بقوته الجهورية ونبرته المهيبة في ليالي رمضان." },
+    StaticProfile { matches: &["الشريم"], photo: "assets/reciters/shuraim.jpg", title: "شريك منبر التراويح بالحرم المكي", era: "١٩٩١م–٢٠٢٢م • السعودية", bio: "إمام المسجد الحرام الذي شكّل مع السديس ذاكرة المصلين العقود الثلاثة الماضية بتلاوة متصلة سريعة الخشوع." },
+    StaticProfile { matches: &["العفاسي"], photo: "assets/reciters/afasy.jpg", title: "صوت الترتيل الندي المعاصر", era: "الكويت • إمام المسجد الكبير", bio: "جمع بين الأداء العذب والإتقان الموسوعي للقراءات العشر؛ تلاواته من الأكثر استماعًا في العالم الإسلامي." },
+    StaticProfile { matches: &["المعيقلي"], photo: "assets/reciters/muaiqly.jpg", title: "إمام المسجد الحرام الهادئ", era: "السعودية • مكة المكرمة", bio: "صاحب النبرة الصافية الدافئة؛ تلاوته تجمع بين الطمأنينة والترتيل السهل المريح للسمع في الصلاة والقيام." },
+    StaticProfile { matches: &["الحذيفي"], photo: "assets/reciters/hudhaify.jpg", title: "شيخ قرّاء المسجد النبوي", era: "السعودية • المدينة المنورة", bio: "إمام المسجد النبوي لعقود؛ عُرف برصانته المدينية الهادئة، وتحكيك الترتيل الواضح المعتمد على الأصول." },
+    StaticProfile { matches: &["علي جابر"], photo: "assets/reciters/alijaber.jpg", title: "الصوت الحجازي الخالد", era: "١٩٥٣–٢٠٠٥م • مكة المكرمة", bio: "صاحب التلاوة الحجازية التي لا تُنسى في الحرم المكي خلال الثمانينات؛ هدوء آسر وبحة تقوى تدمع لها العين." },
+    StaticProfile { matches: &["محمد أيوب"], photo: "assets/reciters/ayyub.jpg", title: "صاحب المقام الحجازي النبوي", era: "١٩٥٢–٢٠١٦م • المدينة المنورة", bio: "إمام المسجد النبوي الذي أحيا التلاوة الحجازية الأصيلة، وصاحب المصحف المعتمَد في مجمع الملك فهد." },
+    StaticProfile { matches: &["الدوسري"], photo: "assets/reciters/dosari.jpg", title: "إمام المسجد الحرام", era: "السعودية • تلاوات خاشعة", bio: "يمزج بين القوة والخشوع والتفكير في الآيات بنبرة مألوفة للقلوب خاصة في سور القصص والأواخر." },
+    StaticProfile { matches: &["القطامي"], photo: "assets/reciters/qatami.jpg", title: "الصوت النديّ الروحاني", era: "السعودية • الرياض", bio: "قارئ معاصر يتميز برقّة التلاوة وصدق النبرة في التهجد والقيام، يحببه الشباب لصفاء صوته." },
+    StaticProfile { matches: &["الغامدي"], photo: "assets/reciters/ghamdi.jpg", title: "عميد الترتيل الواضح الهادئ", era: "السعودية • المنطقة الشرقية", bio: "مصحفه المرتل رفيق ملايين طلاب العلم والمسافرين حول العالم لوضوح حروفه وتوازنه البديع." },
+    StaticProfile { matches: &["العجمي"], photo: "assets/reciters/ajmi.jpg", title: "صاحب النبرة الإيمانية المؤثرة", era: "السعودية • الخبر", bio: "يتميز بأسلوب حزين مؤثر وقوة في التعبير عن معاني الآيات جعلته من أبرز قراء العالم الإسلامي." },
+    StaticProfile { matches: &["الجهني"], photo: "assets/reciters/juhany.jpg", title: "إمام المسجد الحرام", era: "السعودية • مكة المكرمة", bio: "نبرة حجازية مهيبة وإمامة متواصلة للحرم المكي بصوت ندي يجمع بين الرصانة والتدبر." },
+    StaticProfile { matches: &["البدير"], photo: "assets/reciters/budair.jpg", title: "إمام وخطيب المسجد النبوي", era: "السعودية • المدينة المنورة", bio: "أحد أئمة الحرم النبوي البارزين؛ يتميز بترتيل مطمئن متوازن يبعث السكينة والوقار." },
+    StaticProfile { matches: &["بليلة"], photo: "assets/reciters/baleela.jpg", title: "إمام وخطيب المسجد الحرام", era: "السعودية • مكة المكرمة", bio: "تلاوة حجازية متقنة بأداء هادئ متزن في صلوات التراويح والتهجد بالمسجد الحرام." },
+    StaticProfile { matches: &["جبريل"], photo: "assets/reciters/jibreel.jpg", title: "شيخ القراء ودعاء القنوت", era: "مصر • القاهرة", bio: "من أشهر قراء مصر المعاصرين في التراويح والإذاعة؛ جمع بين قوة الحضور وروحانية التلاوة الخاشعة." },
+    StaticProfile { matches: &["المطرود"], photo: "assets/reciters/matrood.jpg", title: "صوت التلاوات النجدية الخاشعة", era: "السعودية • الرياض", bio: "أسلوب هادئ رخيم قريب من القلب في القراءة المتصلة والمجالس القرآنية." },
+    StaticProfile { matches: &["الشاطري"], photo: "assets/reciters/shatri.jpg", title: "تلاوات التراويح الخاشعة", era: "السعودية • جدة", bio: "يمتلك أسلوبًا دافئًا متدرج النبرات يجعل تلاوات السور الطويلة مريحة ومؤثرة للقلب." },
+    StaticProfile { matches: &["فارس عباد"], photo: "assets/reciters/abbad.jpg", title: "القارئ اليمني العذب", era: "اليمن • قراءات هادئة", bio: "يُعرف بتلاوته المتأنية الرقراقة ومخارج حروفه الهادئة التي تبعث السكينة في النفوس." },
+    StaticProfile { matches: &["إدريس أبكر"], photo: "assets/reciters/abkar.jpg", title: "قارئ الخشوع والعاطفة الإيمانية", era: "السعودية • جامع الشيخ زايد", bio: "يمتاز بتصوير الآيات وإظهار رهبة الوعد والوعيد بصوت دافئ يلامس الوجدان." },
+    StaticProfile { matches: &["صوفي"], photo: "assets/reciters/sufi.jpg", title: "إمام القراءات المتواترة", era: "الصومال / قطر • القراءات العشر", bio: "أحد أبرز من جمعوا القراءات المتواترة كالسوسي عن أبي عمرو وخلف عن حمزة بأداء ندي متقن." },
+    StaticProfile { matches: &["الكردي"], photo: "assets/reciters/kurdi.jpg", title: "الصوت الكردي الشاب العذب", era: "العراق • تلاوات حديثة", bio: "اشتهر بأدائه الشجي ونبرته العراقية الرخيمة التي جعلت مقاطعه محببة على نطاق واسع." },
+    StaticProfile { matches: &["هاني الرفاعي"], photo: "assets/reciters/hani_rifai.jpg", title: "صوت الخشوع والحنين الإيماني", era: "السعودية • جدة", bio: "قارئ متأثر رقيق النبرة؛ تجمع تلاوته بين العذوبة والخشوع العميق في التهجد والمرتل." },
+    StaticProfile { matches: &["اللحيدان"], photo: "assets/reciters/luhaidan.jpg", title: "القاضي والقارئ الحجازي المؤثر", era: "السعودية • الرياض", bio: "يمتاز بأداء مؤثر ونبرات حجازية خاشعة تُحيي القلوب في آيات الوعد والوعيد." },
+    StaticProfile { matches: &["بو خاطر", "بوخاطر"], photo: "assets/reciters/bukhatir.jpg", title: "القارئ الإماراتي الرقراق", era: "الإمارات • الشارقة", bio: "صوت عذب ندي يجمع بين الخشوع الهادئ وصفاء المقام في التلاوات المرتلة." },
+    StaticProfile { matches: &["الأخضر"], photo: "assets/reciters/akhdar.jpg", title: "شيخ القراء بالمسجد النبوي", era: "السعودية • المدينة المنورة", bio: "أحد أعلام الإقراء بالمسجد النبوي وصاحب المصحف المرتل المتقن برواية حفص." },
+    StaticProfile { matches: &["الزين محمد"], photo: "assets/reciters/alzain.jpg", title: "صوت التلاوة السودانية العذب", era: "السودان • الخرطوم", bio: "تلاوة متفردة بنبرة سودانية روحانية خاشعة تأسر القلوب في السور الطويلة والقصار." },
+    StaticProfile { matches: &["الكلباني"], photo: "assets/reciters/kalbani.jpg", title: "إمام المسجد الحرام الأسبق", era: "السعودية • الرياض", bio: "صوت جهوري رصين وتلاوة مهيبة بأسلوب حجازي متمكن ومخارج واضحة." },
+    StaticProfile { matches: &["بصفر"], photo: "assets/reciters/basfar.jpg", title: "إمام وشيخ القراء بجدة", era: "السعودية • جدة", bio: "قارئ متمرس وأستاذ في التلاوة المرتلة الهادئة المضبوطة بأحكام التجويد." },
+    StaticProfile { matches: &["المحيسني"], photo: "assets/reciters/muhaisny.jpg", title: "صاحب التلاوة الخاشعة الباكية", era: "السعودية • مكة والرياض", bio: "من رواد التلاوة الحزينة المتأثرة في الحرمين والمساجد الكبرى بتأثير وجداني عميق." },
+    StaticProfile { matches: &["الصائغ", "الصايغ"], photo: "assets/reciters/sayegh.jpg", title: "صوت السكينة والترتيل المتقن", era: "السعودية • جدة", bio: "تلاوة مطمئنة بنبرة دافئة واضحة المخارج تناسب التدبر والاستماع المستمر." },
+    StaticProfile { matches: &["نبيل الرفاعي"], photo: "assets/reciters/nabil_rifai.jpg", title: "القارئ الرقيق العذب", era: "السعودية • جدة", bio: "أداء حنون هادئ يتميز بالوقار والخشوع والانسياب اللطيف في التلاوة المرتلة." },
+    StaticProfile { matches: &["إسلام صبحي", "اسلام صبحي"], photo: "assets/reciters/qf_islam-sobhi-eg.jpg", title: "الصوت الندي الهادئ", era: "مصر • المنوفية", bio: "من أكثر القراء الشباب استماعًا وحبًا للقلوب في التلاوات الخاشعة المريحة للأعصاب." },
+    StaticProfile { matches: &["عبدالرحمن مسعد", "عبد الرحمن مسعد"], photo: "assets/reciters/qf_abdul-rahman-mossad-eg.jpg", title: "صوت السكينة والصفاء الروحي", era: "مصر • تلاوات خاشعة", bio: "صوت شجي هادئ يأسر الوجدان في سور الفجر والنجم والملك والمؤمنون." },
+    StaticProfile { matches: &["عمر هشام العربي"], photo: "assets/reciters/qf_omar-hisham-al-arabi-eg.jpg", title: "الترتيل الهادئ العذب", era: "مصر • تلاوات معاصرة", bio: "أسلوب متفرد بنبرة ندية هادئة تساعد على التدبر والخشوع في القراءة." },
+    StaticProfile { matches: &["عمر بن ضياء الدين"], photo: "assets/reciters/qf_omar-bn-diaaaldeen-eg.jpg", title: "القارئ الشاب المتقن", era: "مصر • أصوات معاصرة", bio: "صوت دافئ نقي يتميز بسلاسة الأداء واتزان الأحكام وحضور القلب." },
+    StaticProfile { matches: &["نورين محمد صديق"], photo: "assets/reciters/qf_noreen-muhammad-siddiq-sd.jpg", title: "صوت السودان الروحاني الأصيل", era: "السودان • أم درمان", bio: "تلاوة متفردة بقراءة الدوري عن أبي عمرو ونبرة صادقة رحيمة تلامس القلوب." },
+    StaticProfile { matches: &["أحمد النفيس"], photo: "assets/reciters/qf_ahmad-al-nufais-kw.jpg", title: "إمام المسجد الكبير", era: "الكويت • التلاوات العذبة", bio: "صوت مطمئن متوازن بين العذوبة ووقار الإمامة والخشوع." },
+    StaticProfile { matches: &["وديع اليماني", "وديع اليمني"], photo: "assets/reciters/qf_wadi-al-yamani-ye.jpg", title: "القارئ الخاشع الهادئ", era: "اليمن • الكويت", bio: "يمتاز بتلاواته الرقيقة وأدائه الصافي في قيام الليل والمصحف المرتل." },
+    StaticProfile { matches: &["خالد الجليل"], photo: "assets/reciters/qf_khalid-al-jileel-sa.jpg", title: "إمام جامع الملك خالد", era: "السعودية • الرياض", bio: "نبرة نجدية مهيبة مؤثرة تشتهر بروحانيتها العالية في ليالي التراويح والتهجد." },
+    StaticProfile { matches: &["عبدالعزيز سحيم", "عبد العزيز سحيم"], photo: "assets/reciters/qf_abdulaziz-al-sheim-dz.jpg", title: "الصوت المغاربي العذب", era: "الجزائر • تلاوات خاشعة", bio: "من أندى الأصوات الجزائرية المعاصرة؛ يجمع بين الحنين الروحاني وصفاء الأداء." },
+    StaticProfile { matches: &["عبيدة موفق"], photo: "assets/reciters/qf_obaida-muafaq-iq.jpg", title: "القارئ العراقي المتقن", era: "العراق • الموصل", bio: "تلاوة عراقية شجية مطمئنة بنبرات خشوع متوازنة وحسن أداء." },
+];
+
+const EXTRA_PHOTOS: &[(&str, &str)] = &[
+    ("محمد عبدالكريم", "assets/reciters/r_4b251056.jpg"),
+    ("مصطفى رعد العزاوي", "assets/reciters/r_7120cb49.jpg"),
+    ("العيون الكوشي", "assets/reciters/r_c2344bce.jpg"),
+    ("جمال شاكر عبدالله", "assets/reciters/r_a5bf262e.jpg"),
+    ("محمد رشاد الشريف", "assets/reciters/r_d26e0970.jpg"),
+    ("إبراهيم الجبرين", "assets/reciters/r_1b360ddd.jpg"),
+    ("خالد القحطاني", "assets/reciters/r_a5234cf1.jpg"),
+    ("خالد عبدالكافي", "assets/reciters/r_9d212fba.jpg"),
+    ("داود حمزة", "assets/reciters/r_0deeb0a0.jpg"),
+    ("حسن صالح", "assets/reciters/r_79b67dae.jpg"),
+    ("زكي داغستاني", "assets/reciters/r_d3dc08f3.jpg"),
+    ("صلاح الهاشم", "assets/reciters/r_52748fec.jpg"),
+    ("شيرزاد عبدالرحمن طاهر", "assets/reciters/r_5028c8fe.jpg"),
+    ("أحمد سعود", "assets/reciters/r_b9a07450.jpg"),
+    ("عادل ريان", "assets/reciters/r_8c447b77.jpg"),
+    ("عمر القزابري", "assets/reciters/r_05bb74c8.jpg"),
+    ("أحمد نعينع", "assets/reciters/r_b5046534.jpg"),
+    ("مصطفى العزاوي", "assets/reciters/r_f25fa34c.jpg"),
+    ("محمد حسان", "assets/reciters/r_223fb664.jpg"),
+    ("صابر عبدالحكم", "assets/reciters/r_4b612a6c.jpg"),
+    ("صالح آل طالب", "assets/reciters/r_b598c492.jpg"),
+    ("عبدالبارئ الثبيتي", "assets/reciters/r_3c76c3c2.jpg"),
+    ("عبدالعزيز الأحمد", "assets/reciters/r_3bb96f91.jpg"),
+    ("عبدالله خياط", "assets/reciters/r_0bde6393.jpg"),
+    ("عبدالمحسن القاسم", "assets/reciters/r_c01e572e.jpg"),
+    ("عبدالهادي أحمد كناكري", "assets/reciters/r_838170ad.jpg"),
+    ("عبدالولي الأركاني", "assets/reciters/r_0af710e5.jpg"),
+    ("عماد زهير حافظ", "assets/reciters/r_11303bdf.jpg"),
+    ("أحمد صابر", "assets/reciters/r_1df0e4ca.jpg"),
+    ("فهد الكندري", "assets/reciters/r_756dd3ec.jpg"),
+    ("هزاع البلوشي", "assets/reciters/hazza.jpg"),
+    ("يونس اسويلص", "assets/reciters/qf_younes-souilass-ma.jpg"),
+    ("يوسف الدغوش", "assets/reciters/qf_youssef-edghouch-ma.jpg"),
+    ("أيمن رشدي سويد", "assets/reciters/qf_ayman-rushdi-suwaid-sy.jpg"),
+    ("محمد أيوب عاصف", "assets/reciters/qf_mohammad-ayyub-asif-gb.jpg"),
+    ("فاتح سفرجيك", "assets/reciters/qf_fatih-seferagic-us.jpg"),
+];
+
+pub fn normalize_reciter_search(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if matches!(c, '\u{064B}'..='\u{065F}' | '\u{0670}' | '\u{0640}') {
+            continue;
+        }
+        let m = match c {
+            'أ' | 'إ' | 'آ' | 'ٱ' => 'ا',
+            'ى' | 'ئ' => 'ي',
+            'ة' => 'ه',
+            'ؤ' => 'و',
+            _ => c,
+        };
+        out.push(m);
+    }
+    out.replace("عبد ال", "عبدال").split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+pub fn get_reciter_base_key(name: &str) -> String {
+    let mut s = name.trim().to_string();
+    for p in ["الشيخ ", "شيخ ", "الدكتور ", "د. ", "القارئ "] {
+        if let Some(rest) = s.strip_prefix(p) {
+            s = rest.to_string();
+            break;
+        }
+    }
+    normalize_reciter_search(&s).replace("عبد ", "عبد")
+}
+
+pub fn get_reciter_profile(reciter: &ReciterEntry) -> ReciterProfile {
+    let norm = normalize_reciter_search(&reciter.name);
+    let matched = STATIC_PROFILES
+        .iter()
+        .find(|p| p.matches.iter().any(|m| norm.contains(&normalize_reciter_search(m))));
+
+    let photo_rel = matched.map(|p| p.photo).or_else(|| {
+        EXTRA_PHOTOS.iter().find_map(|(m, path)| {
+            let mk = normalize_reciter_search(m);
+            if norm == mk || (mk.chars().count() >= 6 && norm.contains(&mk)) {
+                Some(*path)
+            } else {
+                None
+            }
+        })
+    });
+
+    let title = matched
+        .map(|m| m.title.to_string())
+        .unwrap_or_else(|| reciter.reading_type_label.clone());
+    let era = matched
+        .map(|m| m.era.to_string())
+        .filter(|e| !e.is_empty())
+        .unwrap_or_else(|| {
+            if !reciter.era_label.is_empty() {
+                reciter.era_label.clone()
+            } else {
+                "تسجيل صوتي متقن".to_string()
+            }
+        });
+    let bio = matched
+        .map(|m| m.bio.to_string())
+        .unwrap_or_else(|| {
+            format!(
+                "تلاوة {} برواية {}، بأداء واضح ومتصل للتدبر والاستماع الهادئ.",
+                reciter.reading_type_label, reciter.riwaya
+            )
+        });
+
+    ReciterProfile {
+        photo_rel,
+        title,
+        era,
+        bio,
+    }
+}
+
+pub fn get_variant_short_label(reciter: &ReciterEntry) -> String {
+    let s = reciter.style.as_str();
+    let rw = if reciter.riwaya.is_empty() { "حفص عن عاصم" } else { &reciter.riwaya };
+    let rt = reciter.reading_type.as_str();
+
+    match rt {
+        "muallim" => {
+            if s.contains("أطفال") || s.contains("اطفال") { "المعلم للأطفال".into() }
+            else if s.contains("القصر") { "المعلم بالقصر".into() }
+            else { "المصحف المعلم".into() }
+        }
+        "mujawwad" => {
+            if rw != "حفص عن عاصم" {
+                format!("مجود • {}", rw.split(" عن ").next().unwrap_or(rw))
+            } else if s.contains("التوسط") {
+                "المجود بالتوسط".into()
+            } else if reciter.qa_qari_id.is_some() {
+                "المصحف المجود (أرشيف)".into()
+            } else {
+                "المصحف المجود".into()
+            }
+        }
+        "taraweeh" => {
+            if !reciter.era_label.is_empty() {
+                format!("تراويح • {}", reciter.era_label)
+            } else if !s.is_empty() {
+                s.to_string()
+            } else {
+                "تراويح".into()
+            }
+        }
+        "special" => {
+            if s.contains("الإذاعة") { "تسجيل الإذاعة".into() }
+            else if s.contains("1967") || s.contains("1387") { "تسجيل ١٩٦٧م".into() }
+            else if s.contains("الأستوديو") || s.contains("ستديو") { "تسجيل الأستوديو".into() }
+            else if s.contains("مميزة") { "تلاوة مميزة".into() }
+            else if !reciter.era_label.is_empty() {
+                format!("{} ({})", s.split('—').next().unwrap_or(s).trim(), reciter.era_label)
+            } else {
+                s.to_string()
+            }
+        }
+        _ => {
+            if rw != "حفص عن عاصم" {
+                if s.contains("الأزرق") { "ورش (الأزرق)".into() }
+                else if s.contains("الأصبهاني") { "ورش (الأصبهاني)".into() }
+                else if s.contains("أبي نشيط") { "قالون (أبي نشيط)".into() }
+                else if s.contains("بالقصر") { "قالون بالقصر".into() }
+                else if reciter.qa_qari_id.is_some() { format!("{rw} (أرشيف)") }
+                else { rw.to_string() }
+            } else {
+                let archive = if reciter.qa_qari_id.is_some() && reciter.era_label.is_empty() { " (أرشيف)" } else { "" };
+                if s.contains("جودة أستوديو") { "مرتل • أستوديو".into() }
+                else if reciter.qa_qari_id.is_some() && !reciter.era_label.is_empty() { format!("مرتل • {}", reciter.era_label) }
+                else { format!("حفص • مرتل{archive}") }
+            }
+        }
+    }
+}
+
+fn match_quran_com_id(name: &str, style: &str) -> Option<u16> {
+    let key = get_reciter_base_key(name);
+    if !style.contains("حفص") || style.contains("تراويح") || style.contains("القديمة") || style.contains("كاليفورنيا") || style.contains("المتصلة") {
+        return None;
+    }
+    if key.contains("الحصري") {
+        if style.contains("المعلم") { return Some(12); }
+        if style.contains("مرتل") && !style.contains("المجود") { return Some(6); }
+    }
+    if key.contains("المنشاوي") {
+        if style.contains("المجود") || style.contains("مجود") { return Some(8); }
+        if style.contains("مرتل") { return Some(9); }
+    }
+    if key.contains("عبدالباسط") {
+        if style.contains("المجود") || style.contains("مجود") { return Some(1); }
+        if style.contains("مرتل") { return Some(2); }
+    }
+    if key.contains("العفاسي") && style.contains("مرتل") { return Some(7); }
+    if key.contains("الشريم") && style.contains("مرتل") { return Some(10); }
+    if key.contains("السديس") && style.contains("مرتل") { return Some(3); }
+    if key.contains("الشاطري") && style.contains("مرتل") { return Some(4); }
+    if key.contains("هاني الرفاعي") && style.contains("مرتل") { return Some(5); }
+    if key.contains("ياسر الدوسري") && style.contains("مرتل") { return Some(97); }
+    if key.contains("الطنيجي") && style.contains("مرتل") { return Some(161); }
+    None
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawReciter {
+    id: String,
+    name: String,
+    #[serde(default)]
+    style: String,
+    #[serde(default)]
+    server: String,
+    #[serde(default)]
+    fallback_servers: Vec<String>,
+    #[serde(default)]
+    surahs: Vec<u16>,
+    #[serde(default)]
+    timing_id: Option<i64>,
+    #[serde(default)]
+    quran_com_id: Option<u16>,
+    #[serde(default)]
+    qa_qari_id: Option<i64>,
+    #[serde(default)]
+    qa_file_map: Option<HashMap<String, String>>,
+    #[serde(default)]
+    reading_type: String,
+    #[serde(default)]
+    reading_type_label: String,
+    #[serde(default)]
+    riwaya: String,
+    #[serde(default)]
+    era: String,
+    #[serde(default)]
+    era_label: String,
+}
+
+pub fn parse_catalog_value(val: Value) -> Vec<ReciterEntry> {
+    let mut out = Vec::new();
+    let Some(arr) = val.as_array() else {
+        return out;
+    };
+    for item in arr {
+        if let Ok(raw) = serde_json::from_value::<RawReciter>(item.clone()) {
+            let (def_rt, def_rt_label, def_rw) = classify_reading_metadata(&raw.style, None, raw.qa_qari_id);
+            let reading_type = if raw.reading_type.is_empty() { def_rt.to_string() } else { raw.reading_type };
+            let reading_type_label = if raw.reading_type_label.is_empty() { def_rt_label.to_string() } else { raw.reading_type_label };
+            let riwaya = if raw.riwaya.is_empty() { def_rw.to_string() } else { raw.riwaya };
+            let qcom = raw.quran_com_id.or_else(|| {
+                if raw.qa_qari_id.is_some() { None } else { match_quran_com_id(&raw.name, &raw.style) }
+            });
+            let file_map = raw.qa_file_map.map(|m| {
+                m.into_iter()
+                    .filter_map(|(k, v)| k.parse::<u16>().ok().map(|num| (num, v)))
+                    .collect()
+            });
+            out.push(ReciterEntry {
+                reciter_key: get_reciter_base_key(&raw.name),
+                id: raw.id,
+                name: raw.name,
+                style: raw.style,
+                reading_type,
+                reading_type_label,
+                riwaya,
+                era: raw.era,
+                era_label: raw.era_label,
+                server: raw.server,
+                fallback_servers: raw.fallback_servers,
+                surahs: raw.surahs,
+                timing_id: raw.timing_id,
+                quran_com_id: qcom,
+                qa_qari_id: raw.qa_qari_id,
+                qa_file_map: file_map,
+            });
+        }
+    }
+    out
+}
+
+pub fn fallback_reciters() -> Vec<ReciterEntry> {
+    let all: Vec<u16> = (1..=114).collect();
+    let entries = vec![
+        ("118_118", "محمود خليل الحصري", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/", all.clone(), None, Some(6), None),
+        ("112_10924", "محمد صديق المنشاوي", "حفص عن عاصم - تسجيل عام 1387 هـ - 1967م", "special", "تسجيلات إذاعية ونادرة", "حفص عن عاصم", "classic", "١٩٦٧م • ١٣٨٧هـ", "https://cdn.mp3quran.net/audio/muhammad-minshawi/r4/", all.clone(), None, None, None),
+        ("112_112", "محمد صديق المنشاوي", "حفص عن عاصم - المصحف المجود", "mujawwad", "المصحف المجود (التجويد)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad/", all.clone(), None, Some(8), None),
+        ("51_51", "عبدالباسط عبدالصمد", "حفص عن عاصم - المصحف المجود", "mujawwad", "المصحف المجود (التجويد)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/", all.clone(), None, Some(1), None),
+        ("123_123", "مشاري العفاسي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "2000s", "الألفينات", "https://server8.mp3quran.net/afs/", all.clone(), None, Some(7), None),
+        ("159_159", "إدريس أبكر", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "modern", "حديث", "https://server6.mp3quran.net/abkr/", all.clone(), None, None, None),
+        ("92_92", "ياسر الدوسري", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "modern", "حديث", "https://server11.mp3quran.net/yasser/", all.clone(), None, Some(97), None),
+        ("31_31", "سعود الشريم", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "كلاسيكيات الحرمين", "https://server7.mp3quran.net/shur/", all.clone(), None, Some(10), None),
+        ("54_54", "عبدالرحمن السديس", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "كلاسيكيات الحرمين", "https://server11.mp3quran.net/sds/", all.clone(), None, Some(3), None),
+        ("102_102", "ماهر المعيقلي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "2000s", "الألفينات", "https://server12.mp3quran.net/maher/", all.clone(), None, None, None),
+        ("qa_156", "سعود الشريم", "تسجيلات الحرم القديمة", "taraweeh", "تراويح والحرمين", "حفص عن عاصم", "classic", "١٩٩٢–٢٠٠٥م", "https://download.quranicaudio.com/quran/sa3ood_al-shuraym/older/", all.clone(), None, None, Some(156)),
+        ("qa_95", "مشاري العفاسي", "تراويح كاليفورنيا ١٤٣٠هـ", "taraweeh", "تراويح والحرمين", "حفص عن عاصم", "2000s", "٢٠٠٩م • ١٤٣٠هـ", "https://download.quranicaudio.com/quran/mishaari_california/", all.clone(), None, None, Some(95)),
+        ("cur_omar_hisham", "عمر هشام العربي", "الترتيل الهادئ الخاشع — ٧١ سورة", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "modern", "تلاوات هادئة معاصرة", "https://archive.org/download/alfirdwsiy1433_gmail_116_201457447457577457472477245747457777/", vec![1,12,14,16,17,18,19,20,22,25,32,36,40,44,49,50,51,52,53,54,55,56,58,59,61,62,66,67,68,69,70,71,72,73,75,76,77,78,79,80,81,82,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,109,110,111,112,113,114], None, None, None),
+        ("cur_islam_sobhi", "إسلام صبحي", "تلاوات خاشعة هادئة", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "recent", "معاصر", "https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/", all.clone(), None, None, None),
+    ];
+    entries
+        .into_iter()
+        .map(|(id, name, style, rt, rtl, rw, era, eral, srv, surahs, tid, qcom, qa)| ReciterEntry {
+            id: id.into(),
+            name: name.into(),
+            style: style.into(),
+            reciter_key: get_reciter_base_key(name),
+            reading_type: rt.into(),
+            reading_type_label: rtl.into(),
+            riwaya: rw.into(),
+            era: era.into(),
+            era_label: eral.into(),
+            server: srv.into(),
+            fallback_servers: match id {
+                "118_118" => vec!["https://server13.mp3quran.net/husr/".into()],
+                "112_10924" => vec!["https://server10.mp3quran.net/minsh/".into()],
+                "123_123" => vec!["https://cdn.mp3quran.net/audio/mishari-alafasi/r1/".into()],
+                "51_51" => vec!["https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r2/".into()],
+                _ => Vec::new(),
+            },
+            surahs,
+            timing_id: tid,
+            quran_com_id: qcom,
+            qa_qari_id: qa,
+            qa_file_map: None,
+        })
+        .collect()
+}
+
+pub fn build_surah_urls(reciter: &ReciterEntry, surah: u16) -> Vec<String> {
+    let mut urls = Vec::new();
+    let mut push = |u: String| {
+        if !u.is_empty() && !urls.contains(&u) {
+            urls.push(u);
+        }
+    };
+    if let Some(map) = &reciter.qa_file_map {
+        if let Some(file) = map.get(&surah) {
+            push(format!("{}{}", reciter.server, file));
+        }
+    }
+    let padded = format!("{:03}.mp3", surah);
+    push(format!("{}{}", reciter.server, padded));
+    for srv in &reciter.fallback_servers {
+        let base = if srv.ends_with('/') { srv.clone() } else { format!("{srv}/") };
+        push(format!("{base}{padded}"));
+    }
+    urls
+}

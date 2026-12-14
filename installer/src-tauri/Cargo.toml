@@ -1,6 +1,6 @@
 [package]
 name = "uns-setup"
-version = "2.0.1"
+version = "2.2.0"
 description = "Uns (أُنس) Liquid Glass Installer & Uninstaller"
 authors = ["Uns Open Source"]
 edition = "2024"
@@ -17,7 +17,21 @@ tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 winreg = "0.56"
-windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+flate2 = "1"
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Com",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[patch.crates-io]
+sha2 = { path = "C:/Users/Asus/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sha2-0.11.2" }
 
 [profile.release]
 codegen-units = 1

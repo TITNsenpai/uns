@@ -69,6 +69,14 @@ pub struct PersistedState {
     pub breathing_focus_enabled: bool,
     pub ayah_progress_ring_enabled: bool,
     pub zen_sync_controls_enabled: bool,
+    #[serde(default)]
+    pub low_ram_mode: bool,
+    #[serde(default = "default_true")]
+    pub notch_autohide: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for PersistedState {
@@ -120,6 +128,8 @@ impl Default for PersistedState {
             breathing_focus_enabled: false,
             ayah_progress_ring_enabled: true,
             zen_sync_controls_enabled: true,
+            low_ram_mode: false,
+            notch_autohide: true,
         }
     }
 }

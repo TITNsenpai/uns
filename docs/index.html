@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#081322" />
+  <title>أُنس | Uns — رفيق القرآن الهادئ | صفحة التحميل ودليل التثبيت</title>
+  <link rel="icon" type="image/png" href="../src-tauri/icons/128x128@2x.png" />
+  <style>
+    @font-face {
+      font-family: "UnsCairo";
+      src: url("../src/assets/fonts/Cairo-Variable.ttf") format("truetype");
+      font-weight: 200 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "UnsQuran";
+      src: url("../src/assets/fonts/AmiriQuran-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-0: #06101c;
+      --bg-1: #0b1c30;
+      --card: rgba(13, 28, 48, 0.72);
+      --card-strong: rgba(16, 34, 58, 0.88);
+      --border: rgba(255, 255, 255, 0.14);
+      --border-gold: rgba(231, 200, 115, 0.38);
+      --text: #f3f7fb;
+      --muted: #b6c8dc;
+      --gold: #e7c873;
+      --teal: #2dc4b6;
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "UnsCairo", "Segoe UI", Tahoma, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse 80% 50% at 15% 5%, rgba(45, 196, 182, 0.16), transparent 65%),
+        radial-gradient(ellipse 70% 45% at 85% 15%, rgba(231, 200, 115, 0.14), transparent 65%),
+        linear-gradient(165deg, var(--bg-0) 0%, var(--bg-1) 55%, #050c16 100%);
+      min-height: 100vh;
+      line-height: 1.75;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 7px;
+      border-radius: 7px;
+      font-size: 0.88em;
+      color: var(--gold);
+      direction: ltr;
+      unicode-bidi: embed;
+    }
+
+    .container {
+      width: min(1160px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    /* Top Nav */
+    .top-nav {
+      position: sticky;
+      top: 12px;
+      z-index: 40;
+      margin: 12px auto 0;
+      width: min(1160px, calc(100% - 24px));
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(8, 18, 33, 0.84);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.42);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.08rem;
+    }
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      transition: 180ms ease;
+    }
+    .nav-links a:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 46px 0 34px;
+      text-align: center;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(45, 196, 182, 0.14);
+      border: 1px solid rgba(45, 196, 182, 0.34);
+      color: #9ff0e7;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+    .hero h1 {
+      margin: 14px 0 8px;
+      font-size: clamp(2rem, 4.4vw, 3.3rem);
+      font-weight: 900;
+      letter-spacing: -0.01em;
+    }
+    .hero h1 span {
+      color: var(--gold);
+      font-family: "UnsQuran", serif;
+      font-weight: 400;
+    }
+    .hero p {
+      margin: 0 auto;
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 1.06rem;
+    }
+    .hero-actions {
+      margin-top: 22px;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 16px;
+      font-weight: 800;
+      font-size: 0.98rem;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+      cursor: pointer;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #e7c873 0%, #c99e3c 100%);
+      color: #0b1624;
+      border-color: rgba(255, 240, 190, 0.65);
+      box-shadow: 0 12px 28px rgba(231, 200, 115, 0.25);
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #f2d788 0%, #d4ab48 100%);
+    }
+    .btn-teal {
+      background: linear-gradient(135deg, #2dc4b6 0%, #179187 100%);
+      color: #041918;
+      border-color: rgba(159, 240, 231, 0.5);
+    }
+
+    /* Section */
+    section {
+      padding: 28px 0;
+    }
+    .sec-head {
+      margin-bottom: 18px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: clamp(1.4rem, 2.5vw, 1.9rem);
+      color: var(--gold);
+    }
+    .sec-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    /* Download Cards */
+    .dl-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .glass-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .glass-card--highlight {
+      border-color: var(--border-gold);
+      background: linear-gradient(160deg, rgba(231, 200, 115, 0.09), var(--card-strong));
+    }
+    .dl-tag {
+      align-self: flex-start;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(231, 200, 115, 0.16);
+      color: var(--gold);
+    }
+    .dl-card h3 {
+      margin: 0;
+      font-size: 1.2rem;
+    }
+    .dl-meta {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin: 0;
+    }
+    .dl-list {
+      margin: 0;
+      padding-inline-start: 18px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .dl-card .btn {
+      margin-top: auto;
+      width: 100%;
+    }
+
+    /* Step Guides with Screenshots */
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .guide-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .guide-card h3 {
+      margin: 0;
+      font-size: 1.18rem;
+      color: #fff;
+    }
+    .guide-card ol {
+      margin: 0;
+      padding-inline-start: 20px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+    .guide-card li + li { margin-top: 6px; }
+    .shot-frame {
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #040a14;
+    }
+    .shot-frame img {
+      width: 100%;
+      height: auto;
+      object-fit: cover;
+    }
+    .shot-pair {
+      display: grid;
+      grid-template-columns: 0.62fr 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+    .shot-caption {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-align: center;
+      padding: 6px 8px;
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    /* Offline Matrix */
+    .matrix-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.94rem;
+    }
+    th, td {
+      padding: 13px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      text-align: right;
+    }
+    th {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--gold);
+      font-weight: 800;
+    }
+    tr:last-child td { border-bottom: 0; }
+    .badge-ok { color: #79f2d8; font-weight: 700; }
+    .badge-net { color: #f6cf7c; font-weight: 700; }
+
+    /* FAQ Accordion */
+    .faq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    details.faq-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 18px;
+    }
+    details.faq-item[open] {
+      border-color: var(--border-gold);
+    }
+    details.faq-item summary {
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 1rem;
+      list-style: none;
+    }
+    details.faq-item p {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    footer {
+      padding: 28px 0 42px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      margin-top: 24px;
+    }
+
+    @media (max-width: 920px) {
+      .dl-grid, .guide-grid, .shot-pair {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <nav class="top-nav" aria-label="التنقل الرئيسي">
+    <div class="brand">
+      <img src="../src-tauri/icons/128x128@2x.png" alt="شعار أُنس" />
+      <span>أُنس | Uns (v2.2.0)</span>
+    </div>
+    <div class="nav-links">
+      <a href="#downloads">التحميل المباشر</a>
+      <a href="#install-guides">التثبيت بالصور</a>
+      <a href="#mushaf-showcase">المصحف 3D</a>
+      <a href="#offline-matrix">الأوفلاين والأونلاين</a>
+      <a href="#faq">الأسئلة الشائعة</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <header class="hero">
+      <span class="hero-badge">إصدار v2.2.0 • مجاني ١٠٠٪ • بلا إعلانات • بلا تتبع</span>
+      <h1>رفيق القرآن الهادئ — <span>أُنس</span></h1>
+      <p>
+        المصحف الشريف كاملًا بالرسم العثماني دون اتصال، تلاوات خاشعة لعشرات القراء مع التتبع كلمةً بكلمة،
+        وضع المصحف العتيق ثلاثي الأبعاد (3D)، مُدرّب الحفظ، خطة الختمة، مواقيت الصلاة، و١٢ صوت طبيعة حقيقيًا — الآن على
+        <strong>Windows</strong>، <strong>النسخة المحمولة Portable</strong>، <strong>Android للموبايل والتابلت</strong>، وشاشات <strong>Android TV</strong>.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Setup-Windows-x64.exe" download>⬇ تحميل لـ Windows (412.86 MB)</a>
+        <a class="btn btn-teal" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Android-TV.apk" download>📱 تحميل Android &amp; TV APK (66.65 MB)</a>
+        <a class="btn" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Portable-Windows-x64.zip" download>🎒 النسخة المحمولة Portable (405.58 MB)</a>
+        <a class="btn" href="../src/index.html">🌐 معاينة واجهة الويب مباشرة</a>
+      </div>
+    </header>
+
+    <section id="downloads">
+      <div class="sec-head">
+        <h2>اختر نسختك وحمّلها مباشرة</h2>
+        <p>روابط الحزم المحلية الجاهزة للتجربة والتثبيت الفوري</p>
+      </div>
+      <div class="dl-grid">
+        <article class="glass-card glass-card--highlight">
+          <span class="dl-tag">Windows 10 / 11 (x64)</span>
+          <h3>المثبت الرسمي — uns-setup.exe</h3>
+          <p class="dl-meta">الحجم: <strong>412.86 MB</strong> • محرك Direct3D11 + Direct2D</p>
+          <ul class="dl-list">
+            <li>واجهة تثبيت زجاجية تفاعلية ويفتح البرنامج تلقائيًا فور الانتهاء.</li>
+            <li>يتضمن Dynamic Island (الحبة العلوية التفاعلية)، 84 فيديو حي و52 صورة HD.</li>
+            <li>يحفظ الإعدادات والتلاوات المحملة تلقائيًا عند التحديث.</li>
+          </ul>
+          <a class="btn btn-primary" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Setup-Windows-x64.exe" download>تحميل uns-setup.exe</a>
+        </article>
+
+        <article class="glass-card">
+          <span class="dl-tag">بدون تثبيت (USB / محمول)</span>
+          <h3>النسخة المحمولة — uns-portable.zip</h3>
+          <p class="dl-meta">الحجم: <strong>405.58 MB</strong> • يعمل من أي مجلد أو فلاشة</p>
+          <ul class="dl-list">
+            <li>تحتوي على <code>uns.exe</code> و<code>portable.flag</code> ومجلد <code>resources/</code> كاملًا.</li>
+            <li>لا تحتاج صلاحيات مسؤول (Administrator) ولا تكتب خارج مجلدها.</li>
+            <li>جميع بياناتك وتلاواتك تُحفظ داخل مجلد <code>data/</code> بجانب البرنامج.</li>
+          </ul>
+          <a class="btn" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Portable-Windows-x64.zip" download>تحميل uns-portable.zip</a>
+        </article>
+
+        <article class="glass-card glass-card--highlight">
+          <span class="dl-tag">Android 7+ &amp; Android TV</span>
+          <h3>تطبيق أندرويد — uns-android.apk</h3>
+          <p class="dl-meta">الحجم: <strong>66.65 MB</strong> • توقيع رقمي v2 + v3</p>
+          <ul class="dl-list">
+            <li>حزمة موحدة للموبايل والتابلت (لمس وسحب) ولشاشات Android TV (بالريموت).</li>
+            <li>المصحف كامل أوفلاين (٦٠٤ صفحات) + المصحف 3D + 12 صوت طبيعة حقيقي.</li>
+            <li>بدون فيديوهات ثقيلة لتخفيف الحجم مع عرض الصور العالية الدقة لكل المشاهد.</li>
+          </ul>
+          <a class="btn btn-teal" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Android-TV.apk" download>تحميل uns-android.apk</a>
+        </article>
+      </div>
+    </section>
+
+    <section id="install-guides">
+      <div class="sec-head">
+        <h2>خطوات التثبيت والتحديث بالصور</h2>
+        <p>دليل عملي لكل منصة مع لقطات حقيقية من الإصدار الحالي</p>
+      </div>
+
+      <div class="guide-grid">
+        <article class="glass-card guide-card">
+          <h3>١) التثبيت على Windows (المثبت الرسمي + Portable)</h3>
+          <ol>
+            <li><strong>المثبت:</strong> شغّل <code>uns-setup.exe</code>، اختر مجلد التثبيت واضغط «تثبيت أُنس الآن». يُنشئ اختصارًا واحدًا موحدًا ويفتح «أُنس» تلقائيًا بعد انتهاء التثبيت.</li>
+            <li><strong>النسخة المحمولة:</strong> فك ضغط <code>uns-portable.zip</code> في أي مجلد وتأكد من بقاء <code>portable.flag</code> ومجلد <code>resources</code> بجانب <code>uns.exe</code> ثم شغّله مباشرة.</li>
+            <li><strong>التحديث:</strong> لتحديث نسخة Windows، شغّل أحدث <code>uns-setup.exe</code> أو استبدل ملفات النسخة المحمولة — بياناتك وختمتك ومفضلتك تبقى محفوظة.</li>
+          </ol>
+          <div class="shot-pair">
+            <div class="shot-frame">
+              <img src="screenshots/windows-installer.png" alt="مثبت أُنس على ويندوز" />
+              <div class="shot-caption">شاشة التثبيت التفاعلية لـ Windows</div>
+            </div>
+            <div class="shot-frame">
+              <img src="screenshots/windows-home.png" alt="الواجهة الرئيسية على ويندوز" />
+              <div class="shot-caption">الواجهة الرئيسية والـ Dynamic Island</div>
+            </div>
+          </div>
+        </article>
+
+        <article class="glass-card guide-card">
+          <h3>٢) التثبيت على Android (الموبايل والتابلت)</h3>
+          <ol>
+            <li>حمّل <code>uns-android.apk</code> مباشرة على هاتفك أو التابلت.</li>
+            <li>اضغط على الملف؛ عند ظهور تنبيه الأمان فعّل خيار «السماح بالتثبيت من هذا المصدر» ثم اضغط «تثبيت».</li>
+            <li>استخدم شريط التنقل السفلي للتنقل السريع، واسحب الشاشة يمينًا ويسارًا داخل وضع المصحف 3D لتقليب الصفحات، وللتحديث ثبّت الإصدار الجديد فوق القديم مباشرة.</li>
+          </ol>
+          <div class="shot-pair">
+            <div class="shot-frame">
+              <img src="screenshots/android-mobile.png" alt="أُنس على هاتف أندرويد" />
+              <div class="shot-caption">واجهة الموبايل (390×844)</div>
+            </div>
+            <div class="shot-frame">
+              <img src="screenshots/android-tablet-3d.png" alt="المصحف 3D على التابلت" />
+              <div class="shot-caption">التابلت مع المصحف العتيق 3D</div>
+            </div>
+          </div>
+        </article>
+
+        <article class="glass-card guide-card" style="grid-column: 1 / -1;">
+          <h3>٣) التثبيت والاستخدام على شاشات Android TV</h3>
+          <ol>
+            <li>حمّل <code>uns-android.apk</code> على التلفاز عبر تطبيق <code>Downloader</code> أو انقله بفلاشة USB، أو عبر الكمبيوتر بالأمر <code>adb install -r uns-android.apk</code>.</li>
+            <li>سيظهر «أُنس» بأيقونة التلفاز العريضة (Leanback Banner) ضمن قائمة تطبيقات الشاشة الرئيسية.</li>
+            <li><strong>التحكم بالريموت:</strong> بمجرد فتح التطبيق يتفعّل شريط التحكم السريع (تشغيل/إيقاف، إذاعة القرآن الكريم من القاهرة، المصحف 3D، السورة السابقة/التالية، ملء الشاشة، المساعدة) مع تنقل كامل بأسهم الريموت <code>↑ ↓ ← →</code> وزر <code>OK</code> وزر <code>Back</code> وأزرار الوسائط.</li>
+          </ol>
+          <div class="shot-frame">
+            <img src="screenshots/android-tv.png" alt="واجهة أُنس على Android TV" />
+            <div class="shot-caption">واجهة Android TV عن بُعد (1920×1080) — شريط الريموت السريع وإطار التركيز الذهبي</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="mushaf-showcase">
+      <div class="sec-head">
+        <h2>وضع المصحف العتيق 3D ودليل المساعدة المدمج</h2>
+        <p>تجربة قراءة تحاكي المصحف الورقي الحقيقي مع إضاءة هادئة وتنقل فوري</p>
+      </div>
+      <div class="guide-grid">
+        <article class="glass-card guide-card">
+          <h3>المصحف العتيق ثلاثي الأبعاد (3D Vintage Mushaf)</h3>
+          <p class="dl-meta">
+            غلاف جلدي مذهّب، خامة ورق عتيق ب٣ درجات إضاءة (نهاري دافئ / مصباح ليلي / عتيق مذهّب)، سماكة حواف صفحات تتغير حسب موضعك من المصحف، وتقليب صفحات ثلاثي الأبعاد، مع تنقل مباشر بين ١١٤ سورة و٣٠ جزءًا و٦٠٤ صفحة والضغط على أي آية لتشغيل تلاوتها.
+          </p>
+          <div class="shot-frame">
+            <img src="screenshots/mushaf-3d.png" alt="وضع المصحف العتيق 3D" />
+          </div>
+        </article>
+        <article class="glass-card guide-card">
+          <h3>صفحة المساعدة والأسئلة الشائعة داخل البرنامج</h3>
+          <p class="dl-meta">
+            يمكنك فتح نافذة المساعدة في أي وقت من أيقونة (؟) في الشريط الجانبي أو الشريط السفلي على الموبايل أو شريط الريموت على التلفاز لمعرفة المنصات، الأوفلاين، التثبيت، وحلول المشاكل.
+          </p>
+          <div class="shot-frame">
+            <img src="screenshots/help-faq.png" alt="نافذة المساعدة والأسئلة الشائعة في أُنس" />
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="offline-matrix">
+      <div class="sec-head">
+        <h2>إيه اللي شغال أوفلاين وإيه اللي بيحتاج إنترنت؟</h2>
+        <p>مقارنة واضحة لجميع الميزات الأساسية</p>
+      </div>
+      <div class="matrix-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>الميزة</th>
+              <th>حالة الاتصال</th>
+              <th>التفاصيل</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>قراءة القرآن الكريم والبحث + المصحف 3D</td>
+              <td class="badge-ok">أوفلاين ١٠٠٪</td>
+              <td>النص العثماني كاملًا (١١٤ سورة / ٦٠٤ صفحة / ٣٠ جزء) مدمج داخل التطبيق.</td>
+            </tr>
+            <tr>
+              <td>الأصوات المحيطية الطبيعية الـ ١٢ الحقيقية</td>
+              <td class="badge-ok">أوفلاين ١٠٠٪</td>
+              <td>تسجيلات طبيعية حقيقية (مطر، رعد، غابة، أمواج، نار...) بلا أي توليد برمجي.</td>
+            </tr>
+            <tr>
+              <td>مواقيت الصلاة، الختمة، الحفظ، العلامات، الثيمات</td>
+              <td class="badge-ok">أوفلاين ١٠٠٪</td>
+              <td>محسوبة ومحفوظة محليًا وتعمل فورًا بدون اتصال.</td>
+            </tr>
+            <tr>
+              <td>التلاوات والتفسير المحمّل مسبقًا</td>
+              <td class="badge-ok">أوفلاين بعد التنزيل</td>
+              <td>أي سورة تحمّلها تبقى محفوظة للتشغيل والاختبار بدون إنترنت.</td>
+            </tr>
+            <tr>
+              <td>بث التلاوات المباشر + إذاعة القرآن بالقاهرة</td>
+              <td class="badge-net">يحتاج إنترنت</td>
+              <td>للاستماع المباشر لـ +440 قارئ أو البث الحي من القاهرة، أو جلب التوقيتات لأول مرة.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="sec-head">
+        <h2>الأسئلة الشائعة (FAQ)</h2>
+        <p>إجابات سريعة عن أهم أسئلة المستخدمين</p>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>ما هو الاسم الرسمي للتطبيق وهل توجد أي إعلانات؟</summary>
+          <p>اسمه الرسمي <strong>«أُنس | Uns»</strong> (الإصدار v2.2.0)، وهو تطبيق قرآني مجاني ١٠٠٪ بدون أي إعلانات أو اشتراكات أو تتبع على جميع المنصات.</p>
+        </details>
+        <details class="faq-item">
+          <summary>بعض القراء ما كانوش بيشتغلوا أو الآيات بتسبق/تتأخر — إيه اللي اتصلّح؟</summary>
+          <p>تم تحديث خوادم القراء المتوقفة، وإضافة محلّل تلقائي لإعادة التوجيه عبر <code>reqwest</code> عند تعثر WinRT، ومهلة ٧ ثوانٍ للتعافي التلقائي، ومطابقة التوقيت لنفس إصدار القارئ مع التوقيت التقديري الفوري وموازنة نسبة المدة لضمان ظهور وتزامن الآيات.</p>
+        </details>
+        <details class="faq-item">
+          <summary>ليه الفيديوهات الحية ما كانتش بتتبدّل تلقائيًا؟</summary>
+          <p>تم إصلاح ملف الفيديو المعطوب، وإعادة ضبط عداد إطارات الفيديو ومؤقت التبديل التلقائي فور تفعيل «تغيير الخلفية تلقائيًا» أو اختيار الفاصل الزمني (بما فيها خيار ٣٠ ثانية وزر «تبديل الآن ↻»).</p>
+        </details>
+        <details class="faq-item">
+          <summary>هل الأصوات المحيطية طبيعية حقيقية؟</summary>
+          <p>نعم، جميع المسارات المحيطية الـ ١٢ (منها المطر، الغابة، النهر، الأمواج، النيران، الطيور، الرعد) هي تسجيلات ميدانية حقيقية نقية بدون أي توليد صوتي برمجي أو ضغط قسري.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      أُنس | Uns (v2.2.0) — رفيق القرآن الهادئ على Windows وAndroid وAndroid TV • خالٍ تمامًا من الإعلانات
+    </div>
+  </footer>
+</body>
+</html>

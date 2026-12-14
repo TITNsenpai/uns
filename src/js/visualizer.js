@@ -11,23 +11,70 @@ export class ReactiveAudioVisualizer {
     this.isPlaying = false;
     this.rafId = null;
     this.phase = 0;
+    this.cachedWidth = 0;
+    this.cachedHeight = 0;
+    this.sizeDirty = true;
+
+    if (typeof ResizeObserver === "function" && this.canvas) {
+      this.resizeObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          this.cachedWidth = entry.contentRect.width;
+          this.cachedHeight = entry.contentRect.height;
+          this.sizeDirty = true;
+        }
+      });
+      this.resizeObserver.observe(this.canvas);
+    } else if (typeof window !== "undefined") {
+      window.addEventListener("resize", () => {
+        this.sizeDirty = true;
+      }, { passive: true });
+    }
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          this.stopLoop();
+        } else if (this.isPlaying && !document.documentElement.classList.contains("low-ram-mode")) {
+          this.setPlaying(true, null);
+        }
+      });
+    }
+  }
+
+  stopLoop() {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
   }
 
   setPlaying(playing, _audioEl = null) {
     this.isPlaying = playing;
-    if (playing && !this.rafId) {
-      this.loop();
-    } else if (!playing) {
+    const lowRam = typeof document !== "undefined" && document.documentElement.classList.contains("low-ram-mode");
+    const hidden = typeof document !== "undefined" && document.hidden;
+    if (playing && !lowRam && !hidden) {
+      if (!this.rafId) this.loop();
+    } else {
+      this.stopLoop();
       this.drawFrame();
     }
   }
 
   resizeCanvas() {
-    if (!this.canvas) return;
-    const rect = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const targetW = Math.max(1, Math.round(rect.width * dpr));
-    const targetH = Math.max(1, Math.round(rect.height * dpr));
+    if (!this.canvas || !this.sizeDirty) return;
+    this.sizeDirty = false;
+    let w = this.cachedWidth;
+    let h = this.cachedHeight;
+    if (w <= 0 || h <= 0) {
+      const rect = this.canvas.getBoundingClientRect();
+      w = rect.width;
+      h = rect.height;
+      this.cachedWidth = w;
+      this.cachedHeight = h;
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const targetW = Math.max(1, Math.round(w * dpr));
+    const targetH = Math.max(1, Math.round(h * dpr));
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
@@ -35,12 +82,14 @@ export class ReactiveAudioVisualizer {
   }
 
   loop() {
-    this.drawFrame();
-    if (this.isPlaying) {
-      this.rafId = requestAnimationFrame(() => this.loop());
-    } else {
+    const lowRam = typeof document !== "undefined" && document.documentElement.classList.contains("low-ram-mode");
+    const hidden = typeof document !== "undefined" && document.hidden;
+    if (!this.isPlaying || lowRam || hidden) {
       this.rafId = null;
+      return;
     }
+    this.drawFrame();
+    this.rafId = requestAnimationFrame(() => this.loop());
   }
 
   drawFrame() {

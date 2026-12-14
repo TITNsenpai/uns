@@ -484,7 +484,7 @@ fn map_quranicaudio_metadata(
 
 /// Fetches and caches the unified 440+ reciter, reading-style, riwaya & historical-era catalog.
 pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
-    let cache_path = cache_dir.join("reciters_catalog_v6.json");
+    let cache_path = cache_dir.join("reciters_catalog_v7.json");
     if cache_path.exists() {
         if let Ok(raw) = fs::read_to_string(&cache_path) {
             if let Ok(parsed) = serde_json::from_str::<Value>(&raw) {
@@ -495,9 +495,9 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
         }
     }
 
-    let h_mp3 = tauri::async_runtime::spawn(fetch_json(MP3QURAN_RECITERS_API));
-    let h_reads = tauri::async_runtime::spawn(fetch_json(MP3QURAN_TIMING_READS_API));
-    let h_qa = tauri::async_runtime::spawn(fetch_json(QURANICAUDIO_QARIS_API));
+    let h_mp3 = tokio::spawn(fetch_json(MP3QURAN_RECITERS_API));
+    let h_reads = tokio::spawn(fetch_json(MP3QURAN_TIMING_READS_API));
+    let h_qa = tokio::spawn(fetch_json(QURANICAUDIO_QARIS_API));
 
     let mp3_res = h_mp3.await.map_err(|e| e.to_string())?;
     let reads_res = h_reads.await.map_err(|e| e.to_string()).and_then(|r| r);
@@ -505,7 +505,6 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
 
     let reciters_resp = mp3_res?;
     let mut timing_map: HashMap<String, i64> = HashMap::new();
-    let mut timing_name_map: HashMap<(String, bool), i64> = HashMap::new();
     if let Ok(reads) = reads_res {
         for r in reads.as_array().into_iter().flatten() {
             let id = match r["id"].as_i64() {
@@ -514,14 +513,6 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
             };
             if let Some(url) = r["folder_url"].as_str() {
                 timing_map.insert(url.trim_end_matches('/').to_string(), id);
-            }
-            if let Some(r_name) = r["name"].as_str() {
-                let norm = normalize_reciter_display_name(r_name);
-                let rew = r["rewaya"].as_str().unwrap_or("");
-                if !norm.is_empty() && (rew.is_empty() || rew.contains("حفص")) && !rew.contains("معلم") {
-                    let is_muj = rew.contains("المجود") || rew.contains("مجود");
-                    timing_name_map.entry((norm, is_muj)).or_insert(id);
-                }
             }
         }
     }
@@ -578,13 +569,7 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
             let (era, era_label) = classify_mp3quran_era(&rec_name, m_name);
             let (reading_type, reading_type_label, riwaya) =
                 classify_reading_metadata(m_name, m_type, None);
-            let timing_id = timing_map.get(&normalized_server).copied().or_else(|| {
-                if riwaya == "حفص عن عاصم" && (reading_type == "murattal" || reading_type == "mujawwad") {
-                    timing_name_map.get(&(rec_name.clone(), reading_type == "mujawwad")).copied()
-                } else {
-                    None
-                }
-            });
+            let timing_id = timing_map.get(&normalized_server).copied();
             let fallback_servers: Vec<String> = name_mirrors
                 .get(&rec_name)
                 .map(|list| {
@@ -663,7 +648,7 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
                 partial_qa_tasks.push((
                     qa_entries.len(),
                     qa_id,
-                    tauri::async_runtime::spawn(fetch_qa_surahs_map(qa_id)),
+                    tokio::spawn(fetch_qa_surahs_map(qa_id)),
                 ));
             }
 
@@ -725,8 +710,8 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
             "readingType": "murattal",
             "readingTypeLabel": "المصحف المرتل (الترتيل)",
             "riwaya": "حفص عن عاصم",
-            "server": "https://archive.org/download/omar-hisham-al-arabi/",
-            "fallbackServers": ["https://archive.org/download/alfirdwsiy1433_gmail_116_201457447457577457472477245747457777/"],
+            "server": "https://archive.org/download/alfirdwsiy1433_gmail_116_201457447457577457472477245747457777/",
+            "fallbackServers": ["https://archive.org/download/omar-hisham-al-arabi/"],
             "surahs": [1,12,14,16,17,18,19,20,22,25,32,36,40,44,49,50,51,52,53,54,55,56,58,59,61,62,66,67,68,69,70,71,72,73,75,76,77,78,79,80,81,82,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,109,110,111,112,113,114],
             "timingId": Value::Null,
             "era": "modern",

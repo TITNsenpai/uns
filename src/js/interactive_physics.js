@@ -8,13 +8,15 @@
 
 import { getWebGLGlassEngine } from "./webgl_glass.js";
 
-const INTERACTIVE_SELECTOR =
-  ".nav-ornament, .ornament-btn, .dock-circle-btn, .ambient-card, .topbar-capsule, .player-card, .glass-pill, .play-btn-main, .surah-art-badge, .surah-item, .wird-card";
+const BASE_INTERACTIVE_SELECTOR =
+  ".nav-ornament, .ornament-btn, .dock-circle-btn, .ambient-card, .topbar-capsule, .player-card, .glass-pill, .play-btn-main, .surah-art-badge, .wird-card";
+const SIDEBAR_ITEM_SELECTOR = ".sidebar-panel .surah-item";
 
 const FLOAT_SELECTOR = ".mindful-tag-pill";
 
 const states = new Map();
 let pointer = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5, active: false };
+let pointerDirty = false;
 let rafId = null;
 let lastInteractionAt = performance.now();
 
@@ -58,15 +60,87 @@ function stepSpring(val, vel, target, stiffness, damping) {
   return [val + nextVel, nextVel];
 }
 
+function updatePointerTargets() {
+  pointerDirty = false;
+  const drawerOpen = document.getElementById("app-shell")?.classList.contains("drawer-open");
+  const selector = drawerOpen
+    ? `${BASE_INTERACTIVE_SELECTOR}, ${SIDEBAR_ITEM_SELECTOR}`
+    : BASE_INTERACTIVE_SELECTOR;
+  const nodes = document.querySelectorAll(selector);
+  nodes.forEach((el, idx) => {
+    if (el.offsetWidth <= 0 || el.offsetHeight <= 0) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const dx = pointer.x - cx;
+    const dy = pointer.y - cy;
+    const dist = Math.hypot(dx, dy);
+
+    const maxRadius = Math.max(rect.width, rect.height) * 0.5 + 145;
+    const insideBox =
+      pointer.x >= rect.left - 14 &&
+      pointer.x <= rect.right + 14 &&
+      pointer.y >= rect.top - 14 &&
+      pointer.y <= rect.bottom + 14;
+
+    const s = getOrCreateState(el, idx);
+
+    if (dist < maxRadius) {
+      const proximity = Math.pow(1 - dist / maxRadius, 1.35);
+      const nx = Math.max(-1, Math.min(1, dx / Math.max(rect.width * 0.55, 65)));
+      const ny = Math.max(-1, Math.min(1, dy / Math.max(rect.height * 0.55, 50)));
+      const isIcon = rect.width < 68;
+      const isRail = el.classList.contains("nav-ornament");
+      const isRailBtn = el.classList.contains("ornament-btn");
+      const isLarge = rect.width > 540;
+
+      const tiltAmp = isRail ? 2.6 : isRailBtn ? 6.0 : isLarge ? 1.8 : isIcon ? 10.5 : 7.2;
+      const pullAmp = isRail ? 3.5 : isRailBtn ? 4.2 : isLarge ? 3.5 : isIcon ? 8.5 : 9.0;
+
+      const activeBoost = insideBox ? 1.0 : proximity * 0.72;
+      s.trx = -ny * tiltAmp * activeBoost;
+      s.try = nx * tiltAmp * activeBoost;
+      s.ttx = nx * pullAmp * activeBoost;
+      s.tty = ny * pullAmp * activeBoost;
+
+      const stretch = insideBox ? (isLarge ? 0.005 : 0.038) : proximity * 0.014;
+      const axisBias = (Math.abs(nx) - Math.abs(ny)) * 0.018 * (insideBox ? 1 : 0.4);
+      s.tsx = 1 + stretch + (isLarge ? 0 : axisBias);
+      s.tsy = 1 + stretch - (isLarge ? 0 : axisBias);
+
+      s.tpx = nx * (isLarge ? 2.0 : 5.5) * activeBoost;
+      s.tpy = ny * (isLarge ? 2.0 : 4.5) * activeBoost;
+    } else {
+      s.trx = 0;
+      s.try = 0;
+      s.ttx = 0;
+      s.tty = 0;
+      s.tsx = 1;
+      s.tsy = 1;
+      s.tpx = 0;
+      s.tpy = 0;
+    }
+  });
+}
+
 function tickPhysics(nowMs) {
+  if (document.documentElement.classList.contains("low-ram-mode")) {
+    for (const [el] of states.entries()) {
+      if (el.style.transform) el.style.transform = "";
+    }
+    rafId = null;
+    return;
+  }
+  if (pointerDirty) {
+    updatePointerTargets();
+  }
   const t = nowMs * 0.001;
   const kRot = 0.14;
   const dRot = 0.72;
   const kPos = 0.13;
   const dPos = 0.74;
-
-  const floatNodes = document.querySelectorAll(FLOAT_SELECTOR);
-  floatNodes.forEach((el, idx) => getOrCreateState(el, idx));
 
   let anyMovingLens = false;
 
@@ -129,8 +203,8 @@ function tickPhysics(nowMs) {
     getWebGLGlassEngine?.()?.trackLensesFor?.(90);
   }
 
-  const homeVisible = !document.getElementById("home-panel")?.classList.contains("hidden");
-  if (!document.hidden && (homeVisible || nowMs - lastInteractionAt < 900)) {
+  // Stop the rAF loop completely once pointer springs settle so idle RAM/CPU stays near zero.
+  if (!document.hidden && nowMs - lastInteractionAt < 1100) {
     rafId = requestAnimationFrame(tickPhysics);
   } else {
     rafId = null;
@@ -149,75 +223,16 @@ export function initInteractiveGlassPhysics() {
     return;
   }
   document.documentElement.classList.add("physics-active");
-  if (!rafId) {
-    rafId = requestAnimationFrame(tickPhysics);
-  }
 
   document.addEventListener(
     "pointermove",
     (e) => {
+      if (document.documentElement.classList.contains("low-ram-mode")) return;
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.active = true;
+      pointerDirty = true;
       wakePhysics();
-      pointer = { x: e.clientX, y: e.clientY, active: true };
-      const nodes = document.querySelectorAll(INTERACTIVE_SELECTOR);
-      nodes.forEach((el, idx) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const cs = getComputedStyle(el);
-        if (cs.display === "none" || cs.visibility === "hidden") return;
-
-        const cx = rect.left + rect.width * 0.5;
-        const cy = rect.top + rect.height * 0.5;
-        const dx = pointer.x - cx;
-        const dy = pointer.y - cy;
-        const dist = Math.hypot(dx, dy);
-
-        const maxRadius = Math.max(rect.width, rect.height) * 0.5 + 145;
-        const insideBox =
-          pointer.x >= rect.left - 14 &&
-          pointer.x <= rect.right + 14 &&
-          pointer.y >= rect.top - 14 &&
-          pointer.y <= rect.bottom + 14;
-
-        const s = getOrCreateState(el, idx);
-
-        if (dist < maxRadius) {
-          const proximity = Math.pow(1 - dist / maxRadius, 1.35);
-          const nx = Math.max(-1, Math.min(1, dx / Math.max(rect.width * 0.55, 65)));
-          const ny = Math.max(-1, Math.min(1, dy / Math.max(rect.height * 0.55, 50)));
-          const isIcon = rect.width < 68;
-          const isRail = el.classList.contains("nav-ornament");
-          const isRailBtn = el.classList.contains("ornament-btn");
-          const isLarge = rect.width > 540;
-
-          const tiltAmp = isRail ? 2.6 : isRailBtn ? 6.0 : isLarge ? 1.8 : isIcon ? 10.5 : 7.2;
-          const pullAmp = isRail ? 3.5 : isRailBtn ? 4.2 : isLarge ? 3.5 : isIcon ? 8.5 : 9.0;
-
-          const activeBoost = insideBox ? 1.0 : proximity * 0.72;
-          s.trx = -ny * tiltAmp * activeBoost;
-          s.try = nx * tiltAmp * activeBoost;
-          s.ttx = nx * pullAmp * activeBoost;
-          s.tty = ny * pullAmp * activeBoost;
-
-          // Subtle viscous jelly stretch along cursor axis
-          const stretch = insideBox ? (isLarge ? 0.005 : 0.038) : proximity * 0.014;
-          const axisBias = (Math.abs(nx) - Math.abs(ny)) * 0.018 * (insideBox ? 1 : 0.4);
-          s.tsx = 1 + stretch + (isLarge ? 0 : axisBias);
-          s.tsy = 1 + stretch - (isLarge ? 0 : axisBias);
-
-          // Inner child parallax shift (follows pointer inside the glass lens)
-          s.tpx = nx * (isLarge ? 2.0 : 5.5) * activeBoost;
-          s.tpy = ny * (isLarge ? 2.0 : 4.5) * activeBoost;
-        } else {
-          s.trx = 0;
-          s.try = 0;
-          s.ttx = 0;
-          s.tty = 0;
-          s.tsx = 1;
-          s.tsy = 1;
-          s.tpx = 0;
-          s.tpy = 0;
-        }
-      });
     },
     { passive: true }
   );
@@ -226,13 +241,17 @@ export function initInteractiveGlassPhysics() {
   document.addEventListener(
     "pointerdown",
     (e) => {
-      const target = e.target.closest?.(INTERACTIVE_SELECTOR);
+      if (document.documentElement.classList.contains("low-ram-mode")) return;
+      const target =
+        e.target.closest?.(BASE_INTERACTIVE_SELECTOR) ||
+        e.target.closest?.(SIDEBAR_ITEM_SELECTOR);
       if (!target) return;
       const s = getOrCreateState(target);
       s.sx = 0.94;
       s.sy = 0.94;
       s.vsx = -0.02;
       s.vsy = -0.02;
+      wakePhysics();
     },
     { passive: true }
   );

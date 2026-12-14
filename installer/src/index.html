@@ -19,16 +19,14 @@
       <div class="bg-stage-scrim"></div>
     </div>
 
-    <!-- Subtle 3D Blank Open Book Stage (Illuminated Backdrop Silhouette) -->
+    <!-- Subtle 3D Illuminated Open Book Stage -->
     <div id="book-stage" class="book-stage" aria-hidden="true">
       <div class="book-ambient-aura"></div>
       <div class="book-3d">
-        <!-- Book Hard Cover -->
         <div class="book-cover">
           <div class="book-cover-spine"></div>
         </div>
 
-        <!-- Static Left & Right Blank Page Stacks -->
         <div class="book-page-stack book-page-stack--right">
           <div class="book-page-surface"></div>
         </div>
@@ -36,10 +34,8 @@
           <div class="book-page-surface"></div>
         </div>
 
-        <!-- Center Spine Shadow & Light Seam -->
         <div class="book-spine-glow"></div>
 
-        <!-- Animated Flipping Blank Leaves (4 Steps) -->
         <div id="book-leaves" class="book-leaves">
           <div class="book-leaf" data-leaf="1">
             <div class="leaf-face leaf-face--front"></div>
@@ -67,6 +63,63 @@
     <!-- Floating Liquid Glass Reciter Cards Emerging as Pages Turn -->
     <div id="book-floating-reciters" class="book-floating-reciters" aria-hidden="true"></div>
 
+    <!-- Frameless Floating Top Glass Chrome Strip -->
+    <header id="topbar-drag" class="installer-topbar">
+      <div class="glass-panel topbar-brand-pill" data-liquid-lens data-lens-bezel="10">
+        <img src="assets/logo.svg" alt="" class="topbar-mini-logo" />
+        <span>أُنس • الإصدار ٢.٢.٠</span>
+      </div>
+
+      <div class="topbar-controls">
+        <button
+          id="scene-toggle-btn"
+          class="scene-pill-btn"
+          type="button"
+          title="تبديل خلفية المشهد"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="14" height="14" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <path d="M21 15l-5-5L5 21"/>
+          </svg>
+          <span id="scene-toggle-label">سديم الكون</span>
+        </button>
+
+        <button
+          id="installer-sfx-btn"
+          class="installer-sfx-btn"
+          type="button"
+          aria-label="كتم أو تفعيل المؤثرات الصوتية"
+          aria-pressed="false"
+          title="المؤثرات الصوتية"
+        >
+          <svg class="sfx-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="15" height="15">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg class="sfx-icon-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="15" height="15">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="22" y1="9" x2="16" y2="15"/>
+            <line x1="16" y1="9" x2="22" y2="15"/>
+          </svg>
+        </button>
+
+        <button id="min-win-btn" class="topbar-btn" type="button" title="تصغير" aria-label="تصغير">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+
+        <button id="close-win-btn" class="topbar-btn topbar-btn--close" type="button" title="إغلاق" aria-label="إغلاق">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
     <!-- Foreground Liquid Glass Installer Stage -->
     <main class="installer-viewport">
       <section
@@ -76,55 +129,53 @@
         data-lens-bezel="24"
       >
         <header class="installer-header">
-          <div class="installer-emblem">أُنس</div>
+          <div class="installer-emblem">
+            <img src="assets/logo.svg" alt="شعار أُنس" class="installer-emblem-logo" />
+          </div>
           <div class="installer-heading">
-            <div class="installer-eyebrow">المُثبّت الرسمي</div>
-            <h1 id="installer-title" class="installer-title">تثبيت برنامج أُنس</h1>
+            <h1 id="installer-title" class="installer-title">تثبيت أُنس</h1>
             <p id="installer-subtitle" class="installer-subtitle">
-              تطبيق مجاني مفتوح المصدر للاستماع للقرآن الكريم وقراءته
+              تطبيق سطح مكتب للاستماع للقرآن الكريم وقراءته بهدوء
             </p>
           </div>
-          <button
-            id="installer-sfx-btn"
-            class="installer-sfx-btn"
-            type="button"
-            aria-label="كتم أو تفعيل المؤثرات الصوتية"
-            aria-pressed="false"
-            title="المؤثرات الصوتية"
-          >
-            <svg class="sfx-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="16" height="16">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-            </svg>
-            <svg class="sfx-icon-off hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="16" height="16">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-              <line x1="22" y1="9" x2="16" y2="15"/>
-              <line x1="16" y1="9" x2="22" y2="15"/>
-            </svg>
-          </button>
         </header>
 
         <!-- Welcome / Options View -->
         <div id="view-welcome" class="installer-body">
-          <div class="info-pill-row">
-            <span class="glass-panel info-chip" data-liquid-lens data-lens-bezel="12">الإصدار ٢.٠.١</span>
-            <span class="glass-panel info-chip" data-liquid-lens data-lens-bezel="12">٤٤٠+ قارئًا ورواية • المصحف • الثيمات</span>
-            <span id="install-path-chip" class="glass-panel info-chip info-chip--path" data-liquid-lens data-lens-bezel="12"></span>
+          <div class="installer-meta-strip">
+            <span>٤٤٠+ قارئًا ورواية</span>
+            <span class="meta-dot" aria-hidden="true">•</span>
+            <span>١٣٦ مشهدًا حيًا</span>
+            <span class="meta-dot" aria-hidden="true">•</span>
+            <span>٨ ثيمات</span>
           </div>
 
-          <div id="install-options-box" class="options-group">
+          <!-- Interactive Install Folder Picker Bar -->
+          <div id="path-picker-bar" class="glass-panel path-picker-bar" data-liquid-lens data-lens-bezel="14">
+            <div class="path-picker-meta">
+              <div class="path-picker-top">
+                <span class="path-picker-label">مجلد التثبيت المختار</span>
+                <span id="free-space-chip" class="free-space-badge hidden"></span>
+              </div>
+              <span id="install-path-chip" class="path-picker-value">%LOCALAPPDATA%\Uns</span>
+            </div>
+            <button id="pick-folder-btn" class="path-change-btn" type="button">
+              تغيير المسار
+            </button>
+          </div>
+
+          <div id="install-options-box" class="options-group options-group--grid">
             <label class="mindful-check-pill">
               <input id="opt-desktop" type="checkbox" checked />
               <span class="check-dot" aria-hidden="true"></span>
               <svg class="opt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" width="16" height="16"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-              <span>إنشاء اختصار على سطح المكتب (Desktop)</span>
+              <span>اختصار على سطح المكتب</span>
             </label>
             <label class="mindful-check-pill">
               <input id="opt-startmenu" type="checkbox" checked />
               <span class="check-dot" aria-hidden="true"></span>
               <svg class="opt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" width="16" height="16"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
-              <span>إضافة إلى قائمة ابدأ (Start Menu)</span>
+              <span>إضافة إلى قائمة ابدأ</span>
             </label>
           </div>
 
@@ -132,16 +183,19 @@
             <label class="mindful-check-pill">
               <input id="opt-remove-data" type="checkbox" />
               <span class="check-dot" aria-hidden="true"></span>
-              <span>حذف التلاوات المحفوظة أوفلاين وإعداداتي أيضًا</span>
+              <span>حذف التلاوات المحفوظة أوفلاين وإعداداتي أيضًا (<bdi dir="ltr">%APPDATA%\com.uns.app</bdi>)</span>
             </label>
           </div>
 
           <div class="actions-row">
             <button id="start-action-btn" class="glass-btn-primary" type="button">
-              ابدأ التثبيت
+              ابدأ التثبيت الآن
             </button>
             <button id="switch-uninstall-btn" class="glass-btn-danger hidden" type="button">
               إلغاء التثبيت
+            </button>
+            <button id="back-to-install-btn" class="glass-btn-ghost hidden" type="button">
+              رجوع
             </button>
             <button id="cancel-btn" class="glass-btn-ghost" type="button">
               إغلاق
@@ -153,21 +207,18 @@
         <div id="view-progress" class="installer-body hidden">
           <div class="mindful-progress-capsule">
             <div class="mindful-progress-fill" id="glass-progress-fill"></div>
-            <div class="mindful-progress-dots" aria-hidden="true">
-              <span></span><span></span><span></span><span></span><span></span><span></span>
-            </div>
-            <span id="step-status-text" class="step-status-text">جاري التحضير...</span>
-            <span id="progress-percent" class="progress-percent">0%</span>
+            <span id="step-status-text" class="step-status-text">جاري التحضير</span>
+            <span id="progress-percent" class="progress-percent">٠٪</span>
           </div>
 
           <ul id="steps-list" class="steps-list">
             <li class="step-item" data-step="1">
               <span class="step-dot">١</span>
-              <span>تهيئة بيئة التشغيل</span>
+              <span>تهيئة بيئة التشغيل والمجلدات</span>
             </li>
             <li class="step-item" data-step="2">
               <span class="step-dot">٢</span>
-              <span>نسخ ملفات «أُنس» الأساسية</span>
+              <span>تثبيت المحرك والمشاهد الحية (١٣٦+)</span>
             </li>
             <li class="step-item" data-step="3">
               <span class="step-dot">٣</span>
@@ -188,7 +239,7 @@
 
           <div class="actions-row">
             <button id="open-now-btn" class="glass-btn-primary glass-btn-radiant" type="button">
-              فتح الآن
+              افتح أُنس الآن
             </button>
             <button id="finish-close-btn" class="glass-btn-ghost" type="button">
               إنهاء

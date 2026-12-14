@@ -1,0 +1,19 @@
+{
+  "name": "أُنس | Uns — القرآن الكريم",
+  "short_name": "أُنس",
+  "description": "تطبيق قرآني روحاني بدون إعلانات — المصحف أوفلاين، المصحف 3D، 440+ قارئ، أصوات طبيعة حقيقية",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#08121e",
+  "theme_color": "#0c1d30",
+  "icons": [
+    {
+      "src": "./assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

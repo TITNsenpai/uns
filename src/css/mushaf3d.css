@@ -1,0 +1,316 @@
+/* 3D Vintage Leather Mushaf with Aged Paper Texture, Gold Ornate Frame & Turning Pages */
+.mushaf3d-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, 100%);
+  height: calc(100vh - 184px);
+  margin: 0 auto;
+  padding: 12px 16px 14px;
+  gap: 10px;
+}
+
+.m3d-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: rgba(10, 18, 30, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.m3d-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.m3d-page-num {
+  width: 66px;
+  text-align: center;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.m3d-page-meta {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.m3d-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 2400px;
+  padding: 4px 8px 10px;
+}
+
+.m3d-book {
+  position: relative;
+  width: min(980px, 100%);
+  height: 100%;
+  max-height: 620px;
+  display: flex;
+  align-items: stretch;
+  border-radius: 20px;
+  padding: 12px 14px;
+  transform-style: preserve-3d;
+  transform: rotateX(2.4deg);
+  /* Stitched vintage burgundy/chestnut Moroccan leather */
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(255, 224, 158, 0.12), transparent 70%),
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.09) 0 2px, transparent 2px 5px),
+    linear-gradient(155deg, #4b2116 0%, #2b110b 52%, #1d0b07 100%);
+  border: 2px solid rgba(212, 169, 90, 0.45);
+  box-shadow:
+    0 26px 56px rgba(0, 0, 0, 0.62),
+    inset 0 0 0 4px rgba(18, 8, 5, 0.68),
+    inset 0 0 0 5px rgba(218, 178, 98, 0.28);
+}
+
+.m3d-stack {
+  width: 12px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  transition: width 260ms ease;
+  background: repeating-linear-gradient(
+    90deg,
+    #d6c59f 0 1px,
+    #b7a37d 1px 2px,
+    #e5d6b4 2px 3px
+  );
+  box-shadow: inset 0 0 8px rgba(40, 22, 8, 0.45);
+}
+
+.m3d-spread {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-width: 0;
+  transform-style: preserve-3d;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+}
+
+.m3d-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 34px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 4;
+  background: linear-gradient(
+    90deg,
+    rgba(30, 16, 6, 0) 0%,
+    rgba(28, 14, 5, 0.24) 44%,
+    rgba(16, 8, 3, 0.42) 50%,
+    rgba(28, 14, 5, 0.22) 56%,
+    rgba(30, 16, 6, 0) 100%
+  );
+}
+
+.m3d-leaf {
+  position: relative;
+  padding: 12px;
+  min-height: 0;
+  display: flex;
+  cursor: pointer;
+  user-select: text;
+  transition: background 260ms ease, color 260ms ease;
+  /* Warm antique Mushaf paper fiber grain */
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(255, 250, 232, 0.96) 0%, rgba(238, 222, 184, 0.98) 76%, rgba(217, 196, 150, 0.99) 100%);
+  color: #211509;
+}
+
+.mushaf3d-panel[data-m3d-light="lantern"] .m3d-leaf {
+  background:
+    radial-gradient(ellipse at 50% 44%, rgba(58, 44, 28, 0.98) 0%, rgba(34, 26, 18, 0.99) 75%, rgba(22, 17, 12, 1) 100%);
+  color: #f3e4c2;
+}
+
+.mushaf3d-panel[data-m3d-light="sepia"] .m3d-leaf {
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(240, 220, 172, 0.98) 0%, rgba(219, 192, 134, 0.99) 80%, rgba(196, 166, 108, 1) 100%);
+  color: #261606;
+}
+
+.m3d-frame {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 14px 8px;
+  border-radius: 6px;
+  border: 2px solid rgba(176, 131, 44, 0.72);
+  box-shadow: inset 0 0 0 3px rgba(255, 248, 232, 0.35), inset 0 0 0 4px rgba(176, 131, 44, 0.45);
+}
+
+.m3d-leaf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #9e6d19;
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(176, 131, 44, 0.35);
+}
+
+.mushaf3d-panel[data-m3d-light="lantern"] .m3d-leaf-head {
+  color: #e4be6d;
+}
+
+.m3d-surah-banner {
+  text-align: center;
+  margin: 2px 0 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(182, 137, 45, 0.08), rgba(182, 137, 45, 0.24), rgba(182, 137, 45, 0.08));
+  border: 1px solid rgba(176, 131, 44, 0.58);
+  font-family: "AmiriQuran", "Amiri Quran", serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.m3d-bismillah {
+  text-align: center;
+  font-family: "AmiriQuran", "Amiri Quran", serif;
+  font-size: 1.02rem;
+  margin-bottom: 6px;
+  opacity: 0.92;
+}
+
+.m3d-leaf-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-family: "AmiriQuran", "Amiri Quran", serif;
+  font-size: clamp(0.95rem, 1.45vw, 1.24rem);
+  line-height: 2.02;
+  text-align: justify;
+  text-align-last: center;
+  padding: 2px 4px;
+}
+
+.m3d-leaf-body.is-dense {
+  font-size: clamp(0.84rem, 1.15vw, 1.02rem);
+  line-height: 1.82;
+}
+
+.m3d-leaf-body.is-spacious {
+  font-size: clamp(1.12rem, 1.8vw, 1.52rem);
+  line-height: 2.24;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.m3d-ayah {
+  border-radius: 6px;
+  padding: 0 2px;
+  transition: background 180ms ease;
+}
+
+.m3d-ayah:hover {
+  background: rgba(182, 137, 45, 0.18);
+}
+
+.m3d-ayah.is-playing-ayah {
+  background: rgba(45, 196, 182, 0.26);
+  box-shadow: 0 0 0 2px rgba(45, 196, 182, 0.35);
+}
+
+.m3d-num {
+  color: #9e6d19;
+  font-size: 0.88em;
+}
+
+.mushaf3d-panel[data-m3d-light="lantern"] .m3d-num {
+  color: #e4be6d;
+}
+
+.m3d-leaf-foot {
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding-top: 4px;
+  opacity: 0.78;
+}
+
+/* Real 3D Flipping Leaf Over Spine */
+.m3d-flip-sheet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 50%;
+  width: 50%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.m3d-flip-face {
+  position: absolute;
+  inset: 0;
+  padding: 12px;
+  backface-visibility: hidden;
+  background: radial-gradient(ellipse at 50% 48%, rgba(255, 250, 232, 0.98) 0%, rgba(230, 212, 170, 0.99) 100%);
+  color: #211509;
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.36);
+}
+
+.m3d-flip-back {
+  transform: rotateY(180deg);
+}
+
+.m3d-flip-sheet.flip-fwd {
+  animation: m3dFlipFwd 500ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.m3d-flip-sheet.flip-back {
+  animation: m3dFlipBack 500ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+@keyframes m3dFlipFwd {
+  0% { transform: rotateY(0deg); filter: brightness(1); }
+  50% { transform: rotateY(-90deg); filter: brightness(0.84); }
+  100% { transform: rotateY(-180deg); filter: brightness(1); }
+}
+
+@keyframes m3dFlipBack {
+  0% { transform: rotateY(-180deg); filter: brightness(1); }
+  50% { transform: rotateY(-90deg); filter: brightness(0.84); }
+  100% { transform: rotateY(0deg); filter: brightness(1); }
+}
+
+@media (max-width: 680px) {
+  .m3d-spread {
+    grid-template-columns: 1fr;
+  }
+  .m3d-leaf--left,
+  .m3d-spine {
+    display: none;
+  }
+  .m3d-flip-sheet {
+    right: 0;
+    width: 100%;
+    transform-origin: right center;
+  }
+}

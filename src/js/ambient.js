@@ -67,8 +67,24 @@ export class AmbientMixer {
       if (audio.paused) {
         audio.play().catch((err) => console.warn(`Ambient track ${name} play deferred:`, err));
       }
-    } else if (!audio.paused) {
+    } else {
       audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      delete this.audios[name];
+    }
+  }
+
+  muteAll() {
+    for (const t of AMBIENT_TRACKS) {
+      this.levels[t.id] = 0;
+      const audio = this.audios[t.id];
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        delete this.audios[t.id];
+      }
     }
   }
 
