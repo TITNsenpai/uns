@@ -266,30 +266,97 @@ pub fn get_variant_short_label(reciter: &ReciterEntry) -> String {
     }
 }
 
-fn match_quran_com_id(name: &str, style: &str) -> Option<u16> {
+pub fn normalize_legacy_reciter_id(id: &str) -> String {
+    match id.trim() {
+        "cur_islam_sobhi" => "253_253".to_string(),
+        other => other.to_string(),
+    }
+}
+
+pub fn is_valid_quran_com_id(id: u16) -> bool {
+    matches!(id, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 12 | 97 | 161 | 168)
+}
+
+pub fn match_quran_com_id(name: &str, style: &str) -> Option<u16> {
     let key = get_reciter_base_key(name);
-    if !style.contains("حفص") || style.contains("تراويح") || style.contains("القديمة") || style.contains("كاليفورنيا") || style.contains("المتصلة") {
+    if style.contains("تراويح")
+        || style.contains("القديمة")
+        || style.contains("كاليفورنيا")
+        || style.contains("المتصلة")
+        || style.contains("1967")
+        || style.contains("1387")
+        || style.contains("الإذاعة")
+    {
+        return None;
+    }
+    let is_non_hafs = style.contains("ورش")
+        || style.contains("قالون")
+        || style.contains("الدوري")
+        || style.contains("السوسي")
+        || style.contains("شعبة")
+        || style.contains("خلف")
+        || style.contains("البزي")
+        || style.contains("قنبل")
+        || style.contains("هشام")
+        || style.contains("ابن ذكوان")
+        || style.contains("يعقوب")
+        || style.contains("أبي جعفر");
+    if is_non_hafs
+        || (!style.contains("حفص")
+            && !style.contains("المعلم")
+            && !style.contains("أطفال")
+            && !style.contains("اطفال"))
+    {
         return None;
     }
     if key.contains("الحصري") {
-        if style.contains("المعلم") { return Some(12); }
-        if style.contains("مرتل") && !style.contains("المجود") { return Some(6); }
+        if style.contains("المعلم") {
+            return Some(12);
+        }
+        if style.contains("مرتل") && !style.contains("المجود") && !style.contains("مجود") {
+            return Some(6);
+        }
     }
     if key.contains("المنشاوي") {
-        if style.contains("المجود") || style.contains("مجود") { return Some(8); }
-        if style.contains("مرتل") { return Some(9); }
+        if style.contains("أطفال") || style.contains("اطفال") {
+            return Some(168);
+        }
+        if style.contains("المجود") || style.contains("مجود") {
+            return Some(8);
+        }
+        if style.contains("مرتل") {
+            return Some(9);
+        }
     }
     if key.contains("عبدالباسط") {
-        if style.contains("المجود") || style.contains("مجود") { return Some(1); }
-        if style.contains("مرتل") { return Some(2); }
+        if style.contains("المجود") || style.contains("مجود") {
+            return Some(1);
+        }
+        if style.contains("مرتل") {
+            return Some(2);
+        }
     }
-    if key.contains("العفاسي") && style.contains("مرتل") { return Some(7); }
-    if key.contains("الشريم") && style.contains("مرتل") { return Some(10); }
-    if key.contains("السديس") && style.contains("مرتل") { return Some(3); }
-    if key.contains("الشاطري") && style.contains("مرتل") { return Some(4); }
-    if key.contains("هاني الرفاعي") && style.contains("مرتل") { return Some(5); }
-    if key.contains("ياسر الدوسري") && style.contains("مرتل") { return Some(97); }
-    if key.contains("الطنيجي") && style.contains("مرتل") { return Some(161); }
+    if key.contains("العفاسي") && style.contains("مرتل") {
+        return Some(7);
+    }
+    if key.contains("الشريم") && style.contains("مرتل") {
+        return Some(10);
+    }
+    if key.contains("السديس") && style.contains("مرتل") {
+        return Some(3);
+    }
+    if key.contains("الشاطري") && style.contains("مرتل") {
+        return Some(4);
+    }
+    if key.contains("هاني الرفاعي") && style.contains("مرتل") {
+        return Some(5);
+    }
+    if key.contains("ياسر الدوسري") && style.contains("مرتل") {
+        return Some(97);
+    }
+    if key.contains("الطنيجي") && style.contains("مرتل") {
+        return Some(161);
+    }
     None
 }
 
@@ -337,9 +404,16 @@ pub fn parse_catalog_value(val: Value) -> Vec<ReciterEntry> {
             let reading_type = if raw.reading_type.is_empty() { def_rt.to_string() } else { raw.reading_type };
             let reading_type_label = if raw.reading_type_label.is_empty() { def_rt_label.to_string() } else { raw.reading_type_label };
             let riwaya = if raw.riwaya.is_empty() { def_rw.to_string() } else { raw.riwaya };
-            let qcom = raw.quran_com_id.or_else(|| {
-                if raw.qa_qari_id.is_some() { None } else { match_quran_com_id(&raw.name, &raw.style) }
-            });
+            let qcom = raw
+                .quran_com_id
+                .filter(|&id| is_valid_quran_com_id(id))
+                .or_else(|| {
+                    if raw.qa_qari_id.is_some() {
+                        None
+                    } else {
+                        match_quran_com_id(&raw.name, &raw.style)
+                    }
+                });
             let file_map = raw.qa_file_map.map(|m| {
                 m.into_iter()
                     .filter_map(|(k, v)| k.parse::<u16>().ok().map(|num| (num, v)))
@@ -371,20 +445,29 @@ pub fn parse_catalog_value(val: Value) -> Vec<ReciterEntry> {
 pub fn fallback_reciters() -> Vec<ReciterEntry> {
     let all: Vec<u16> = (1..=114).collect();
     let entries = vec![
-        ("118_118", "محمود خليل الحصري", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/", all.clone(), None, Some(6), None),
+        ("118_118", "محمود خليل الحصري", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/", all.clone(), Some(118), Some(6), None),
+        ("123_123", "مشاري العفاسي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "2000s", "الألفينات", "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/", all.clone(), Some(123), Some(7), None),
+        ("112_112", "محمد صديق المنشاوي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/", all.clone(), Some(112), Some(9), None),
+        ("112_113", "محمد صديق المنشاوي", "حفص عن عاصم - المصحف المجود", "mujawwad", "المصحف المجود (التجويد)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/", all.clone(), None, Some(8), None),
         ("112_10924", "محمد صديق المنشاوي", "حفص عن عاصم - تسجيل عام 1387 هـ - 1967م", "special", "تسجيلات إذاعية ونادرة", "حفص عن عاصم", "classic", "١٩٦٧م • ١٣٨٧هـ", "https://cdn.mp3quran.net/audio/muhammad-minshawi/r4/", all.clone(), None, None, None),
-        ("112_112", "محمد صديق المنشاوي", "حفص عن عاصم - المصحف المجود", "mujawwad", "المصحف المجود (التجويد)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad/", all.clone(), None, Some(8), None),
-        ("51_51", "عبدالباسط عبدالصمد", "حفص عن عاصم - المصحف المجود", "mujawwad", "المصحف المجود (التجويد)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/", all.clone(), None, Some(1), None),
-        ("123_123", "مشاري العفاسي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "2000s", "الألفينات", "https://server8.mp3quran.net/afs/", all.clone(), None, Some(7), None),
-        ("159_159", "إدريس أبكر", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "modern", "حديث", "https://server6.mp3quran.net/abkr/", all.clone(), None, None, None),
-        ("92_92", "ياسر الدوسري", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "modern", "حديث", "https://server11.mp3quran.net/yasser/", all.clone(), None, Some(97), None),
-        ("31_31", "سعود الشريم", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "كلاسيكيات الحرمين", "https://server7.mp3quran.net/shur/", all.clone(), None, Some(10), None),
-        ("54_54", "عبدالرحمن السديس", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "كلاسيكيات الحرمين", "https://server11.mp3quran.net/sds/", all.clone(), None, Some(3), None),
-        ("102_102", "ماهر المعيقلي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "2000s", "الألفينات", "https://server12.mp3quran.net/maher/", all.clone(), None, None, None),
+        ("51_51", "عبدالباسط عبدالصمد", "حفص عن عاصم - المصحف المجود", "mujawwad", "المصحف المجود (التجويد)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/", all.clone(), Some(51), Some(1), None),
+        ("51_53", "عبدالباسط عبدالصمد", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/", all.clone(), Some(53), Some(2), None),
+        ("92_92", "ياسر الدوسري", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "modern", "حديث", "https://cdn.mp3quran.net/audio/yasser-dosari/r1/", all.clone(), Some(92), Some(97), None),
+        ("86_86", "ناصر القطامي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "modern", "حديث", "https://cdn.mp3quran.net/audio/nasser-qatami/r1/", all.clone(), Some(86), None, None),
+        ("31_31", "سعود الشريم", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "كلاسيكيات الحرمين", "https://cdn.mp3quran.net/audio/saud-shuraim/r1/", all.clone(), Some(31), Some(10), None),
+        ("54_54", "عبدالرحمن السديس", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "كلاسيكيات الحرمين", "https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/", all.clone(), Some(54), Some(3), None),
+        ("102_102", "ماهر المعيقلي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "2000s", "الألفينات", "https://cdn.mp3quran.net/audio/maher-muaiqly/r1/", all.clone(), None, None, None),
+        ("12_12", "إدريس أبكر", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "modern", "حديث", "https://cdn.mp3quran.net/audio/idrees-abkar/r1/", all.clone(), Some(12), None, None),
+        ("253_253", "إسلام صبحي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "recent", "معاصر", "https://cdn.mp3quran.net/audio/islam-sobhi/r1/", all.clone(), None, None, None),
+        ("30_30", "سعد الغامدي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "عميد الترتيل", "https://cdn.mp3quran.net/audio/saad-ghamdi/r1/", all.clone(), Some(30), None, None),
+        ("4_4", "أبو بكر الشاطري", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "2000s", "الألفينات", "https://cdn.mp3quran.net/audio/abubakr-shatri/r1/", all.clone(), Some(4), Some(4), None),
+        ("89_89", "هاني الرفاعي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "2000s", "الألفينات", "https://cdn.mp3quran.net/audio/hani-rifai/r1/", all.clone(), Some(89), Some(5), None),
+        ("106_106", "محمد الطبلاوي", "حفص عن عاصم - مرتل", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "classic", "الزمن الذهبي", "https://cdn.mp3quran.net/audio/muhammad-tablawi/r1/", all.clone(), Some(106), None, None),
         ("qa_156", "سعود الشريم", "تسجيلات الحرم القديمة", "taraweeh", "تراويح والحرمين", "حفص عن عاصم", "classic", "١٩٩٢–٢٠٠٥م", "https://download.quranicaudio.com/quran/sa3ood_al-shuraym/older/", all.clone(), None, None, Some(156)),
         ("qa_95", "مشاري العفاسي", "تراويح كاليفورنيا ١٤٣٠هـ", "taraweeh", "تراويح والحرمين", "حفص عن عاصم", "2000s", "٢٠٠٩م • ١٤٣٠هـ", "https://download.quranicaudio.com/quran/mishaari_california/", all.clone(), None, None, Some(95)),
+        ("qa_159", "ماهر المعيقلي", "إصدار ١٤٤٠هـ الحديث", "special", "تسجيلات إذاعية ونادرة", "حفص عن عاصم", "modern", "٢٠١٩م • ١٤٤٠هـ", "https://download.quranicaudio.com/quran/maher_almu3aiqly/year1440/", all.clone(), None, None, Some(159)),
+        ("qa_137", "عبدالرشيد صوفي", "رواية السوسي — إصدار ٢٠٢٠", "special", "تسجيلات إذاعية ونادرة", "السوسي عن أبي عمرو", "modern", "٢٠٢٠م", "https://download.quranicaudio.com/quran/abdurrashid_sufi_soosi_2020/", all.clone(), None, None, Some(137)),
         ("cur_omar_hisham", "عمر هشام العربي", "الترتيل الهادئ الخاشع — ٧١ سورة", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "modern", "تلاوات هادئة معاصرة", "https://archive.org/download/alfirdwsiy1433_gmail_116_201457447457577457472477245747457777/", vec![1,12,14,16,17,18,19,20,22,25,32,36,40,44,49,50,51,52,53,54,55,56,58,59,61,62,66,67,68,69,70,71,72,73,75,76,77,78,79,80,81,82,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,109,110,111,112,113,114], None, None, None),
-        ("cur_islam_sobhi", "إسلام صبحي", "تلاوات خاشعة هادئة", "murattal", "المصحف المرتل (الترتيل)", "حفص عن عاصم", "recent", "معاصر", "https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/", all.clone(), None, None, None),
     ];
     entries
         .into_iter()
@@ -401,9 +484,15 @@ pub fn fallback_reciters() -> Vec<ReciterEntry> {
             server: srv.into(),
             fallback_servers: match id {
                 "118_118" => vec!["https://server13.mp3quran.net/husr/".into()],
+                "123_123" => vec!["https://server8.mp3quran.net/afs/".into()],
                 "112_10924" => vec!["https://server10.mp3quran.net/minsh/".into()],
-                "123_123" => vec!["https://cdn.mp3quran.net/audio/mishari-alafasi/r1/".into()],
-                "51_51" => vec!["https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r2/".into()],
+                "51_51" => vec!["https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/".into()],
+                "92_92" => vec!["https://server11.mp3quran.net/yasser/".into()],
+                "31_31" => vec!["https://server7.mp3quran.net/shur/".into()],
+                "54_54" => vec!["https://server11.mp3quran.net/sds/".into()],
+                "102_102" => vec!["https://server12.mp3quran.net/maher/".into()],
+                "12_12" => vec!["https://server6.mp3quran.net/abkr/".into()],
+                "cur_omar_hisham" => vec!["https://archive.org/download/omar-hisham-al-arabi/".into()],
                 _ => Vec::new(),
             },
             surahs,
@@ -434,4 +523,68 @@ pub fn build_surah_urls(reciter: &ReciterEntry, surah: u16) -> Vec<String> {
         push(format!("{base}{padded}"));
     }
     urls
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_fallback_reciters_verified_ids_and_pairings() {
+        let recs = fallback_reciters();
+        let husary = recs.iter().find(|r| r.id == "118_118").unwrap();
+        assert_eq!(husary.timing_id, Some(118));
+        assert_eq!(husary.quran_com_id, Some(6));
+        assert!(husary.server.contains("cdn.mp3quran.net/audio/mahmoud-husary/r1/"));
+
+        let minshawi_murattal = recs.iter().find(|r| r.id == "112_112").unwrap();
+        assert_eq!(minshawi_murattal.reading_type, "murattal");
+        assert_eq!(minshawi_murattal.timing_id, Some(112));
+        assert_eq!(minshawi_murattal.quran_com_id, Some(9));
+        assert!(minshawi_murattal.server.contains("muhammad-minshawi/r1/"));
+
+        let minshawi_mujawwad = recs.iter().find(|r| r.id == "112_113").unwrap();
+        assert_eq!(minshawi_mujawwad.reading_type, "mujawwad");
+        assert_eq!(minshawi_mujawwad.timing_id, None);
+        assert_eq!(minshawi_mujawwad.quran_com_id, Some(8));
+        assert!(minshawi_mujawwad.server.contains("muhammad-minshawi/r2/"));
+
+        let abkar = recs.iter().find(|r| r.id == "12_12").unwrap();
+        assert!(abkar.name.contains("إدريس أبكر"));
+        assert_eq!(abkar.timing_id, Some(12));
+        assert!(recs.iter().all(|r| r.id != "159_159"));
+
+        let islam = recs.iter().find(|r| r.id == "253_253").unwrap();
+        assert!(islam.name.contains("إسلام صبحي"));
+        assert!(islam.server.contains("islam-sobhi/r1/"));
+        assert!(recs.iter().all(|r| r.id != "cur_islam_sobhi"));
+
+        let basit_murattal = recs.iter().find(|r| r.id == "51_53").unwrap();
+        assert_eq!(basit_murattal.timing_id, Some(53));
+        assert_eq!(basit_murattal.quran_com_id, Some(2));
+    }
+
+    #[test]
+    fn test_match_quran_com_id_and_legacy_normalization() {
+        assert_eq!(match_quran_com_id("محمد صديق المنشاوي", "حفص عن عاصم - مرتل"), Some(9));
+        assert_eq!(match_quran_com_id("محمد صديق المنشاوي", "حفص عن عاصم - المصحف المجود"), Some(8));
+        assert_eq!(match_quran_com_id("عبدالباسط عبدالصمد", "ورش عن نافع - مرتل"), None);
+        assert_eq!(match_quran_com_id("عبدالباسط عبدالصمد", "حفص عن عاصم - مرتل"), Some(2));
+        assert_eq!(match_quran_com_id("محمود خليل الحصري", "المصحف المعلم"), Some(12));
+
+        assert_eq!(normalize_legacy_reciter_id("cur_islam_sobhi"), "253_253");
+        assert_eq!(normalize_legacy_reciter_id("118_118"), "118_118");
+        assert_eq!(normalize_legacy_reciter_id("159_159"), "159_159");
+
+        // Ensure 173 (broken streaming endpoint) is stripped when parsing catalog JSON
+        let parsed = parse_catalog_value(serde_json::json!([{
+            "id": "123_999",
+            "name": "مشاري العفاسي",
+            "style": "تلاوة متصلة",
+            "server": "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/",
+            "surahs": [1],
+            "quranComId": 173
+        }]));
+        assert_eq!(parsed[0].quran_com_id, None);
+    }
 }

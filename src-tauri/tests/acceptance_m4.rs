@@ -290,3 +290,238 @@ fn test_download_manager_part_retention_and_tafsir_fail_events() {
     drop(rt);
     let _ = fs::remove_dir_all(&data_dir);
 }
+
+#[test]
+fn test_hifz_trainer_update_timings_on_sync_upgrade() {
+    use uns_lib::audio::sync::AyahTimingEntry;
+
+    let mut hifz = HifzTrainer::new();
+    hifz.configure(1, 1, 2, 2, 0);
+    let initial_estimated = vec![
+        AyahTimingEntry { ayah: 1, start_time: 0.0, end_time: 5000.0 },
+        AyahTimingEntry { ayah: 2, start_time: 5000.0, end_time: 10000.0 },
+    ];
+    let s0 = hifz.start(initial_estimated).unwrap();
+    assert!((s0 - 0.0).abs() < 0.01);
+
+    // Upgrade timings mid-session (e.g. VadReady / SyncDataLoaded arrived)
+    let upgraded_vad = vec![
+        AyahTimingEntry { ayah: 1, start_time: 0.0, end_time: 3000.0 },
+        AyahTimingEntry { ayah: 2, start_time: 3000.0, end_time: 7500.0 },
+    ];
+    hifz.update_timings(upgraded_vad);
+
+    // At 2950ms, old estimate wouldn't trigger repeat, but upgraded timing triggers repeat!
+    match hifz.tick(2950.0) {
+        HifzAction::SeekMs(ms) => assert!((ms - 0.0).abs() < 0.01),
+        _ => panic!("expected SeekMs after HifzTrainer::update_timings"),
+    }
+    assert_eq!(hifz.current_rep, 2);
+
+    // Rep 2 ends at 3000ms -> advances to ayah 2 starting at 3000ms
+    match hifz.tick(2950.0) {
+        HifzAction::SeekMs(ms) => assert!((ms - 3000.0).abs() < 0.01),
+        _ => panic!("expected SeekMs to updated ayah 2 start_time"),
+    }
+    assert_eq!(hifz.current_ayah, 2);
+}
+
+#[test]
+fn test_delete_cached_and_migrate_handle_sidecars() {
+    use uns_lib::storage::{
+        audio_master_sidecar_path, vad_sync_file_path, write_audio_master_sidecar,
+        AudioMasterSidecar,
+    };
+
+    let data_dir = fresh_temp_dir("sidecar_lifecycle");
+    let audio_root = data_dir.join("audio_cache");
+    let rec_dir = audio_root.join("112_112");
+    fs::create_dir_all(&rec_dir).unwrap();
+
+    let mp3 = rec_dir.join("018.mp3");
+    let vad_local = rec_dir.join("018.vad.json");
+    let vad_cache = vad_sync_file_path(&data_dir, "112_112", 18).unwrap();
+    fs::create_dir_all(vad_cache.parent().unwrap()).unwrap();
+
+    fs::write(&mp3, vec![0xCCu8; 2048]).unwrap();
+    fs::write(&vad_local, r#"[{"ayah":1,"start_time":0,"end_time":1000}]"#).unwrap();
+    fs::write(&vad_cache, r#"[{"ayah":1,"start_time":0,"end_time":1000}]"#).unwrap();
+    write_audio_master_sidecar(
+        &audio_root,
+        "112_112",
+        18,
+        &AudioMasterSidecar {
+            source: "quran_com".into(),
+            audio_url: "https://download.quranicaudio.com/qdc/minshawi/murattal/18.mp3".into(),
+            quran_com_id: Some(9),
+            timing_id: Some(112),
+        },
+    )
+    .unwrap();
+
+    let sidecar_path = audio_master_sidecar_path(&audio_root, "112_112", 18).unwrap();
+    assert!(sidecar_path.exists());
+
+    // Migrate moves .mp3, .master.json, and .vad.json together
+    let migrated_root = data_dir.join("audio_migrated");
+    migrate_audio_folder(&audio_root, &migrated_root);
+    assert!(migrated_root.join("112_112").join("018.mp3").exists());
+    assert!(migrated_root.join("112_112").join("018.master.json").exists());
+    assert!(migrated_root.join("112_112").join("018.vad.json").exists());
+
+    // delete_cached removes .mp3, .master.json, .vad.json, and sync_cache/vad_*.json
+    let custom_str = migrated_root.to_string_lossy().into_owned();
+    DownloadManager::delete_cached(&data_dir, Some(&custom_str), "112_112", 18);
+    assert!(!migrated_root.join("112_112").join("018.mp3").exists());
+    assert!(!migrated_root.join("112_112").join("018.master.json").exists());
+    assert!(!migrated_root.join("112_112").join("018.vad.json").exists());
+    assert!(!vad_cache.exists());
+
+    let _ = fs::remove_dir_all(&data_dir);
+}
+
+#[test]
+fn test_reciter_meta_and_vad_cache_integration() {
+    use std::sync::atomic::AtomicBool;
+    use uns_lib::audio::vad::{
+        align_ayahs_from_rms_frames, load_cached_vad_timings, save_cached_vad_timings,
+        stream_rms_frames_from_samples,
+    };
+    use uns_lib::data::quran::Ayah;
+    use uns_lib::data::reciter_meta::{fallback_reciters, normalize_legacy_reciter_id};
+    use uns_lib::storage::validate_audio_url;
+
+    assert_eq!(normalize_legacy_reciter_id("cur_islam_sobhi"), "253_253");
+    let recs = fallback_reciters();
+    assert!(recs.iter().any(|r| r.id == "118_118" && r.timing_id == Some(118)));
+    assert!(recs.iter().any(|r| r.id == "112_112" && r.quran_com_id == Some(9) && r.timing_id == Some(112)));
+    assert!(recs.iter().any(|r| r.id == "112_113" && r.quran_com_id == Some(8) && r.timing_id.is_none()));
+    assert!(recs.iter().any(|r| r.id == "12_12" && r.timing_id == Some(12)));
+    assert!(recs.iter().any(|r| r.id == "253_253"));
+    assert!(validate_audio_url("https://everyayah.com/data/Minshawy_Murattal_128kbps/001001.mp3").is_ok());
+    assert!(validate_audio_url("https://audio.qurancdn.com/Alafasy/mp3/001.mp3").is_ok());
+
+    let data_dir = fresh_temp_dir("vad_cache_e2e");
+    let sr = 16_000usize;
+    let total_samples = sr * 18;
+    let mut pcm = Vec::with_capacity(total_samples);
+    for i in 0..total_samples {
+        let t_ms = (i as f64 / sr as f64) * 1000.0;
+        if (7700.0..=8300.0).contains(&t_ms) {
+            pcm.push(0.001_f32);
+        } else {
+            let ph = 2.0 * std::f64::consts::PI * 240.0 * (i as f64 / sr as f64);
+            pcm.push((ph.sin() * 0.4) as f32);
+        }
+    }
+    let cancel = AtomicBool::new(false);
+    let frames = stream_rms_frames_from_samples(pcm.into_iter(), 1, sr, &cancel).unwrap();
+    let ayahs = vec![
+        Ayah { n: 1, t: "قُلْ هُوَ اللَّهُ أَحَدٌ".into(), p: 604, j: 30 },
+        Ayah { n: 2, t: "اللَّهُ الصَّمَدُ لَمْ يَلِدْ وَلَمْ يُولَدْ".into(), p: 604, j: 30 },
+    ];
+    let aligned = align_ayahs_from_rms_frames(112, &ayahs, &frames).unwrap();
+    save_cached_vad_timings(&data_dir, "cur_omar_hisham", 112, &aligned).unwrap();
+    let loaded = load_cached_vad_timings(&data_dir, "cur_omar_hisham", 112).unwrap();
+    assert_eq!(loaded, aligned);
+
+    let mut eng = SyncEngine::new();
+    assert!(eng.load_vad_timings(&loaded));
+    assert_eq!(eng.kind, SyncKind::Vad);
+    assert_eq!(eng.evaluate_scaled(112, 4.0, 0, Some(60.0)).unwrap().ayah_num, 1);
+
+    let _ = fs::remove_dir_all(&data_dir);
+}
+
+#[test]
+fn test_vad_tight_duration_286_ayahs_in_30s_monotonic() {
+    use uns_lib::audio::vad::{align_ayahs_from_rms_frames, VadAudioFrames};
+    use uns_lib::data::quran::Ayah;
+
+    let frame_ms = 40.0;
+    let total_frames = (30_000.0 / frame_ms) as usize;
+    let mut frames = vec![0.35_f32; total_frames];
+    // Inject a clean Bismillah silence valley around 4200ms (frames 98..112)
+    for f in &mut frames[98..112] {
+        *f = 0.001;
+    }
+    let vad = VadAudioFrames {
+        frame_ms,
+        total_duration_ms: 30_000.0,
+        frames,
+    };
+    let ayahs: Vec<Ayah> = (1..=286)
+        .map(|n| Ayah {
+            n,
+            t: "قُلْ هُوَ اللَّهُ أَحَدٌ".into(),
+            p: 2,
+            j: 1,
+        })
+        .collect();
+
+    let aligned = align_ayahs_from_rms_frames(2, &ayahs, &vad).unwrap();
+    assert_eq!(aligned.len(), 287);
+    assert_eq!(aligned[0].ayah, 0);
+    for (idx, entry) in aligned.iter().enumerate() {
+        assert!(entry.start_time >= 0.0);
+        assert!(entry.start_time < entry.end_time);
+        assert!(entry.end_time <= 30_000.0);
+        if idx > 0 {
+            assert_eq!(entry.ayah, idx as u16);
+        }
+    }
+    for w in aligned.windows(2) {
+        assert!(w[0].end_time <= w[1].start_time);
+    }
+
+    let mut eng = SyncEngine::new();
+    assert!(eng.load_vad_timings(&aligned));
+    assert_eq!(eng.kind, SyncKind::Vad);
+}
+
+#[test]
+fn test_non_timed_reciter_253_253_estimated_hifz_and_khatma_timings() {
+    use uns_lib::data::quran::Ayah;
+    use uns_lib::data::reciter_meta::fallback_reciters;
+
+    let recs = fallback_reciters();
+    let islam = recs
+        .iter()
+        .find(|r| r.id == "253_253")
+        .expect("253_253 must exist in fallback_reciters");
+    assert!(islam.quran_com_id.is_none());
+    assert!(islam.timing_id.is_none());
+
+    // Non-timed reciters build Estimated timings synchronously in load_current_surah
+    let ayahs = vec![
+        Ayah { n: 1, t: "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ".into(), p: 1, j: 1 },
+        Ayah { n: 2, t: "الرَّحْمَٰنِ الرَّحِيمِ".into(), p: 1, j: 1 },
+        Ayah { n: 3, t: "مَالِكِ يَوْمِ الدِّينِ".into(), p: 1, j: 1 },
+        Ayah { n: 4, t: "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ".into(), p: 1, j: 1 },
+    ];
+    let mut sync = SyncEngine::new();
+    sync.build_estimated_timings(18, &ayahs, 40.0);
+    assert_eq!(sync.kind, SyncKind::Estimated);
+
+    let timings = sync.to_ayah_timings();
+    assert_eq!(timings.len(), 5); // Bismillah (0) + ayahs 1..=4
+
+    // KhatmaStartWird seeks directly to target ayah using synchronous Estimated timings
+    let ayah3 = timings.iter().find(|t| t.ayah == 3).expect("ayah 3 timing must exist");
+    assert!(ayah3.start_time > 0.0 && ayah3.start_time < ayah3.end_time);
+
+    // HifzStart starts immediately using synchronous Estimated timings without waiting for SyncDataLoaded
+    let mut hifz = HifzTrainer::new();
+    hifz.configure(18, 2, 3, 2, 0);
+    let start_ms = hifz
+        .start(timings)
+        .expect("Estimated timings must start HifzTrainer immediately for non-timed reciters");
+    assert!(hifz.active);
+    let ayah2 = sync.to_ayah_timings().into_iter().find(|t| t.ayah == 2).unwrap();
+    assert!((start_ms - ayah2.start_time).abs() < 0.01);
+    match hifz.tick(ayah2.end_time - 30.0) {
+        HifzAction::SeekMs(ms) => assert!((ms - ayah2.start_time).abs() < 0.01),
+        _ => panic!("expected Hifz repeat SeekMs on Estimated timings"),
+    }
+    assert_eq!(hifz.current_rep, 2);
+}

@@ -167,6 +167,9 @@ pub fn validate_audio_url(url: &str) -> Result<(), String> {
         || host.ends_with(".mp3quran.net")
         || host == "download.quranicaudio.com"
         || host == "verses.quran.com"
+        || host == "audio.qurancdn.com"
+        || host == "everyayah.com"
+        || host.ends_with(".everyayah.com")
         || host == "media.quranify.pro"
         || host == "archive.org"
         || host.ends_with(".archive.org");
@@ -198,6 +201,73 @@ pub fn sync_file_path(base_dir: &Path, reciter_id: &str, surah: u16) -> Result<P
         .join(format!("{:03}.json", surah)))
 }
 
+/// Builds the cache path for Quran.com word-sync JSON (`sync_cache/qc_<qid>_<surah>.json`).
+pub fn qc_sync_file_path(base_dir: &Path, qid: u16, surah: u16) -> Result<PathBuf, String> {
+    validate_surah(surah)?;
+    Ok(base_dir
+        .join("sync_cache")
+        .join(format!("qc_{qid}_{surah}.json")))
+}
+
+/// Builds the cache path for acoustic VAD timing JSON (`sync_cache/vad_<reciter_id>_<surah>.json`).
+pub fn vad_sync_file_path(base_dir: &Path, reciter_id: &str, surah: u16) -> Result<PathBuf, String> {
+    validate_reciter_id(reciter_id)?;
+    validate_surah(surah)?;
+    Ok(base_dir
+        .join("sync_cache")
+        .join(format!("vad_{reciter_id}_{surah}.json")))
+}
+
+/// Builds the sidecar path paired with an offline MP3 (`<audio_root>/<reciter_id>/<surah:03>.master.json`).
+pub fn audio_master_sidecar_path(
+    audio_root: &Path,
+    reciter_id: &str,
+    surah: u16,
+) -> Result<PathBuf, String> {
+    validate_reciter_id(reciter_id)?;
+    validate_surah(surah)?;
+    Ok(audio_root
+        .join(reciter_id)
+        .join(format!("{:03}.master.json", surah)))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AudioMasterSidecar {
+    pub source: String,
+    pub audio_url: String,
+    #[serde(default)]
+    pub quran_com_id: Option<u16>,
+    #[serde(default)]
+    pub timing_id: Option<i64>,
+}
+
+pub fn read_audio_master_sidecar(
+    audio_root: &Path,
+    reciter_id: &str,
+    surah: u16,
+) -> Option<AudioMasterSidecar> {
+    let path = audio_master_sidecar_path(audio_root, reciter_id, surah).ok()?;
+    let raw = fs::read_to_string(path).ok()?;
+    serde_json::from_str::<AudioMasterSidecar>(&raw).ok()
+}
+
+pub fn write_audio_master_sidecar(
+    audio_root: &Path,
+    reciter_id: &str,
+    surah: u16,
+    sidecar: &AudioMasterSidecar,
+) -> Result<(), String> {
+    let path = audio_master_sidecar_path(audio_root, reciter_id, surah)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string_pretty(sidecar).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("master.json.tmp");
+    fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Reads persisted state from `state.json`, returning defaults if not yet created.
 pub fn read_state(base_dir: &Path) -> Result<PersistedState, String> {
     let path = base_dir.join("state.json");
@@ -205,7 +275,27 @@ pub fn read_state(base_dir: &Path) -> Result<PersistedState, String> {
         return Ok(PersistedState::default());
     }
     let content = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-    let parsed: PersistedState = serde_json::from_str(&content).unwrap_or_default();
+    let mut parsed: PersistedState = serde_json::from_str(&content).unwrap_or_default();
+    parsed.last_reciter_id =
+        crate::data::reciter_meta::normalize_legacy_reciter_id(&parsed.last_reciter_id);
+    let mut norm_favs = Vec::with_capacity(parsed.favorite_reciters.len());
+    for rid in parsed.favorite_reciters {
+        let nr = crate::data::reciter_meta::normalize_legacy_reciter_id(&rid);
+        if !norm_favs.contains(&nr) {
+            norm_favs.push(nr);
+        }
+    }
+    parsed.favorite_reciters = norm_favs;
+    let mut norm_resume = HashMap::with_capacity(parsed.track_resume.len());
+    for (k, v) in parsed.track_resume {
+        if let Some((rid, surah)) = k.split_once(':') {
+            let nr = crate::data::reciter_meta::normalize_legacy_reciter_id(rid);
+            norm_resume.insert(format!("{nr}:{surah}"), v);
+        } else {
+            norm_resume.insert(k, v);
+        }
+    }
+    parsed.track_resume = norm_resume;
     Ok(parsed)
 }
 
@@ -259,7 +349,10 @@ mod tests {
         assert!(validate_audio_url("https://cdn.mp3quran.net/audio/mahmoud-husary/r1/001.mp3").is_ok());
         assert!(validate_audio_url("https://server8.mp3quran.net/afs/001.mp3").is_ok());
         assert!(validate_audio_url("https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/1.mp3").is_ok());
+        assert!(validate_audio_url("https://everyayah.com/data/Husary_128kbps/001001.mp3").is_ok());
+        assert!(validate_audio_url("https://audio.qurancdn.com/Alafasy/mp3/001.mp3").is_ok());
         assert!(validate_audio_url("http://cdn.mp3quran.net/audio/mahmoud-husary/r1/001.mp3").is_err());
+        assert!(validate_audio_url("http://everyayah.com/data/Husary_128kbps/001001.mp3").is_err());
         assert!(validate_audio_url("https://evil.example.com/001.mp3").is_err());
     }
 
@@ -287,6 +380,18 @@ mod tests {
             sync_file_path(&dir, "118_118", 1).unwrap(),
             PathBuf::from(r"C:\tmp\uns\sync_cache\118_118\001.json")
         );
+        assert_eq!(
+            qc_sync_file_path(&dir, 6, 18).unwrap(),
+            PathBuf::from(r"C:\tmp\uns\sync_cache\qc_6_18.json")
+        );
+        assert_eq!(
+            vad_sync_file_path(&dir, "cur_omar_hisham", 67).unwrap(),
+            PathBuf::from(r"C:\tmp\uns\sync_cache\vad_cur_omar_hisham_67.json")
+        );
+        assert_eq!(
+            audio_master_sidecar_path(&dir.join("audio_cache"), "118_118", 1).unwrap(),
+            PathBuf::from(r"C:\tmp\uns\audio_cache\118_118\001.master.json")
+        );
     }
 
     #[test]
@@ -295,13 +400,38 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         // Legacy state file missing newer fields like `notch_enabled`, `sfx_enabled`, `prayer_city`
-        fs::write(dir.join("state.json"), r#"{"last_surah":18,"volume":0.6}"#).unwrap();
+        // plus legacy reciter ID migration (`cur_islam_sobhi` -> `253_253`)
+        fs::write(
+            dir.join("state.json"),
+            r#"{"last_surah":18,"last_reciter_id":"cur_islam_sobhi","favorite_reciters":["cur_islam_sobhi","118_118"],"track_resume":{"cur_islam_sobhi:18":42.5},"volume":0.6}"#,
+        )
+        .unwrap();
         let loaded = read_state(&dir).expect("legacy read failed");
         assert_eq!(loaded.last_surah, 18);
+        assert_eq!(loaded.last_reciter_id, "253_253");
+        assert_eq!(loaded.favorite_reciters, vec!["253_253".to_string(), "118_118".to_string()]);
+        assert_eq!(loaded.track_resume.get("253_253:18").copied(), Some(42.5));
         assert_eq!(loaded.volume, 0.6);
         assert!(loaded.notch_enabled);
         assert!(loaded.sfx_enabled);
         assert_eq!(loaded.prayer_city, "cairo");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_audio_master_sidecar_roundtrip() {
+        let dir = std::env::temp_dir().join("uns_sidecar_test");
+        let _ = fs::remove_dir_all(&dir);
+        let audio_root = dir.join("audio_cache");
+        let sidecar = AudioMasterSidecar {
+            source: "quran_com".into(),
+            audio_url: "https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/1.mp3".into(),
+            quran_com_id: Some(6),
+            timing_id: Some(118),
+        };
+        write_audio_master_sidecar(&audio_root, "118_118", 1, &sidecar).unwrap();
+        let read_back = read_audio_master_sidecar(&audio_root, "118_118", 1).unwrap();
+        assert_eq!(sidecar, read_back);
         let _ = fs::remove_dir_all(&dir);
     }
 }

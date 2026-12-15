@@ -1,7 +1,7 @@
 use crate::data::quran::{clean_surah_title, QuranDataset, Surah};
 use crate::data::to_arabic_digits;
-use crate::gpu::typography::{FontRole, HAlign, VAlign};
-use crate::ui::state_ui::{AppUiState, HitId};
+use crate::gpu::typography::{FontRole, HAlign, TypographyEngine, VAlign};
+use crate::ui::state_ui::{ActiveModal, AppUiState, DockPopover, HitId};
 use crate::ui::widgets::DrawCtx;
 
 pub struct MushafPageItem<'a> {
@@ -67,12 +67,16 @@ pub fn draw_mushaf3d_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32,
     state.mushaf3d_page = page;
     let (juz_n, _surah_n, surah_title) = page_juz_and_surah(&state.quran, page);
 
-    // Top control strip above the 3D Mushaf
-    let bar_w = (w - 116.0).clamp(540.0, 920.0);
+    // Top control strip above the 3D Mushaf (single row, 40px height, 8px gaps)
+    let bar_w = if w < 680.0 {
+        (w - 32.0).clamp(440.0, 920.0)
+    } else {
+        (w - 168.0).clamp(560.0, 920.0)
+    };
     let bar_x = (w - bar_w) * 0.5;
-    let bar_y = 64.0;
-    let bar_h = 44.0;
-    ctx.draw_panel_surface(bar_x, bar_y, bar_w, bar_h, 22.0, 16.0, 0.16, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    let bar_y = 68.0;
+    let bar_h = 40.0;
+    ctx.draw_panel_surface(bar_x, bar_y, bar_w, bar_h, 20.0, 16.0, 0.16, 1.0, [-1e4, -1e4, 1e4, 1e4]);
 
     let (paper_bg, paper_inner, ink_col, gold_trim, leather_col, light_lbl) = match state.mushaf3d_light_mode {
         1 => (
@@ -102,36 +106,60 @@ pub fn draw_mushaf3d_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32,
     };
 
     if !ctx.pass_lenses_only {
-        // Right side: Navigation steppers for Surah & Juz & Page
-        ctx.draw_pill(HitId::Mushaf3dPrevPage, bar_x + bar_w - 86.0, bar_y + 8.0, 74.0, 28.0, "السابقة ›", false, false, 10.8, Some("الصفحة السابقة"));
-        ctx.draw_pill(HitId::Mushaf3dNextPage, bar_x + 12.0, bar_y + 8.0, 74.0, 28.0, "‹ التالية", false, false, 10.8, Some("الصفحة التالية"));
+        // Right side: Navigation steppers for Page & Surah (8px gap rhythm)
+        let py_btn = bar_y + 6.0;
+        let rx_end = bar_x + bar_w - 10.0;
+        ctx.draw_pill(HitId::Mushaf3dPrevPage, rx_end - 68.0, py_btn, 68.0, 28.0, "السابقة ›", false, false, 10.5, Some("الصفحة السابقة"));
+        ctx.draw_pill(HitId::Mushaf3dStepSurah(-1), rx_end - 68.0 - 8.0 - 40.0, py_btn, 40.0, 28.0, "سورة-", false, false, 9.8, None);
+        ctx.draw_pill(HitId::Mushaf3dStepSurah(1), rx_end - 68.0 - 8.0 - 40.0 - 8.0 - 40.0, py_btn, 40.0, 28.0, "سورة+", false, false, 9.8, None);
 
-        ctx.draw_pill(HitId::Mushaf3dStepSurah(-1), bar_x + bar_w - 134.0, bar_y + 8.0, 42.0, 28.0, "سورة-", false, false, 9.8, None);
-        ctx.draw_pill(HitId::Mushaf3dStepSurah(1), bar_x + bar_w - 180.0, bar_y + 8.0, 42.0, 28.0, "سورة+", false, false, 9.8, None);
+        // Left side: Next Page, Juz steppers & Lighting mode (8px gap rhythm)
+        let mut lx_btn = bar_x + 10.0;
+        ctx.draw_pill(HitId::Mushaf3dNextPage, lx_btn, py_btn, 68.0, 28.0, "‹ التالية", false, false, 10.5, Some("الصفحة التالية"));
+        lx_btn += 68.0 + 8.0;
+        ctx.draw_pill(HitId::Mushaf3dStepJuz(-1), lx_btn, py_btn, 38.0, 28.0, "جزء-", false, false, 9.8, None);
+        lx_btn += 38.0 + 8.0;
+        ctx.draw_pill(HitId::Mushaf3dStepJuz(1), lx_btn, py_btn, 38.0, 28.0, "جزء+", false, false, 9.8, None);
+        lx_btn += 38.0 + 8.0;
+        ctx.draw_pill(HitId::Mushaf3dCycleLight, lx_btn, py_btn, 78.0, 28.0, light_lbl, false, true, 10.0, Some("إضاءة المصحف"));
+        lx_btn += 78.0 + 8.0;
 
-        ctx.draw_pill(HitId::Mushaf3dStepJuz(-1), bar_x + 92.0, bar_y + 8.0, 42.0, 28.0, "جزء-", false, false, 9.8, None);
-        ctx.draw_pill(HitId::Mushaf3dStepJuz(1), bar_x + 138.0, bar_y + 8.0, 42.0, 28.0, "جزء+", false, false, 9.8, None);
-
-        ctx.draw_pill(HitId::Mushaf3dCycleLight, bar_x + 186.0, bar_y + 8.0, 82.0, 28.0, light_lbl, false, true, 10.0, Some("إضاءة المصحف"));
-
-        let mid_x = bar_x + 274.0;
-        let mid_w = (bar_w - 460.0).max(110.0);
-        let title_str = format!(
-            "{} • الجزء {} • ص {} / ٦٠٤",
-            surah_title,
-            to_arabic_digits(&juz_n.to_string()),
-            to_arabic_digits(&page.to_string())
-        );
-        ctx.gpu.draw_text(&title_str, mid_x, bar_y, mid_w, bar_h, FontRole::CairoBold, 11.8, ctx.theme.text_primary, HAlign::Center, VAlign::Center, false, true);
+        let mid_right = rx_end - 172.0;
+        let mid_w = (mid_right - lx_btn).max(0.0);
+        if mid_w >= 64.0 {
+            let title_str = format!(
+                "{} • الجزء {} • ص {} / ٦٠٤",
+                surah_title,
+                to_arabic_digits(&juz_n.to_string()),
+                to_arabic_digits(&page.to_string())
+            );
+            ctx.gpu.draw_text(&title_str, lx_btn, bar_y, mid_w, bar_h, FontRole::CairoBold, 11.5, ctx.theme.text_primary, HAlign::Center, VAlign::Center, false, true);
+        }
     }
 
-    // 3D Antique Leather Book Container
-    let top_y = bar_y + bar_h + 12.0;
-    let bot_limit = h - 108.0;
-    let book_h = (bot_limit - top_y).clamp(320.0, 560.0);
-    let book_w = (w - 132.0).clamp(580.0, 940.0);
+    // 3D Antique Leather Book Container (>= 16px clearance above subtitle strip / dock)
+    let subtitle_visible = state.persisted.show_subtitle_ayah
+        && state.active_modal == ActiveModal::None
+        && state.active_popover == DockPopover::None
+        && (state.active_sync.is_some()
+            || state
+                .sync_engine
+                .evaluate(
+                    state.persisted.last_surah,
+                    state.position_secs,
+                    state.persisted.sync_offset_ms,
+                )
+                .is_some());
+    let top_y = bar_y + bar_h + 14.0;
+    let bot_limit = if subtitle_visible { h - 160.0 } else { h - 114.0 };
+    let book_h = (bot_limit - top_y).clamp(240.0, 560.0);
+    let book_w = if w < 680.0 {
+        (w - 32.0).clamp(440.0, 940.0)
+    } else {
+        (w - 168.0).clamp(560.0, 940.0)
+    };
     let book_x = (w - book_w) * 0.5;
-    let book_y = top_y + ((bot_limit - top_y - book_h) * 0.4).max(0.0);
+    let book_y = top_y + ((bot_limit - top_y - book_h) * 0.45).max(0.0);
 
     if ctx.pass_lenses_only {
         return;
@@ -260,17 +288,20 @@ fn draw_mushaf_leaf(
         body.push_str(&format!(" ﴿{}﴾ ", to_arabic_digits(&item.ayah_num.to_string())));
     }
 
-    let mut ty = fy + 34.0;
+    let mut ty = fy + 32.0;
+    let compact_leaf = lh < 360.0;
     if let Some(banner) = active_banner {
         let bw = fw - 24.0;
         let bx = fx + 12.0;
-        ctx.gpu.fill_rounded(bx, ty, bw, 28.0, 7.0, [gold[0], gold[1], gold[2], 0.16]);
-        ctx.gpu.stroke_rounded(bx, ty, bw, 28.0, 7.0, 1.0, gold);
-        ctx.gpu.draw_text(&banner, bx + 8.0, ty, bw - 16.0, 28.0, FontRole::AmiriQuran, 15.0, ink, HAlign::Center, VAlign::Center, false, true);
-        ty += 34.0;
+        let bh = if compact_leaf { 22.0 } else { 28.0 };
+        ctx.gpu.fill_rounded(bx, ty, bw, bh, 7.0, [gold[0], gold[1], gold[2], 0.16]);
+        ctx.gpu.stroke_rounded(bx, ty, bw, bh, 7.0, 1.0, gold);
+        ctx.gpu.draw_text(&banner, bx + 8.0, ty, bw - 16.0, bh, FontRole::AmiriQuran, if compact_leaf { 13.0 } else { 15.0 }, ink, HAlign::Center, VAlign::Center, false, true);
+        ty += bh + if compact_leaf { 4.0 } else { 6.0 };
     }
 
     let text_h = (fy + fh - 28.0 - ty).max(60.0);
+    let text_w = (fw - 24.0).max(120.0);
     let char_count = body.chars().count();
     let base_fs = if char_count > 680 {
         13.2
@@ -281,10 +312,56 @@ fn draw_mushaf_leaf(
     } else {
         21.0
     };
-    let font_sz = (base_fs * (state.persisted.font_scale as f32).clamp(0.85, 1.25)).clamp(12.5, 24.0);
+    let height_scale = (lh / 475.0).clamp(0.66, 1.0);
+    let mut font_sz = (base_fs * height_scale * (state.persisted.font_scale as f32).clamp(0.85, 1.25)).clamp(8.5, 24.0);
+    let mut fitted_layout = None;
+    for _ in 0..8 {
+        if let Some(layout) = ctx.gpu.typo.create_layout(
+            &body,
+            FontRole::AmiriQuran,
+            font_sz,
+            HAlign::Center,
+            VAlign::Top,
+            true,
+            true,
+            text_w,
+            2000.0,
+        ) {
+            let (_, mh) = TypographyEngine::measure_layout(&layout);
+            fitted_layout = Some(layout);
+            if mh <= text_h - 4.0 || font_sz <= 8.0 {
+                break;
+            }
+        }
+        font_sz = (font_sz * 0.91).max(8.0);
+    }
+
+    // Subtle crimson/gold bookmark ribbon if any ayah on this page is bookmarked
+    let has_bookmark = items.iter().any(|it| {
+        let key = format!("{}:{}", it.surah.n, it.ayah_num);
+        state.persisted.bookmarks.contains(&key)
+    });
+    if has_bookmark {
+        let rx_rib = if is_right_leaf { fx + fw - 26.0 } else { fx + 14.0 };
+        ctx.gpu.fill_rounded(rx_rib, ly - 2.0, 12.0, 32.0, 3.0, [0.78, 0.22, 0.24, 0.92]);
+        ctx.gpu.stroke_rounded(rx_rib, ly - 2.0, 12.0, 32.0, 3.0, 0.8, gold);
+    }
 
     ctx.gpu.push_clip(fx + 8.0, ty, fw - 16.0, text_h);
-    ctx.gpu.draw_text(&body, fx + 12.0, ty, fw - 24.0, text_h, FontRole::AmiriQuran, font_sz, ink, HAlign::Center, VAlign::Top, true, true);
+    if let Some(layout) = fitted_layout {
+        if let Some(brush) = ctx.gpu.brush(ink) {
+            unsafe {
+                ctx.gpu.d2d_rt.DrawTextLayout(
+                    windows_numerics::Vector2 { X: fx + 12.0, Y: ty },
+                    &layout,
+                    &brush,
+                    windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                );
+            }
+        }
+    } else {
+        ctx.gpu.draw_text(&body, fx + 12.0, ty, text_w, text_h, FontRole::AmiriQuran, font_sz, ink, HAlign::Center, VAlign::Top, true, true);
+    }
     ctx.gpu.pop_clip();
 
     // Active indicator subtle bottom page badge

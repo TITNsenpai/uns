@@ -484,7 +484,11 @@ fn map_quranicaudio_metadata(
 
 /// Fetches and caches the unified 440+ reciter, reading-style, riwaya & historical-era catalog.
 pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
-    let cache_path = cache_dir.join("reciters_catalog_v7.json");
+    let legacy_v7 = cache_dir.join("reciters_catalog_v7.json");
+    if legacy_v7.exists() {
+        let _ = fs::remove_file(&legacy_v7);
+    }
+    let cache_path = cache_dir.join("reciters_catalog_v8.json");
     if cache_path.exists() {
         if let Ok(raw) = fs::read_to_string(&cache_path) {
             if let Ok(parsed) = serde_json::from_str::<Value>(&raw) {

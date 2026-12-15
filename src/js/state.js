@@ -1,6 +1,7 @@
 /**
  * Persistent state management backed by Tauri Rust storage commands.
  */
+import * as recitersMod from "./reciters.js";
 
 const invoke = window.__TAURI__?.core?.invoke;
 
@@ -70,6 +71,9 @@ export async function initState() {
     } catch (err) {
       console.warn("Could not read localStorage state:", err);
     }
+    if (typeof recitersMod.normalizeLegacyReciterId === "function") {
+      currentState.last_reciter_id = recitersMod.normalizeLegacyReciterId(currentState.last_reciter_id);
+    }
     return currentState;
   }
   try {
@@ -81,6 +85,9 @@ export async function initState() {
     };
   } catch (err) {
     console.warn("Could not load persisted state, using defaults:", err);
+  }
+  if (typeof recitersMod.normalizeLegacyReciterId === "function") {
+    currentState.last_reciter_id = recitersMod.normalizeLegacyReciterId(currentState.last_reciter_id);
   }
   return currentState;
 }

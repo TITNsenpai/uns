@@ -61,6 +61,13 @@ impl HifzTrainer {
         self.timing_for_ayah(self.current_ayah).map(|t| t.start_time)
     }
 
+    /// Refreshes active ayah timings when background sync/VAD upgrades `Estimated` timings mid-session.
+    pub fn update_timings(&mut self, timings: Vec<AyahTimingEntry>) {
+        if !timings.is_empty() {
+            self.timings = timings;
+        }
+    }
+
     pub fn stop(&mut self) {
         self.active = false;
         self.waiting_delay = false;

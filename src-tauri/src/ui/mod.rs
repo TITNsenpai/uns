@@ -16,6 +16,16 @@ use crate::ui::state_ui::{ActiveModal, AppUiState, AppView, HitZone};
 use crate::ui::theme::palette_for;
 use crate::ui::widgets::DrawCtx;
 
+pub fn sync_kind_badge(kind: crate::audio::sync::SyncKind) -> Option<&'static str> {
+    match kind {
+        crate::audio::sync::SyncKind::Word => Some("تزامن كلمة بكلمة"),
+        crate::audio::sync::SyncKind::Ayah => Some("تتبع الآيات"),
+        crate::audio::sync::SyncKind::Vad => Some("تتبع صوتي ذكي"),
+        crate::audio::sync::SyncKind::Estimated => Some("تتبع تقديري"),
+        crate::audio::sync::SyncKind::None => None,
+    }
+}
+
 pub fn render_main_window(
     gpu: &mut GpuCore,
     target: &SwapChainTarget,
@@ -106,7 +116,7 @@ fn draw_all_layers(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32
     let settings_open = state.active_modal == ActiveModal::Settings;
     let blocking_modal = state.active_modal != ActiveModal::None && !settings_open;
     // When sidebar drawer opens from the right, smoothly slide/shrink available stage width so nothing ever overlaps it
-    let stage_w = (w - state.sidebar_anim.value * 344.0).max(540.0).min(w);
+    let stage_w = (w - state.sidebar_anim.value * 356.0).max(460.0).min(w);
 
     if !state.zen_mode && !blocking_modal {
         if settings_open {

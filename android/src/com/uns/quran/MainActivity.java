@@ -62,6 +62,8 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
+        settings.setTextZoom(100);
+        settings.setSupportZoom(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
@@ -82,7 +84,12 @@ public class MainActivity extends Activity {
                 super.onPageFinished(view, url);
                 if (isTv) {
                     view.evaluateJavascript(
-                        "window.__UNS_ANDROID_TV__ = true; document.documentElement.dataset.platform = 'tv';",
+                        "window.__UNS_ANDROID_TV__ = true; document.documentElement.dataset.platform = 'tv'; document.documentElement.dataset.deviceClass = 'tv'; window.__unsRefreshDeviceClass && window.__unsRefreshDeviceClass();",
+                        null
+                    );
+                } else {
+                    view.evaluateJavascript(
+                        "window.__UNS_ANDROID_APP__ = true; window.__unsRefreshDeviceClass && window.__unsRefreshDeviceClass();",
                         null
                     );
                 }
@@ -182,6 +189,12 @@ public class MainActivity extends Activity {
                 if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { sendKeyToWeb("ArrowRight", null); return true; }
                 if (code == KeyEvent.KEYCODE_DPAD_UP) { sendKeyToWeb("ArrowUp", null); return true; }
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN) { sendKeyToWeb("ArrowDown", null); return true; }
+                if (code == KeyEvent.KEYCODE_DPAD_CENTER
+                        || code == KeyEvent.KEYCODE_ENTER
+                        || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                    sendKeyToWeb("Enter", null);
+                    return true;
+                }
             }
         }
         return super.dispatchKeyEvent(event);

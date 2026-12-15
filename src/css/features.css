@@ -239,21 +239,19 @@ html.webgl2-glass-active .fullscreen-ayah-card {
 }
 
 #ayah-subtitle-bar {
-  width: min(820px, 92%);
+  width: min(880px, 94%);
   margin-inline: auto;
-  height: 46px;
-  min-height: 46px;
-  max-height: 46px;
-  padding: 0 22px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  height: auto;
+  min-height: 44px;
+  max-height: 84px;
+  padding: 6px 22px;
+  border-radius: 22px;
+  display: block;
   flex-shrink: 0;
-  white-space: nowrap;
+  white-space: normal;
   overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: clamp(0.94rem, 1.35vw, 1.12rem);
+  line-height: 1.58;
+  font-size: clamp(0.92rem, 1.32vw, 1.1rem);
 }
 
 .ayah-unit {

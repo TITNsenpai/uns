@@ -10,12 +10,12 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
     let cur_rec = state.current_reciter();
     let cur_surah = state.quran.surah_by_number(state.persisted.last_surah);
 
-    let avail_h = (h - 218.0).max(260.0);
-    let h_scale = (avail_h / 435.0).clamp(0.72, 1.0);
-    let w_scale = ((w - 130.0) / 760.0).clamp(0.76, 1.0);
+    let avail_h = (h - 236.0).max(240.0);
+    let h_scale = (avail_h / 456.0).clamp(0.70, 1.0);
+    let w_scale = ((w - 136.0) / 780.0).clamp(0.76, 1.0);
     let ui_scale = h_scale.min(w_scale);
-    let total_stage_h = 438.0 * ui_scale;
-    let stage_top = (64.0 + ((avail_h - total_stage_h) * 0.36).max(0.0)).min(92.0);
+    let total_stage_h = 444.0 * ui_scale;
+    let stage_top = (68.0 + ((avail_h - total_stage_h) * 0.28).max(0.0)).min(92.0);
 
     // 1. Mindful Tag Pill ("خشوع وتدبّر")
     let tag_w = 104.0 * ui_scale.max(0.88);
@@ -27,8 +27,9 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
     }
 
     // 2. Large Glowing Amiri Quran Surah Hero Title + Subtitle
-    let title_y = stage_top + tag_h + 2.0 * ui_scale;
+    let title_y = stage_top + tag_h + 4.0 * ui_scale;
     let sub_y = title_y + 52.0 * ui_scale + 4.0 * ui_scale;
+    let sub_h = (22.0 * ui_scale).max(18.0);
     if !ctx.pass_lenses_only {
         ctx.gpu.draw_text_glow(
             &cur_surah.name,
@@ -48,9 +49,9 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
             80.0,
             sub_y,
             w - 160.0,
-            22.0 * ui_scale,
+            sub_h,
             FontRole::CairoSemiBold,
-            (13.0 * ui_scale).max(10.5),
+            (13.0 * ui_scale).max(10.8),
             ctx.theme.text_secondary,
             HAlign::Center,
             VAlign::Center,
@@ -59,32 +60,40 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
         );
     }
 
-    // 3. Optional Friday Al-Kahf Banner
+    // 3. Optional Friday Al-Kahf Banner (always >= 18px vertical clearance above Coverflow)
+    let sub_bottom = sub_y + sub_h;
     let cards_top = if state.is_friday {
-        let fw = 400.0 * ui_scale.max(0.85);
+        let fw = (400.0 * ui_scale.max(0.86)).min(w - 168.0);
+        let fh = 36.0 * ui_scale.max(0.86);
         let fx = (w - fw) * 0.5;
-        let fy = sub_y + 24.0 * ui_scale + 4.0 * ui_scale;
-        ctx.draw_panel_surface(fx, fy, fw, 38.0 * ui_scale, 18.0, 14.0, 0.16, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+        let fy = sub_bottom + 10.0;
+        ctx.draw_panel_surface(fx, fy, fw, fh, 18.0, 14.0, 0.16, 1.0, [-1e4, -1e4, 1e4, 1e4]);
         if !ctx.pass_lenses_only {
-            ctx.gpu.draw_text("سنن يوم الجمعة • سورة الكهف", fx + 144.0, fy, fw - 158.0, 38.0 * ui_scale, FontRole::CairoSemiBold, 12.0 * ui_scale.max(0.88), ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
-            ctx.draw_pill(HitId::FridayListen, fx + 78.0, fy + 6.0, 58.0, 26.0 * ui_scale.max(0.88), "استمع", false, true, 11.0, None);
-            ctx.draw_pill(HitId::FridayRead, fx + 12.0, fy + 6.0, 58.0, 26.0 * ui_scale.max(0.88), "اقرأ", false, false, 11.0, None);
+            ctx.gpu.draw_text("سنن يوم الجمعة • سورة الكهف", fx + 144.0, fy, fw - 158.0, fh, FontRole::CairoSemiBold, 12.0 * ui_scale.max(0.88), ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+            ctx.draw_pill(HitId::FridayListen, fx + 78.0, fy + (fh - 26.0 * ui_scale.max(0.86)) * 0.5, 58.0, 26.0 * ui_scale.max(0.86), "استمع", false, true, 11.0, None);
+            ctx.draw_pill(HitId::FridayRead, fx + 12.0, fy + (fh - 26.0 * ui_scale.max(0.86)) * 0.5, 58.0, 26.0 * ui_scale.max(0.86), "اقرأ", false, false, 11.0, None);
         }
-        fy + 44.0 * ui_scale
+        fy + fh + 20.0
     } else {
-        sub_y + 24.0 * ui_scale + 10.0 * ui_scale
+        sub_bottom + 22.0
     };
 
-    // 4. 5-Card Spring Coverflow Carousel (matches docs/screenshots/home-liquid-glass.png!)
+    // 4. 5-Card Spring Coverflow Carousel (non-overlapping adjacent cards, clean clearance)
     let total = state.coverflow_list.len();
     if total == 0 {
         return;
     }
     let center_pos = state.coverflow_pos.value;
     let center_i = center_pos.round().clamp(0.0, (total - 1) as f32) as isize;
-    let base_w = 204.0 * ui_scale;
-    let base_h = 222.0 * ui_scale;
-    let card_cy = cards_top + base_h * 0.52;
+    let pag_h = 32.0 * ui_scale.max(0.90);
+    let max_cards_bottom = (h - 158.0 - pag_h - 12.0 * ui_scale).max(cards_top + 160.0);
+    let max_card_h = (max_cards_bottom - cards_top).clamp(156.0, 224.0);
+    let base_w = (204.0 * ui_scale).clamp(156.0, 212.0);
+    let base_h = (222.0 * ui_scale).min(max_card_h);
+    let card_cy = cards_top + base_h * 0.50;
+    let min_no_overlap_step = base_w * 0.93 + 8.0 * ui_scale;
+    let max_fit_step = (((w - 86.0) - w * 0.5 - (base_w * 0.64) * 0.5) * 0.5).max(base_w * 0.84);
+    let step_x = min_no_overlap_step.min(max_fit_step);
 
     // Paint back-to-front by distance |delta| so front center card always sits visually on top
     let mut order: Vec<isize> = (-2..=2).collect();
@@ -98,13 +107,13 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
         let rec = &state.coverflow_list[idx as usize];
         let delta = idx as f32 - center_pos;
         let abs_d = delta.abs();
-        let scale = (1.0 - abs_d * 0.145).clamp(0.68, 1.0);
+        let scale = (1.0 - abs_d * 0.18).clamp(0.64, 1.0);
         let cw = base_w * scale;
         let ch = base_h * scale;
-        let offset_x = delta * (156.0 * ui_scale);
+        let offset_x = delta * step_x;
         let cx = w * 0.5 + offset_x - cw * 0.5;
-        let cy = card_cy - ch * 0.5 + abs_d * 9.0 * ui_scale;
-        let opacity = (1.0 - abs_d * 0.16).clamp(0.54, 1.0);
+        let cy = card_cy - ch * 0.5 + abs_d * 8.0 * ui_scale;
+        let opacity = (1.0 - abs_d * 0.18).clamp(0.48, 1.0);
         let is_center = abs_d < 0.45;
         let is_current = rec.reciter_key == cur_rec.reciter_key;
         let radius = 24.0 * scale;
@@ -225,9 +234,8 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
 
     // 5. Bottom Coverflow Pager Pill (< dots counter >)
     let pag_w = 228.0 * ui_scale.max(0.90);
-    let pag_h = 32.0 * ui_scale.max(0.90);
     let pag_x = (w - pag_w) * 0.5;
-    let pag_y = card_cy + base_h * 0.5 + 12.0 * ui_scale;
+    let pag_y = (card_cy + base_h * 0.5 + 12.0 * ui_scale).min(h - 156.0 - pag_h);
     ctx.draw_panel_surface(pag_x, pag_y, pag_w, pag_h, 17.0, 14.0, 0.14, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if !ctx.pass_lenses_only {
         // Right chevron (prev in RTL)

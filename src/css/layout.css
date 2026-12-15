@@ -134,7 +134,7 @@ button {
 /* Floating visionOS Vertical Ornament Navigation Capsule (Centered on RTL Start/Right edge) */
 .glass-panel.nav-ornament {
   position: fixed;
-  right: 20px;
+  inset-inline-start: 20px;
   top: 0;
   bottom: 0;
   margin-block: auto;
@@ -147,6 +147,18 @@ button {
   gap: 8px;
   padding: 10px 7px;
   border-radius: 999px;
+}
+
+.ornament-label,
+.tv-only-nav,
+.phone-topbar,
+.phone-home-actions,
+.phone-mini-player,
+.tv-home-shelves,
+.tv-now-playing-view,
+.tv-dpad-legend,
+.reader-index-toggle-btn {
+  display: none;
 }
 
 .ornament-brand {
@@ -202,6 +214,13 @@ html:not(.physics-active) .ornament-btn:not(:disabled):active {
   background: var(--cta-surface);
   color: var(--cta-ink);
   box-shadow: 0 6px 18px rgba(0, 12, 30, 0.3);
+}
+
+.ornament-btn.tv-only-nav,
+.tv-only-nav,
+html:not([data-device-class="tv"]) .ornament-btn.tv-only-nav,
+html:not([data-device-class="tv"]) .tv-only-nav {
+  display: none;
 }
 
 .ornament-sep {
@@ -261,7 +280,7 @@ html:not(.physics-active) .ornament-btn:not(:disabled):active {
 
 .topbar #zen-mode-btn {
   position: absolute;
-  left: 0;
+  inset-inline-end: 0;
 }
 
 .island-pins {

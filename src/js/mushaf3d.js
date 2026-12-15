@@ -72,6 +72,17 @@ export class Mushaf3DController {
       "m3d-page-input",
       "m3d-page-meta",
       "m3d-light-btn",
+      "m3d-mob-prev-btn",
+      "m3d-mob-next-btn",
+      "m3d-mob-jump-btn",
+      "m3d-mob-meta",
+      "m3d-jump-sheet",
+      "close-m3d-jump-btn",
+      "m3d-mob-surah-select",
+      "m3d-mob-juz-select",
+      "m3d-mob-page-input",
+      "m3d-mob-go-btn",
+      "m3d-mob-light-btn",
     ];
     for (const id of ids) {
       this.els[id] = document.getElementById(id);
@@ -79,22 +90,26 @@ export class Mushaf3DController {
   }
 
   populateSelectors() {
-    const sSel = this.els["m3d-surah-select"];
-    if (sSel && sSel.children.length === 0) {
-      for (const s of this.surahs) {
-        const opt = document.createElement("option");
-        opt.value = String(s.n);
-        opt.textContent = `${toArabicDigits(s.n)} • ${s.name}`;
-        sSel.appendChild(opt);
+    const surahSelects = [this.els["m3d-surah-select"], this.els["m3d-mob-surah-select"]].filter(Boolean);
+    for (const sSel of surahSelects) {
+      if (sSel.children.length === 0) {
+        for (const s of this.surahs) {
+          const opt = document.createElement("option");
+          opt.value = String(s.n);
+          opt.textContent = `${toArabicDigits(s.n)} • ${s.name}`;
+          sSel.appendChild(opt);
+        }
       }
     }
-    const jSel = this.els["m3d-juz-select"];
-    if (jSel && jSel.children.length === 0) {
-      for (let j = 1; j <= 30; j += 1) {
-        const opt = document.createElement("option");
-        opt.value = String(j);
-        opt.textContent = `الجزء ${toArabicDigits(j)}`;
-        jSel.appendChild(opt);
+    const juzSelects = [this.els["m3d-juz-select"], this.els["m3d-mob-juz-select"]].filter(Boolean);
+    for (const jSel of juzSelects) {
+      if (jSel.children.length === 0) {
+        for (let j = 1; j <= 30; j += 1) {
+          const opt = document.createElement("option");
+          opt.value = String(j);
+          opt.textContent = `الجزء ${toArabicDigits(j)}`;
+          jSel.appendChild(opt);
+        }
       }
     }
   }
@@ -102,16 +117,60 @@ export class Mushaf3DController {
   bindEvents() {
     this.els["m3d-prev-btn"]?.addEventListener("click", () => this.stepPage(-1));
     this.els["m3d-next-btn"]?.addEventListener("click", () => this.stepPage(1));
+    this.els["m3d-mob-prev-btn"]?.addEventListener("click", () => this.stepPage(-1));
+    this.els["m3d-mob-next-btn"]?.addEventListener("click", () => this.stepPage(1));
+    this.els["m3d-mob-jump-btn"]?.addEventListener("click", () => {
+      this.els["m3d-jump-sheet"]?.classList.remove("hidden");
+    });
+    this.els["close-m3d-jump-btn"]?.addEventListener("click", () => {
+      this.els["m3d-jump-sheet"]?.classList.add("hidden");
+    });
+    this.els["m3d-jump-sheet"]?.addEventListener("click", (e) => {
+      if (e.target === this.els["m3d-jump-sheet"]) {
+        this.els["m3d-jump-sheet"]?.classList.add("hidden");
+      }
+    });
+
     this.els["m3d-surah-select"]?.addEventListener("change", (e) => {
       this.goToSurah(Number(e.target.value));
+    });
+    this.els["m3d-mob-surah-select"]?.addEventListener("change", (e) => {
+      this.goToSurah(Number(e.target.value));
+      this.els["m3d-jump-sheet"]?.classList.add("hidden");
     });
     this.els["m3d-juz-select"]?.addEventListener("change", (e) => {
       this.goToJuz(Number(e.target.value));
     });
+    this.els["m3d-mob-juz-select"]?.addEventListener("change", (e) => {
+      this.goToJuz(Number(e.target.value));
+      this.els["m3d-jump-sheet"]?.classList.add("hidden");
+    });
     this.els["m3d-page-input"]?.addEventListener("change", (e) => {
       this.goToPage(Number(e.target.value) || 1);
     });
+    this.els["m3d-mob-go-btn"]?.addEventListener("click", () => {
+      this.goToPage(Number(this.els["m3d-mob-page-input"]?.value) || 1);
+      this.els["m3d-jump-sheet"]?.classList.add("hidden");
+    });
     this.els["m3d-light-btn"]?.addEventListener("click", () => this.cycleLight());
+    this.els["m3d-mob-light-btn"]?.addEventListener("click", () => this.cycleLight());
+
+    let resizeRaf = 0;
+    let lastSingle = this.isSingleLeafViewport();
+    window.addEventListener("resize", () => {
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        const nowSingle = this.isSingleLeafViewport();
+        if (nowSingle !== lastSingle) {
+          lastSingle = nowSingle;
+          if (!nowSingle && this.currentPage % 2 === 0) {
+            this.currentPage = Math.max(1, this.currentPage - 1);
+          }
+          this.renderSpread();
+        }
+      });
+    });
 
     // Click right leaf -> previous page, left leaf -> next page (on empty margin), or play clicked ayah
     this.els["m3d-leaf-right"]?.addEventListener("click", (e) => {
@@ -158,7 +217,9 @@ export class Mushaf3DController {
   }
 
   isSingleLeafViewport() {
-    return window.innerWidth <= 680;
+    const dc = document.documentElement.dataset.deviceClass;
+    if (dc === "phone") return true;
+    return window.innerWidth < 840;
   }
 
   cycleLight() {
@@ -175,6 +236,9 @@ export class Mushaf3DController {
     }
     if (this.els["m3d-light-btn"]) {
       this.els["m3d-light-btn"].textContent = labels[next];
+    }
+    if (this.els["m3d-mob-light-btn"]) {
+      this.els["m3d-mob-light-btn"].textContent = `إضاءة الورق: ${labels[next]}`;
     }
   }
 
@@ -251,6 +315,7 @@ export class Mushaf3DController {
 
   renderSpread() {
     const single = this.isSingleLeafViewport();
+    this.els["mushaf3d-panel"]?.classList.toggle("is-single-leaf", single);
     const rightPage = this.currentPage;
     const leftPage = Math.min(604, rightPage + 1);
 
@@ -272,13 +337,21 @@ export class Mushaf3DController {
     const first = items[0];
     if (first) {
       if (this.els["m3d-surah-select"]) this.els["m3d-surah-select"].value = String(first.surah.n);
+      if (this.els["m3d-mob-surah-select"]) this.els["m3d-mob-surah-select"].value = String(first.surah.n);
       if (this.els["m3d-juz-select"]) this.els["m3d-juz-select"].value = String(first.juz);
+      if (this.els["m3d-mob-juz-select"]) this.els["m3d-mob-juz-select"].value = String(first.juz);
       if (this.els["m3d-page-meta"]) {
         this.els["m3d-page-meta"].textContent = `${first.surah.name} • الجزء ${toArabicDigits(first.juz)} • ص ${toArabicDigits(rightPage)} من ٦٠٤`;
+      }
+      if (this.els["m3d-mob-meta"]) {
+        this.els["m3d-mob-meta"].textContent = `صفحة ${toArabicDigits(rightPage)} • ${first.surah.name}`;
       }
     }
     if (this.els["m3d-page-input"]) {
       this.els["m3d-page-input"].value = String(rightPage);
+    }
+    if (this.els["m3d-mob-page-input"]) {
+      this.els["m3d-mob-page-input"].value = String(rightPage);
     }
   }
 

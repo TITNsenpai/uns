@@ -5,16 +5,18 @@ pub mod gpu;
 pub mod notch_win;
 pub mod storage;
 pub mod ui;
+pub(crate) mod verify_screenshots;
 
 use crate::audio::ambient_sfx::{NativeAmbientAndSfx, SfxKind, AMBIENT_TRACKS};
 use crate::audio::downloads::{
-    inspect_cached_sync_url, migrate_audio_folder, open_folder_in_explorer, pick_folder_dialog,
+    inspect_cached_qc_sync_url, migrate_audio_folder, open_folder_in_explorer, pick_folder_dialog,
     pick_media_file_dialog, set_windows_autostart, spawn_catalog_fetch, spawn_download_all_tafsir,
     spawn_qa_surahs_fetch, spawn_resolve_audio_fallback, spawn_sync_fetch, spawn_tafsir_fetch,
     BackgroundEvent, DownloadManager,
 };
 use crate::audio::hifz::HifzAction;
 use crate::audio::media_player::WinRtMediaController;
+use crate::audio::vad::{load_cached_vad_timings, spawn_vad_analysis};
 use crate::audio::{SmtcAction, SmtcController};
 use crate::data::backgrounds_meta::{
     find_background, normalize_background_id, BgKind, BACKGROUND_CATEGORIES,
@@ -25,13 +27,16 @@ use crate::data::{resolve_app_data_dir, resolve_assets_root, resolve_audio_root,
 use crate::gpu::renderer::{GpuCore, SwapChainTarget};
 use crate::gpu::video_bg::VideoBgDecoder;
 use crate::notch_win::{is_external_fullscreen, setup_process_group_and_aumid, DynamicIslandWindow};
+use crate::storage::read_audio_master_sidecar;
 use crate::ui::state_ui::{
     ActiveModal, AppUiState, AppView, DockPopover, HitId, HitZone, TextFocus,
 };
 use crate::ui::theme::ALL_THEME_KEYS;
 use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use windows::core::{PCWSTR, HSTRING};
 use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -84,6 +89,13 @@ struct WindowUserCtx {
     queue: *mut VecDeque<WinMsg>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ActiveMasterSource {
+    QuranCom,
+    Mp3Quran,
+    Generic,
+}
+
 struct AppHost {
     state: AppUiState,
     gpu: GpuCore,
@@ -102,6 +114,12 @@ struct AppHost {
     rt: Option<tokio::runtime::Runtime>,
     bg_tx: Sender<BackgroundEvent>,
     bg_rx: Receiver<BackgroundEvent>,
+    load_generation: u64,
+    active_master_source: ActiveMasterSource,
+    active_local_mp3: Option<PathBuf>,
+    cached_qc_json: Option<String>,
+    cached_mp3q_timing: Option<serde_json::Value>,
+    vad_cancel: Arc<AtomicBool>,
     video: VideoBgDecoder,
     video_frame_seq: u64,
     video_failed_seen: u64,
@@ -123,13 +141,30 @@ pub fn run() {
         if args[i] == "--data-dir" && i + 1 < args.len() {
             cli_data_dir = Some(PathBuf::from(&args[i + 1]));
             i += 2;
-        } else if args[i] == "--verify-screenshots" && i + 1 < args.len() {
+        } else if args[i] == "--verify-dir" && i + 1 < args.len() {
             verify_dir = Some(PathBuf::from(&args[i + 1]));
             i += 2;
+        } else if args[i] == "--verify-screenshots" {
+            if i + 1 < args.len() && !args[i + 1].starts_with("--") {
+                verify_dir = Some(PathBuf::from(&args[i + 1]));
+                i += 2;
+            } else {
+                verify_dir = Some(PathBuf::from("./src-tauri/target/verify_screenshots"));
+                i += 1;
+            }
         } else {
             i += 1;
         }
     }
+
+    let auto_temp_data_dir = if verify_dir.is_some() && cli_data_dir.is_none() {
+        let tmp = std::env::temp_dir().join(format!("uns_verify_state_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&tmp);
+        cli_data_dir = Some(tmp.clone());
+        Some(tmp)
+    } else {
+        None
+    };
 
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -259,18 +294,8 @@ pub fn run() {
     let mut smtc = SmtcController::default();
     smtc.init(main_hwnd.0 as isize, smtc_tx);
 
-    // Kick off initial background loads
+    // Kick off initial background catalog load (`load_current_surah` starts sync fetch below)
     spawn_catalog_fetch(&rt, state.data_dir.clone(), bg_tx.clone());
-    let cur_rec = state.current_reciter().clone();
-    spawn_sync_fetch(
-        &rt,
-        state.data_dir.clone(),
-        cur_rec.id.clone(),
-        cur_rec.quran_com_id,
-        cur_rec.timing_id,
-        state.persisted.last_surah,
-        bg_tx.clone(),
-    );
 
     let video = VideoBgDecoder::new();
     apply_background_source(&mut state, &mut gpu, &video);
@@ -318,6 +343,12 @@ pub fn run() {
         rt: Some(rt),
         bg_tx,
         bg_rx,
+        load_generation: 0,
+        active_master_source: ActiveMasterSource::Generic,
+        active_local_mp3: None,
+        cached_qc_json: None,
+        cached_mp3q_timing: None,
+        vad_cancel: Arc::new(AtomicBool::new(false)),
         video,
         video_frame_seq: 0,
         video_failed_seen: 0,
@@ -334,7 +365,22 @@ pub fn run() {
     host.load_current_surah(false, Some(host.state.persisted.last_position_secs));
 
     if let Some(out_dir) = verify_dir {
-        run_screenshot_verification(&mut host, &out_dir);
+        {
+            let mut vctx = verify_screenshots::VerifyContext {
+                gpu: &mut host.gpu,
+                main_target: &mut host.main_target,
+                state: &mut host.state,
+                main_hits: &mut host.main_hits,
+                notch: &mut host.notch,
+                notch_cls_name: host.notch_cls_name,
+                hinstance: host.hinstance,
+                main_hwnd: host.main_hwnd,
+                main_dpr: host.main_dpr,
+                video: &host.video,
+                video_frame_seq: &mut host.video_frame_seq,
+            };
+            verify_screenshots::run_screenshot_verification(&mut vctx, &out_dir);
+        }
         host.video.set_source(None);
         if let Some(mut n) = host.notch.take() {
             unsafe { n.destroy_windows(); }
@@ -343,12 +389,16 @@ pub fn run() {
         if let Some(h) = single_instance_mutex.take() {
             unsafe { let _ = CloseHandle(h); }
         }
+        host.vad_cancel.store(true, Ordering::Relaxed);
         if let Some(rt) = host.rt.take() {
             rt.shutdown_timeout(Duration::from_millis(80));
         }
         drop(host);
         drop(main_user);
         drop(notch_user);
+        if let Some(tmp_dir) = auto_temp_data_dir {
+            let _ = std::fs::remove_dir_all(tmp_dir);
+        }
         unsafe { CoUninitialize(); }
         return;
     }
@@ -501,6 +551,7 @@ pub fn run() {
     if let Some(h) = single_instance_mutex.take() {
         unsafe { let _ = CloseHandle(h); }
     }
+    host.vad_cancel.store(true, Ordering::Relaxed);
     if let Some(rt) = host.rt.take() {
         rt.shutdown_timeout(Duration::from_millis(80));
     }
@@ -529,18 +580,57 @@ impl AppHost {
                 BackgroundEvent::CatalogLoaded(val) => {
                     let parsed = parse_catalog_value(val);
                     if !parsed.is_empty() {
+                        let prev_rec = self.state.current_reciter().clone();
                         self.state.reciters = parsed;
+                        self.state.persisted.last_reciter_id =
+                            crate::data::reciter_meta::normalize_legacy_reciter_id(
+                                &self.state.persisted.last_reciter_id,
+                            );
                         self.state.rebuild_coverflow();
                         let cur = self.state.current_reciter().clone();
-                        spawn_sync_fetch(
-                            self.rt(),
-                            self.state.data_dir.clone(),
-                            cur.id.clone(),
-                            cur.quran_com_id,
-                            cur.timing_id,
-                            self.state.persisted.last_surah,
-                            self.bg_tx.clone(),
-                        );
+                        if cur.id != prev_rec.id
+                            || cur.server != prev_rec.server
+                            || cur.quran_com_id != prev_rec.quran_com_id
+                            || cur.timing_id != prev_rec.timing_id
+                        {
+                            let mut seek_pos = self.state.position_secs;
+                            if !cur.surahs.is_empty()
+                                && !cur.surahs.contains(&self.state.persisted.last_surah)
+                            {
+                                self.state.persisted.last_surah = cur.surahs[0];
+                                self.state.mark_dirty();
+                                seek_pos = 0.0;
+                            }
+                            if let Some(qa) = cur.qa_qari_id {
+                                if cur.qa_file_map.is_none() {
+                                    spawn_qa_surahs_fetch(
+                                        self.rt(),
+                                        self.state.data_dir.clone(),
+                                        cur.id.clone(),
+                                        qa,
+                                        self.bg_tx.clone(),
+                                    );
+                                }
+                            }
+                            self.load_current_surah(
+                                self.state.is_playing || self.state.is_buffering,
+                                Some(seek_pos),
+                            );
+                        } else if cur.quran_com_id.is_some() || cur.timing_id.is_some() {
+                            let s_num = self.state.persisted.last_surah;
+                            let ayahs_len = self.state.quran.surah_by_number(s_num).ayahs.len();
+                            spawn_sync_fetch(
+                                self.rt(),
+                                self.load_generation,
+                                self.state.data_dir.clone(),
+                                cur.id.clone(),
+                                cur.quran_com_id,
+                                cur.timing_id,
+                                s_num,
+                                ayahs_len,
+                                self.bg_tx.clone(),
+                            );
+                        }
                     }
                 }
                 BackgroundEvent::QaSurahsLoaded(rid, map) => {
@@ -570,42 +660,101 @@ impl AppHost {
                         }
                     }
                 }
-                BackgroundEvent::SyncDataLoaded { reciter_id, surah, word_json, timing_val } => {
-                    if reciter_id == self.state.persisted.last_reciter_id && surah == self.state.persisted.last_surah {
-                        self.state.sync_engine.clear();
-                        let loaded_word = word_json
-                            .as_deref()
-                            .map(|raw| self.state.sync_engine.load_quran_com_json(raw))
-                            .unwrap_or(false);
-                        let mut loaded_mp3q = false;
-                        if !loaded_word {
-                            if let Some(v) = &timing_val {
-                                loaded_mp3q = self.state.sync_engine.load_mp3quran_timings(v);
+                BackgroundEvent::SyncDataLoaded {
+                    load_generation,
+                    reciter_id,
+                    surah,
+                    word_json,
+                    timing_val,
+                } => {
+                    if load_generation == self.load_generation
+                        && reciter_id == self.state.persisted.last_reciter_id
+                        && surah == self.state.persisted.last_surah
+                    {
+                        self.cached_qc_json = word_json.clone();
+                        self.cached_mp3q_timing = timing_val.clone();
+
+                        let surah_ref = self.state.quran.surah_by_number(surah).clone();
+                        let ayahs_len = surah_ref.ayahs.len();
+
+                        let mut applied_tier = false;
+                        match self.active_master_source {
+                            ActiveMasterSource::QuranCom => {
+                                if let Some(raw) = word_json.as_deref() {
+                                    let mut candidate = crate::audio::sync::SyncEngine::new();
+                                    if candidate.load_quran_com_json(raw)
+                                        && candidate.validate_word_sync_matches_surah(ayahs_len)
+                                    {
+                                        self.state.sync_engine = candidate;
+                                        applied_tier = true;
+                                    }
+                                }
                             }
+                            ActiveMasterSource::Mp3Quran => {
+                                // Do NOT hot-swap URL mid-playback; newly fetched qc JSON is cached for next play.
+                                if let Some(v) = &timing_val {
+                                    let mut candidate = crate::audio::sync::SyncEngine::new();
+                                    if candidate.load_mp3quran_timings(v) {
+                                        let mismatch = self.state.has_exact_duration
+                                            && candidate.check_ayah_timing_duration_mismatch(
+                                                self.state.duration_secs * 1000.0,
+                                            );
+                                        if mismatch {
+                                            eprintln!(
+                                                "[Uns] MP3Quran timing mismatch on {reciter_id}:{surah}; falling back from Tier 2"
+                                            );
+                                        } else {
+                                            self.state.sync_engine = candidate;
+                                            applied_tier = true;
+                                        }
+                                    }
+                                }
+                            }
+                            ActiveMasterSource::Generic => {}
                         }
-                        if !loaded_word && !loaded_mp3q {
-                            let surah_ref = self.state.quran.surah_by_number(surah).clone();
-                            let dur = self.state.duration_secs.max(self.estimate_surah_duration_secs(surah));
-                            self.state.sync_engine.build_estimated_timings(surah, &surah_ref.ayahs, dur);
-                        }
-                        if let Some(u) = self.state.sync_engine.active_sync_url.clone() {
-                            // Keep Quran.com word-sync timings paired with their exact same audio master when streaming online
-                            let playing_offline = self.media.active_url().is_some_and(|a| !a.starts_with("http"));
-                            if loaded_word && !playing_offline && !self.media.is_radio_active() {
-                                self.media.switch_primary_url(
-                                    u,
-                                    self.state.position_secs,
-                                    self.state.is_playing || self.state.is_buffering,
+
+                        if !applied_tier {
+                            if let Some(vad_timings) =
+                                load_cached_vad_timings(&self.state.data_dir, &reciter_id, surah)
+                            {
+                                self.state.sync_engine.load_vad_timings(&vad_timings);
+                                applied_tier = true;
+                            } else if let Some(local_mp3) = self.active_local_mp3.clone() {
+                                spawn_vad_analysis(
+                                    self.rt(),
+                                    self.load_generation,
+                                    self.state.data_dir.clone(),
+                                    reciter_id.clone(),
+                                    surah,
+                                    local_mp3,
+                                    surah_ref.ayahs.clone(),
+                                    Arc::clone(&self.vad_cancel),
+                                    self.bg_tx.clone(),
                                 );
-                            } else {
-                                self.media.append_fallback_url(u);
                             }
                         }
+
+                        if !applied_tier {
+                            let dur = self
+                                .state
+                                .duration_secs
+                                .max(self.estimate_surah_duration_secs(surah));
+                            self.state.sync_engine.clear();
+                            self.state
+                                .sync_engine
+                                .build_estimated_timings(surah, &surah_ref.ayahs, dur);
+                        }
+
                         if !self.state.has_exact_duration {
                             if let Some(sd) = self.state.sync_engine.total_duration_secs() {
                                 self.state.duration_secs = sd.max(self.state.position_secs + 1.0);
                                 self.state.has_exact_duration = true;
                             }
+                        }
+                        if self.state.hifz.active && self.state.hifz.surah == surah {
+                            self.state
+                                .hifz
+                                .update_timings(self.state.sync_engine.to_ayah_timings());
                         }
                         if self.state.pending_hifz_start {
                             self.state.pending_hifz_start = false;
@@ -622,8 +771,13 @@ impl AppHost {
                             if let Some(t) = timings.into_iter().find(|t| t.ayah == target_ayah) {
                                 self.seek_to(t.start_time / 1000.0);
                             }
+                            self.play_recitation();
                         }
-                        let actual_d = if self.state.has_exact_duration { Some(self.state.duration_secs) } else { None };
+                        let actual_d = if self.state.has_exact_duration {
+                            Some(self.state.duration_secs)
+                        } else {
+                            None
+                        };
                         self.state.active_sync = self.state.sync_engine.evaluate_scaled(
                             self.state.persisted.last_surah,
                             self.state.position_secs,
@@ -635,14 +789,82 @@ impl AppHost {
                         }
                     }
                 }
-                BackgroundEvent::ResolvedAudioReady { reciter_id, surah, local_path } => {
-                    if reciter_id == self.state.persisted.last_reciter_id && surah == self.state.persisted.last_surah {
-                        let local_str = local_path.to_string_lossy().into_owned();
-                        self.media.switch_primary_url(local_str, self.state.position_secs, true);
+                BackgroundEvent::VadReady {
+                    load_generation,
+                    reciter_id,
+                    surah,
+                    timings,
+                } => {
+                    if load_generation == self.load_generation
+                        && reciter_id == self.state.persisted.last_reciter_id
+                        && surah == self.state.persisted.last_surah
+                        && !matches!(
+                            self.state.sync_engine.kind,
+                            crate::audio::sync::SyncKind::Word | crate::audio::sync::SyncKind::Ayah
+                        )
+                    {
+                        if self.state.sync_engine.load_vad_timings(&timings) {
+                            if self.state.hifz.active && self.state.hifz.surah == surah {
+                                self.state
+                                    .hifz
+                                    .update_timings(self.state.sync_engine.to_ayah_timings());
+                            }
+                            let actual_d = if self.state.has_exact_duration {
+                                Some(self.state.duration_secs)
+                            } else {
+                                None
+                            };
+                            self.state.active_sync = self.state.sync_engine.evaluate_scaled(
+                                surah,
+                                self.state.position_secs,
+                                self.state.persisted.sync_offset_ms,
+                                actual_d,
+                            );
+                            if let Some(n) = self.notch.as_mut() {
+                                n.dirty = true;
+                            }
+                        }
                     }
                 }
-                BackgroundEvent::ResolvedAudioFailed { reciter_id, surah } => {
-                    if reciter_id == self.state.persisted.last_reciter_id && surah == self.state.persisted.last_surah {
+                BackgroundEvent::ResolvedAudioReady {
+                    load_generation,
+                    reciter_id,
+                    surah,
+                    local_path,
+                } => {
+                    if load_generation == self.load_generation
+                        && reciter_id == self.state.persisted.last_reciter_id
+                        && surah == self.state.persisted.last_surah
+                    {
+                        self.active_local_mp3 = Some(local_path.clone());
+                        let local_str = local_path.to_string_lossy().into_owned();
+                        self.media
+                            .switch_primary_url(local_str, self.state.position_secs, true);
+                        if self.state.sync_engine.kind == crate::audio::sync::SyncKind::Estimated {
+                            let surah_ref = self.state.quran.surah_by_number(surah).clone();
+                            spawn_vad_analysis(
+                                self.rt(),
+                                self.load_generation,
+                                self.state.data_dir.clone(),
+                                reciter_id,
+                                surah,
+                                local_path,
+                                surah_ref.ayahs,
+                                Arc::clone(&self.vad_cancel),
+                                self.bg_tx.clone(),
+                            );
+                        }
+                    }
+                }
+                BackgroundEvent::ResolvedAudioFailed {
+                    load_generation,
+                    reciter_id,
+                    surah,
+                } => {
+                    if load_generation == self.load_generation
+                        && reciter_id == self.state.persisted.last_reciter_id
+                        && surah == self.state.persisted.last_surah
+                    {
                         self.media.mark_all_failed();
                         self.state.is_playing = false;
                         self.state.is_buffering = false;
@@ -822,6 +1044,35 @@ impl AppHost {
                     let surah_n = self.state.persisted.last_surah;
                     let surah_ref = self.state.quran.surah_by_number(surah_n).clone();
                     self.state.sync_engine.build_estimated_timings(surah_n, &surah_ref.ayahs, snap.duration_secs);
+                    if self.state.hifz.active && self.state.hifz.surah == surah_n {
+                        self.state.hifz.update_timings(self.state.sync_engine.to_ayah_timings());
+                    }
+                } else if dur_changed
+                    && self.state.sync_engine.kind == crate::audio::sync::SyncKind::Ayah
+                    && self.state.sync_engine.check_ayah_timing_duration_mismatch(snap.duration_secs * 1000.0)
+                {
+                    let surah_n = self.state.persisted.last_surah;
+                    eprintln!(
+                        "[Uns] Ayah timing mismatch ({:.1}s vs {:?}s) on surah {surah_n} — demoting Tier 2",
+                        snap.duration_secs,
+                        self.state.sync_engine.total_duration_secs()
+                    );
+                    let surah_ref = self.state.quran.surah_by_number(surah_n).clone();
+                    self.state.sync_engine.clear();
+                    self.state.sync_engine.build_estimated_timings(surah_n, &surah_ref.ayahs, snap.duration_secs);
+                    if let Some(local_mp3) = self.active_local_mp3.clone() {
+                        spawn_vad_analysis(
+                            self.rt(),
+                            self.load_generation,
+                            self.state.data_dir.clone(),
+                            self.state.persisted.last_reciter_id.clone(),
+                            surah_n,
+                            local_mp3,
+                            surah_ref.ayahs,
+                            Arc::clone(&self.vad_cancel),
+                            self.bg_tx.clone(),
+                        );
+                    }
                 }
             } else if snap.playing && snap.position_secs + 2.0 > self.state.duration_secs {
                 self.state.duration_secs = snap.position_secs + 15.0;
@@ -882,14 +1133,38 @@ impl AppHost {
                     }
                 }
             } else if snap.failed_flag {
-                if !self.media.try_fallback_mirror() {
+                if self.media.try_fallback_mirror() {
+                    // If we failed over from QuranCom master to an MP3Quran mirror, re-pair sync immediately
+                    if self.active_master_source == ActiveMasterSource::QuranCom {
+                        let rec = self.state.current_reciter().clone();
+                        let surah_n = self.state.persisted.last_surah;
+                        let surah_ref = self.state.quran.surah_by_number(surah_n).clone();
+                        self.active_master_source = if rec.timing_id.is_some() {
+                            ActiveMasterSource::Mp3Quran
+                        } else {
+                            ActiveMasterSource::Generic
+                        };
+                        self.state.sync_engine.clear();
+                        let mut paired = false;
+                        if self.active_master_source == ActiveMasterSource::Mp3Quran {
+                            if let Some(v) = &self.cached_mp3q_timing {
+                                paired = self.state.sync_engine.load_mp3quran_timings(v);
+                            }
+                        }
+                        if !paired {
+                            let dur = self.state.duration_secs.max(self.estimate_surah_duration_secs(surah_n));
+                            self.state.sync_engine.build_estimated_timings(surah_n, &surah_ref.ayahs, dur);
+                        }
+                    }
+                } else {
                     let urls = self.media.candidate_urls().to_vec();
                     let rid = self.state.persisted.last_reciter_id.clone();
                     let surah = self.state.persisted.last_surah;
                     let data_dir = self.state.data_dir.clone();
                     let tx = self.bg_tx.clone();
+                    let load_gen = self.load_generation;
                     if let Some(rt) = self.rt.as_ref() {
-                        spawn_resolve_audio_fallback(rt, data_dir, rid, surah, urls, tx);
+                        spawn_resolve_audio_fallback(rt, load_gen, data_dir, rid, surah, urls, tx);
                         self.state.is_buffering = true;
                     } else {
                         self.state.show_toast("تعذر تشغيل التلاوة من الخادم الحالي. جرّب قارئًا آخر.");
@@ -953,12 +1228,6 @@ impl AppHost {
         }
 
         active_anim
-    }
-
-    fn render_main_and_capture(&mut self, out_path: &std::path::Path) {
-        self.main_hits = ui::render_main_window(&mut self.gpu, &self.main_target, &mut self.state, 0);
-        let _ = self.gpu.capture_backbuffer_png(&self.main_target, out_path);
-        unsafe { let _ = self.main_target.swap_chain.Present(1, DXGI_PRESENT(0)); }
     }
 
     fn render_frame(&mut self, notch_pill_rect: &mut [f32; 5]) -> (bool, bool) {
@@ -1294,18 +1563,21 @@ impl AppHost {
 
     fn start_surah_download(&mut self, s: u16) {
         let rec = self.state.current_reciter().clone();
-        if let Some(url) = build_surah_urls(&rec, s).into_iter().next() {
-            let rt = self.rt.as_ref().expect("tokio runtime active");
-            self.state.downloads.spawn_download(
-                rt,
-                self.state.data_dir.clone(),
-                self.state.persisted.custom_download_dir.clone(),
-                rec.id,
-                s,
-                url,
-                self.bg_tx.clone(),
-            );
-        }
+        let fallback_urls = build_surah_urls(&rec, s);
+        let ayahs_count = self.state.quran.surah_by_number(s).ayahs.len();
+        let rt = self.rt.as_ref().expect("tokio runtime active");
+        self.state.downloads.spawn_download_resolved(
+            rt,
+            self.state.data_dir.clone(),
+            self.state.persisted.custom_download_dir.clone(),
+            rec.id,
+            rec.quran_com_id,
+            rec.timing_id,
+            s,
+            ayahs_count,
+            fallback_urls,
+            self.bg_tx.clone(),
+        );
     }
 
     fn handle_action(&mut self, id: HitId, x: f32, y: f32) {
@@ -1658,8 +1930,18 @@ impl AppHost {
                         self.play_recitation();
                     }
                 } else {
-                    self.select_surah(snum, true);
-                    self.state.pending_khatma_seek_ayah = Some(ayah);
+                    self.select_surah(snum, false);
+                    let rec = self.state.current_reciter();
+                    if rec.quran_com_id.is_none() && rec.timing_id.is_none() {
+                        self.state.pending_khatma_seek_ayah = None;
+                        let timings = self.state.sync_engine.to_ayah_timings();
+                        if let Some(t) = timings.into_iter().find(|t| t.ayah == ayah) {
+                            self.seek_to(t.start_time / 1000.0);
+                        }
+                        self.play_recitation();
+                    } else {
+                        self.state.pending_khatma_seek_ayah = Some(ayah);
+                    }
                 }
             }
             HitId::HifzSurahStep(delta) => {
@@ -1684,8 +1966,12 @@ impl AppHost {
                 let rep = self.state.hifz.ayah_repeat;
                 let pause = self.state.hifz.pause_seconds;
                 self.state.hifz.configure(s, from_a, to_a, rep, pause);
-                if self.state.persisted.last_surah != s {
+                let need_surah_switch = self.state.persisted.last_surah != s;
+                if need_surah_switch {
                     self.select_surah(s, false);
+                }
+                let rec = self.state.current_reciter();
+                if need_surah_switch && (rec.quran_com_id.is_some() || rec.timing_id.is_some()) {
                     self.state.pending_hifz_start = true;
                 } else {
                     self.state.pending_hifz_start = false;
@@ -2326,6 +2612,13 @@ impl AppHost {
     }
 
     fn load_current_surah(&mut self, autoplay: bool, seek: Option<f64>) {
+        self.load_generation += 1;
+        self.vad_cancel.store(true, Ordering::Relaxed);
+        self.vad_cancel = Arc::new(AtomicBool::new(false));
+        self.cached_qc_json = None;
+        self.cached_mp3q_timing = None;
+        self.active_local_mp3 = None;
+
         let rec = self.state.current_reciter().clone();
         let surah = self.state.persisted.last_surah;
         self.state.sync_engine.clear();
@@ -2337,9 +2630,71 @@ impl AppHost {
         self.state.has_exact_duration = false;
         self.state.ab_loop = None;
 
-        // Populate immediate estimated timings so synchronized Ayat show on screen immediately
         let surah_ref = self.state.quran.surah_by_number(surah).clone();
-        self.state.sync_engine.build_estimated_timings(surah, &surah_ref.ayahs, est_dur);
+        let ayahs_len = surah_ref.ayahs.len();
+
+        let mut urls = Vec::new();
+        let mut need_vad_local: Option<PathBuf> = None;
+
+        if let Some(local) = DownloadManager::cached_audio_path(
+            &self.state.data_dir,
+            self.state.persisted.custom_download_dir.as_deref(),
+            &rec.id,
+            surah,
+        ) {
+            let (audio_root, _) = resolve_audio_root(
+                &self.state.data_dir,
+                self.state.persisted.custom_download_dir.as_deref(),
+            );
+            let sidecar = read_audio_master_sidecar(&audio_root, &rec.id, surah);
+            self.active_local_mp3 = Some(local.clone());
+            self.active_master_source = if sidecar.as_ref().is_some_and(|s| s.source == "quran_com") {
+                ActiveMasterSource::QuranCom
+            } else if sidecar.as_ref().is_some_and(|s| s.source == "mp3quran")
+                || (sidecar.is_none() && rec.timing_id.is_some())
+            {
+                ActiveMasterSource::Mp3Quran
+            } else {
+                ActiveMasterSource::Generic
+            };
+            if self.active_master_source == ActiveMasterSource::Generic {
+                need_vad_local = Some(local.clone());
+            }
+            urls.push(local.to_string_lossy().into_owned());
+        } else {
+            // Non-blocking pre-resolve: start QuranCom ONLY if qc cache is already valid on disk;
+            // otherwise start Mp3Quran (rec.server) immediately while tokio::spawn fetches qc + ayat_timing.
+            if let Some((qc_raw, qc_url)) = rec.quran_com_id.and_then(|qid| {
+                inspect_cached_qc_sync_url(&self.state.data_dir, qid, surah, ayahs_len)
+            }) {
+                self.active_master_source = ActiveMasterSource::QuranCom;
+                self.cached_qc_json = Some(qc_raw.clone());
+                let _ = self.state.sync_engine.load_quran_com_json(&qc_raw);
+                if let Some(sd) = self.state.sync_engine.total_duration_secs() {
+                    self.state.duration_secs = sd.max(init_pos + 1.0);
+                    self.state.has_exact_duration = true;
+                }
+                urls.push(qc_url);
+            } else {
+                self.active_master_source = if rec.timing_id.is_some() {
+                    ActiveMasterSource::Mp3Quran
+                } else {
+                    ActiveMasterSource::Generic
+                };
+            }
+        }
+
+        if self.state.sync_engine.kind == crate::audio::sync::SyncKind::None {
+            if self.active_master_source == ActiveMasterSource::Generic {
+                if let Some(vad_timings) = load_cached_vad_timings(&self.state.data_dir, &rec.id, surah) {
+                    self.state.sync_engine.load_vad_timings(&vad_timings);
+                }
+            }
+        }
+        if self.state.sync_engine.kind == crate::audio::sync::SyncKind::None {
+            // Populate immediate estimated timings so synchronized Ayat show on screen immediately
+            self.state.sync_engine.build_estimated_timings(surah, &surah_ref.ayahs, est_dur);
+        }
         self.state.active_sync = self.state.sync_engine.evaluate_scaled(
             surah,
             init_pos,
@@ -2347,33 +2702,36 @@ impl AppHost {
             None,
         );
 
-        spawn_sync_fetch(
-            self.rt(),
-            self.state.data_dir.clone(),
-            rec.id.clone(),
-            rec.quran_com_id,
-            rec.timing_id,
-            surah,
-            self.bg_tx.clone(),
-        );
-
-        let mut urls = Vec::new();
-        if let Some(local) = DownloadManager::cached_audio_path(
-            &self.state.data_dir,
-            self.state.persisted.custom_download_dir.as_deref(),
-            &rec.id,
-            surah,
-        ) {
-            urls.push(local.to_string_lossy().into_owned());
-        }
-        // If synced word-timings are already cached locally, prioritize their exact paired master URL!
-        if rec.quran_com_id.is_some() {
-            if let Some(sync_url) = inspect_cached_sync_url(&self.state.data_dir, &rec.id, surah) {
-                if !urls.contains(&sync_url) {
-                    urls.push(sync_url);
-                }
+        if let Some(local_mp3) = need_vad_local {
+            if self.state.sync_engine.kind != crate::audio::sync::SyncKind::Vad {
+                spawn_vad_analysis(
+                    self.rt(),
+                    self.load_generation,
+                    self.state.data_dir.clone(),
+                    rec.id.clone(),
+                    surah,
+                    local_mp3,
+                    surah_ref.ayahs.clone(),
+                    Arc::clone(&self.vad_cancel),
+                    self.bg_tx.clone(),
+                );
             }
         }
+
+        if rec.quran_com_id.is_some() || rec.timing_id.is_some() {
+            spawn_sync_fetch(
+                self.rt(),
+                self.load_generation,
+                self.state.data_dir.clone(),
+                rec.id.clone(),
+                rec.quran_com_id,
+                rec.timing_id,
+                surah,
+                ayahs_len,
+                self.bg_tx.clone(),
+            );
+        }
+
         for u in build_surah_urls(&rec, surah) {
             if !urls.contains(&u) {
                 urls.push(u);
@@ -2470,7 +2828,7 @@ impl AppHost {
     }
 }
 
-fn apply_background_source(state: &mut AppUiState, gpu: &mut GpuCore, video: &VideoBgDecoder) {
+pub(crate) fn apply_background_source(state: &mut AppUiState, gpu: &mut GpuCore, video: &VideoBgDecoder) {
     let clean_id = normalize_background_id(&state.persisted.background_id).to_string();
     if clean_id == "custom" {
         if let Some(custom_p) = state.persisted.custom_background_path.clone() {
@@ -2502,246 +2860,6 @@ fn apply_background_source(state: &mut AppUiState, gpu: &mut GpuCore, video: &Vi
     video.set_source(None);
     let tp = state.assets_root.join(preset.thumb);
     gpu.load_bg_photo_if_needed(preset.thumb, &tp);
-}
-
-fn run_screenshot_verification(host: &mut AppHost, out_dir: &std::path::Path) {
-    let _ = std::fs::create_dir_all(out_dir);
-
-    // Prepare rich sample playback sync state for realistic screenshots
-    host.state.persisted.last_surah = 18;
-    host.state.reader_active_surah = 18;
-    host.state.is_playing = true;
-    host.state.position_secs = 842.0;
-    host.state.duration_secs = 2933.0;
-    host.state.persisted.repeat_mode = "auto_next".into();
-    host.state.ab_loop = None;
-    host.state.active_sync = Some(crate::audio::sync::ActiveSync {
-        ayah_num: 12,
-        word_index: Some(4),
-        ayah_progress: 0.45,
-    });
-    // Simulate pointer near Play/Dock + water ripples across ocean scene for home.png verification
-    host.state.persisted.background_id = "underwater_photo_2".into();
-    apply_background_source(&mut host.state, &mut host.gpu, &host.video);
-    host.state.pointer_dip = [1124.0, 396.0]; // Near right rail Home/Reader icons for magnetic proximity
-    host.state.smooth_pointer_dip = host.state.pointer_dip;
-    host.state.emit_water_ripple(460.0, 290.0, 1.15);
-    host.state.emit_water_ripple(790.0, 420.0, 0.95);
-    for r in &mut host.state.water_ripples {
-        if r[3] > 0.01 { r[2] -= 0.28; }
-    }
-    for _ in 0..8 {
-        host.main_hits = ui::render_main_window(&mut host.gpu, &host.main_target, &mut host.state, 0);
-        let _ = host.state.step_magnetic_springs(0.016);
-    }
-    host.render_main_and_capture(&out_dir.join("home.png"));
-    host.state.water_ripples = [[0.0, 0.0, -10.0, 0.0]; 8];
-
-    // Repeat-One with A-B Loop & live Seek Hover Timestamp/Ayah Pill
-    host.state.persisted.repeat_mode = "repeat_one".into();
-    host.state.ab_loop = Some((600.0, Some(1350.0)));
-    if let Some(hz) = host.main_hits.iter().find(|h| h.id == HitId::SeekSlider) {
-        host.state.pointer_dip = [hz.x + hz.w * 0.48, hz.y + hz.h * 0.5];
-    } else {
-        host.state.pointer_dip = [640.0, 760.0];
-    }
-    host.state.smooth_pointer_dip = host.state.pointer_dip;
-    host.render_main_and_capture(&out_dir.join("repeat_one_ab_loop.png"));
-
-    // Repeat-Off state
-    host.state.persisted.repeat_mode = "stop_end".into();
-    host.state.ab_loop = None;
-    host.state.pointer_dip = [-100.0, -100.0];
-    host.state.smooth_pointer_dip = host.state.pointer_dip;
-    host.render_main_and_capture(&out_dir.join("repeat_off.png"));
-
-    // Show RepeatOne inside Dynamic Island capture as well
-    host.state.persisted.repeat_mode = "repeat_one".into();
-
-    // Dynamic Island collapsed & expanded (3 pages) screenshots directly from Composition swapchain!
-    let had_notch = host.notch.is_some();
-    let verify_notch = host.notch.take().or_else(|| {
-        DynamicIslandWindow::create(
-            host.notch_cls_name,
-            host.hinstance,
-            host.main_hwnd,
-            &host.gpu,
-            host.main_dpr,
-        )
-        .ok()
-    });
-    if let Some(mut notch) = verify_notch {
-        notch.visible = true;
-        host.state.notch_expanded = false;
-        host.state.notch_page = 0;
-        host.state.notch_page_spring.value = 0.0;
-        host.state.notch_page_spring.target = 0.0;
-        for sp in [&mut host.state.notch_w_spring, &mut host.state.notch_h_spring, &mut host.state.notch_morph] {
-            sp.value = 0.0;
-            sp.target = 0.0;
-            sp.velocity = 0.0;
-        }
-        notch.update_bounds_and_render_capture(&mut host.gpu, host.main_hwnd, &mut host.state, host.main_dpr, Some(&out_dir.join("notch_collapsed.png")));
-
-        host.state.notch_expanded = true;
-        for sp in [&mut host.state.notch_w_spring, &mut host.state.notch_h_spring, &mut host.state.notch_morph] {
-            sp.value = 1.0;
-            sp.target = 1.0;
-            sp.velocity = 0.0;
-        }
-        notch.update_bounds_and_render_capture(&mut host.gpu, host.main_hwnd, &mut host.state, host.main_dpr, Some(&out_dir.join("notch_expanded.png")));
-
-        host.state.notch_page = 1;
-        host.state.notch_page_spring.value = 1.0;
-        host.state.notch_page_spring.target = 1.0;
-        notch.update_bounds_and_render_capture(&mut host.gpu, host.main_hwnd, &mut host.state, host.main_dpr, Some(&out_dir.join("notch_prayer.png")));
-
-        host.state.notch_page = 2;
-        host.state.notch_page_spring.value = 2.0;
-        host.state.notch_page_spring.target = 2.0;
-        notch.update_bounds_and_render_capture(&mut host.gpu, host.main_hwnd, &mut host.state, host.main_dpr, Some(&out_dir.join("notch_ambience.png")));
-
-        host.state.notch_page = 0;
-        host.state.notch_page_spring.value = 0.0;
-        host.state.notch_page_spring.target = 0.0;
-        if had_notch {
-            host.notch = Some(notch);
-        }
-    }
-
-    // Reader screenshot
-    host.state.view = AppView::Reader;
-    host.state.reader_active_surah = 19;
-    host.state.persisted.last_surah = 19;
-    host.state.active_sync = Some(crate::audio::sync::ActiveSync {
-        ayah_num: 4,
-        word_index: Some(3),
-        ayah_progress: 0.55,
-    });
-    host.render_main_and_capture(&out_dir.join("reader.png"));
-
-    // Sidebar open alongside Reader (proving push-aside prevents any text overlap!)
-    host.state.sidebar_open = true;
-    host.state.sidebar_anim.value = 1.0;
-    host.state.sidebar_anim.target = 1.0;
-    host.render_main_and_capture(&out_dir.join("sidebar_open.png"));
-    host.state.sidebar_open = false;
-    host.state.sidebar_anim.value = 0.0;
-    host.state.sidebar_anim.target = 0.0;
-
-    // Khatma & Hifz views
-    host.state.view = AppView::Khatma;
-    host.render_main_and_capture(&out_dir.join("khatma.png"));
-    host.state.view = AppView::Hifz;
-    host.render_main_and_capture(&out_dir.join("hifz.png"));
-
-    // Prayer Horizon Dial screenshot
-    host.state.view = AppView::Prayer;
-    host.render_main_and_capture(&out_dir.join("prayer.png"));
-
-    // Popover Surah Picker screenshot (proving subtitle strip hides & clean popover)
-    host.state.view = AppView::Home;
-    host.state.persisted.last_surah = 18;
-    host.state.active_popover = DockPopover::SurahPicker;
-    host.render_main_and_capture(&out_dir.join("popover_surahs.png"));
-    host.state.active_popover = DockPopover::Volume;
-    host.render_main_and_capture(&out_dir.join("popover_volume.png"));
-    host.state.active_popover = DockPopover::None;
-
-    // Reciters Modal screenshot
-    host.state.active_modal = ActiveModal::Reciters;
-    host.render_main_and_capture(&out_dir.join("reciters_modal.png"));
-
-    // Settings Modal screenshots (Themes tab, Backgrounds tab, Reading & Sync tab)
-    host.state.active_modal = ActiveModal::Settings;
-    host.state.settings_tab = crate::ui::state_ui::SettingsTab::Themes;
-    host.state.settings_scroll_y = 0.0;
-    host.render_main_and_capture(&out_dir.join("settings.png"));
-
-    host.state.settings_tab = crate::ui::state_ui::SettingsTab::Backgrounds;
-    host.state.settings_scroll_y = 0.0;
-    let _ = crate::ui::render_main_window(&mut host.gpu, &host.main_target, &mut host.state, 0);
-    let dl_thumbs = Instant::now() + Duration::from_millis(550);
-    while Instant::now() < dl_thumbs {
-        host.gpu.poll_decoded_thumbs();
-        std::thread::sleep(Duration::from_millis(16));
-    }
-    host.render_main_and_capture(&out_dir.join("settings_backgrounds.png"));
-
-    host.state.settings_tab = crate::ui::state_ui::SettingsTab::ReadingSync;
-    host.state.settings_scroll_y = 0.0;
-    host.render_main_and_capture(&out_dir.join("settings_reading.png"));
-
-    // Zen Fullscreen mode screenshot (verifying Ayah, word highlight, scrim, and mini HUD!)
-    host.state.active_modal = ActiveModal::None;
-    host.state.persisted.last_surah = 18;
-    host.state.active_sync = Some(crate::audio::sync::ActiveSync {
-        ayah_num: 12,
-        word_index: Some(4),
-        ayah_progress: 0.45,
-    });
-    host.state.zen_mode = true;
-    host.state.pointer_dip = [640.0, 360.0];
-    host.state.zen_card_w = 0.0;
-    host.state.zen_card_h = 0.0;
-    host.state.zen_hud_until = Instant::now() + Duration::from_secs(5);
-    host.render_main_and_capture(&out_dir.join("zen_fullscreen.png"));
-    host.state.zen_mode = false;
-
-    // Live Video Background frame verification screenshot (city_lighthouse_beam .mp4!)
-    host.state.active_modal = ActiveModal::None;
-    host.state.persisted.background_id = "city_lighthouse_beam".into();
-    apply_background_source(&mut host.state, &mut host.gpu, &host.video);
-    let dl_vid = Instant::now() + Duration::from_millis(1200);
-    while Instant::now() < dl_vid {
-        if host.video.frame_seq.load(std::sync::atomic::Ordering::Relaxed) >= 2 {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let gpu_ref = &mut host.gpu;
-    host.video.read_latest_if_newer(&mut host.video_frame_seq, |w, h, bgra| {
-        gpu_ref.upload_bg_rgba(w, h, bgra);
-        gpu_ref.set_bg_key_raw("__video_live__");
-    });
-    host.render_main_and_capture(&out_dir.join("video_bg_live.png"));
-    host.video.set_source(None);
-    host.state.persisted.background_id = "underwater_photo_2".into();
-    apply_background_source(&mut host.state, &mut host.gpu, &host.video);
-
-    // Vinyl Gold Theme & Emerald Island Theme screenshots
-    host.state.active_modal = ActiveModal::None;
-    host.state.persisted.ui_theme = "vinyl_studio".into();
-    host.render_main_and_capture(&out_dir.join("theme_vinyl.png"));
-
-    host.state.persisted.ui_theme = "island_split".into();
-    host.render_main_and_capture(&out_dir.join("theme_emerald.png"));
-
-    // Compact 880x600 minimum-window dock/home layout check
-    host.state.persisted.ui_theme = "liquid_glass".into();
-    host.state.persisted.repeat_mode = "auto_next".into();
-    let cw = (880.0 * host.main_dpr).round() as u32;
-    let ch = (600.0 * host.main_dpr).round() as u32;
-    if host.gpu.resize_target(&mut host.main_target, cw, ch, host.main_dpr, false, true).is_ok() {
-        host.render_main_and_capture(&out_dir.join("compact_880x600.png"));
-    }
-
-    // 3D Vintage Mushaf & Help/FAQ Modal verification screenshots at 1280x800
-    let mw = (1280.0 * host.main_dpr).round() as u32;
-    let mh = (800.0 * host.main_dpr).round() as u32;
-    let _ = host.gpu.resize_target(&mut host.main_target, mw, mh, host.main_dpr, false, true);
-    host.state.active_modal = ActiveModal::None;
-    host.state.view = AppView::Mushaf3D;
-    host.state.mushaf3d_page = 293; // Al-Kahf double spread
-    host.state.mushaf3d_flip.value = 0.0;
-    host.state.mushaf3d_flip.target = 0.0;
-    host.render_main_and_capture(&out_dir.join("mushaf_3d.png"));
-
-    host.state.view = AppView::Home;
-    host.state.active_modal = ActiveModal::HelpGuide;
-    host.state.help_tab = 0;
-    host.render_main_and_capture(&out_dir.join("help_guide.png"));
-    host.state.active_modal = ActiveModal::None;
 }
 
 fn load_app_icons(hinstance: windows::Win32::Foundation::HINSTANCE) -> (Option<HICON>, Option<HICON>) {

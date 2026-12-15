@@ -1,7 +1,16 @@
-/* Responsive Adaptation: Android Mobile, Tablet & 10-Foot Android TV Remote Experience */
+/* Device-Native Adaptive UI: Android Phone (Compact <= 600), Tablet (Medium/Expanded 601..1199), Android TV (10-Foot Leanback) */
 
 .mobile-bottom-nav,
-.tv-quick-bar {
+.tv-quick-bar,
+.phone-topbar,
+.phone-home-actions,
+.phone-mini-player,
+.tv-home-shelves,
+.tv-now-playing-view,
+.tv-dpad-legend,
+.reader-index-toggle-btn,
+html:not([data-device-class="tv"]) .nav-ornament .ornament-btn.tv-only-nav,
+html:not([data-device-class="tv"]) .tv-only-nav {
   display: none;
 }
 
@@ -38,7 +47,7 @@
 .help-card h3 {
   margin: 0 0 6px;
   font-size: 1rem;
-  color: var(--gold);
+  color: var(--accent-gold);
 }
 
 .help-card p,
@@ -55,271 +64,1522 @@
   padding-inline-start: 20px;
 }
 
-/* ============ Tablet (641px .. 1080px) ============ */
-@media (max-width: 1080px) {
-  .topbar-capsule {
-    max-width: calc(100vw - 94px);
-    gap: 6px;
-  }
-  .player-dock {
-    width: calc(100vw - 24px);
-  }
-  .player-dock-grid {
-    gap: 10px;
-  }
-  .home-hero-title {
-    font-size: clamp(1.9rem, 4.2vw, 2.8rem);
-  }
+/* Enforce zero letter-spacing on all Arabic display & reading typography */
+.home-hero-title,
+.home-hero-sub,
+.reader-surah-title,
+.ayahs-flow,
+.phone-view-title,
+.tv-hero-surah,
+.tv-np-surah,
+.tv-np-ayah-current,
+.tv-np-ayah-context,
+.m3d-leaf-body,
+.bio-card-name,
+.bio-card-role,
+.bio-card-text {
+  letter-spacing: 0 !important;
 }
 
-/* ============ Phone / Mobile (<= 640px) ============ */
-@media (max-width: 640px) {
-  .nav-ornament {
-    display: none !important;
+/* ==========================================================================
+   1. ANDROID PHONE (data-device-class="phone", <= 600px) — MD3 Compact Shell
+   ========================================================================== */
+html[data-device-class="phone"] .nav-ornament,
+html[data-device-class="phone"] .topbar,
+html[data-device-class="phone"] #ayah-subtitle-bar,
+html[data-device-class="phone"] .coverflow-controls-bar,
+html[data-device-class="phone"] .mindful-tag-pill {
+  display: none !important;
+}
+
+/* Keep dock popovers usable on phone while hiding desktop player dock grid */
+html[data-device-class="phone"] #player-card {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: none;
+  z-index: 65;
+}
+
+html[data-device-class="phone"] #player-card::before,
+html[data-device-class="phone"] #player-card::after,
+html[data-device-class="phone"] #player-card .ayah-progress-strip,
+html[data-device-class="phone"] #player-card .audio-visualizer-canvas,
+html[data-device-class="phone"] #player-card .player-dock-grid {
+  display: none !important;
+}
+
+html[data-device-class="phone"] #player-card .dock-popover {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  width: auto !important;
+  max-height: 70dvh;
+  overflow-y: auto;
+  pointer-events: auto;
+  z-index: 75;
+}
+
+html[data-device-class="phone"] .ambient-cards-grid,
+html[data-device-class="phone"] .dock-surah-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+html[data-device-class="phone"] .app-shell {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  padding: 0 0 calc(64px + 60px + 12px + env(safe-area-inset-bottom, 0px)) 0;
+  overflow-x: hidden;
+}
+
+html[data-device-class="phone"] .phone-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: calc(52px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 16px 0;
+  border-radius: 0 0 20px 20px;
+  flex-shrink: 0;
+  z-index: 30;
+}
+
+html[data-device-class="phone"] .phone-topbar-start,
+html[data-device-class="phone"] .phone-topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+html[data-device-class="phone"] .phone-brand-mark {
+  width: 32px;
+  height: 32px;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+html[data-device-class="phone"] .phone-view-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-device-class="phone"] .phone-top-btn {
+  width: 40px;
+  height: 40px;
+}
+
+html[data-device-class="phone"] .workspace-row {
+  padding-inline-start: 0 !important;
+  min-width: 0;
+  width: 100%;
+}
+
+html[data-device-class="phone"] .main-workspace {
+  padding: 4px 16px 8px;
+  min-width: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Phone Home: Single-Focus Snap Reciter Carousel + Variants + Continue + Radio */
+html[data-device-class="phone"] .home-panel {
+  padding: 4px 0 12px;
+  overflow-x: hidden;
+}
+
+html[data-device-class="phone"] .home-centered-stage {
+  margin-block: 0;
+  gap: 12px;
+}
+
+html[data-device-class="phone"] .home-hero-title {
+  font-size: clamp(1.65rem, 6.4vw, 2.05rem);
+  line-height: 1.35;
+}
+
+html[data-device-class="phone"] .home-hero-sub {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  white-space: normal;
+  max-width: 96%;
+}
+
+html[data-device-class="phone"] .bio-coverflow-wrap {
+  width: 100%;
+  gap: 8px;
+}
+
+html[data-device-class="phone"] .reciter-bio-carousel.is-phone-snap {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  padding: 6px 9% 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  perspective: none;
+  transform-style: flat;
+}
+
+html[data-device-class="phone"] .reciter-bio-carousel.is-phone-snap::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-device-class="phone"] .bio-card.phone-snap-card {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  flex: 0 0 82%;
+  width: 82%;
+  height: auto;
+  min-height: 204px;
+  padding: 16px;
+  gap: 8px;
+  scroll-snap-align: center;
+  transform: none !important;
+  opacity: 0.45;
+  transition: opacity 200ms ease, border-color 200ms ease;
+}
+
+html[data-device-class="phone"] .bio-card.phone-snap-card.is-active {
+  opacity: 1;
+  border-color: var(--hairline-strong);
+}
+
+html[data-device-class="phone"] .phone-home-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+html[data-device-class="phone"] .phone-variant-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+html[data-device-class="phone"] .phone-variant-strip::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-device-class="phone"] .phone-quick-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+html[data-device-class="phone"] .phone-quick-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  text-align: start;
+}
+
+html[data-device-class="phone"] .phone-quick-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+html[data-device-class="phone"] .phone-quick-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent-emerald);
+}
+
+html[data-device-class="phone"] .phone-quick-card strong {
+  font-size: 0.96rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-device-class="phone"] .phone-quick-sub {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+html[data-device-class="phone"] .phone-quick-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--cta-surface);
+  color: var(--cta-ink);
+  flex-shrink: 0;
+}
+
+html[data-device-class="phone"] .phone-quick-icon--radio {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text-primary);
+}
+
+/* Phone Reader & 3D Mushaf & Features */
+html[data-device-class="phone"] .reader-panel {
+  padding: 12px 14px;
+  border-radius: 20px;
+}
+
+html[data-device-class="phone"] .reader-header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-device-class="phone"] .reader-tools {
+  width: 100%;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+html[data-device-class="phone"] .mushaf-container {
+  padding: 6px 2px 16px;
+}
+
+html[data-device-class="phone"] .ayahs-flow {
+  font-size: clamp(21px, 5.4vw, 26px);
+  line-height: 2.15;
+}
+
+html[data-device-class="phone"] .mushaf3d-panel {
+  height: 100%;
+  padding: 4px 0 6px;
+  gap: 8px;
+  border-radius: 20px;
+}
+
+html[data-device-class="phone"] .m3d-toolbar {
+  display: none !important;
+}
+
+html[data-device-class="phone"] .m3d-mobile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px 4px;
+  flex-shrink: 0;
+}
+
+html[data-device-class="phone"] .m3d-mob-nav {
+  width: 44px;
+  height: 44px;
+}
+
+html[data-device-class="phone"] .m3d-mob-pill {
+  flex: 1;
+  min-height: 44px;
+  justify-content: center;
+  font-size: 0.84rem;
+}
+
+html[data-device-class="phone"] .m3d-stage {
+  padding: 0 2px;
+}
+
+html[data-device-class="phone"] .m3d-book {
+  width: 96%;
+  height: 100%;
+  max-height: none;
+  padding: 8px;
+  transform: none;
+}
+
+html[data-device-class="phone"] .m3d-leaf {
+  padding: 8px;
+}
+
+html[data-device-class="phone"] .m3d-frame {
+  padding: 8px 10px;
+}
+
+html[data-device-class="phone"] .m3d-leaf-body {
+  font-size: clamp(18px, 4.6vw, 22px);
+  line-height: 2.05;
+}
+
+html[data-device-class="phone"] .feature-panel {
+  padding: 16px;
+  gap: 12px;
+  border-radius: 20px;
+}
+
+html[data-device-class="phone"] .feature-grid,
+html[data-device-class="phone"] .wird-list {
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+html[data-device-class="phone"] .prayer-wheel-stage {
+  height: 270px;
+}
+
+html[data-device-class="phone"] .prayer-wheel-ring {
+  transform: scale(0.76) rotate(var(--wheel-deg, 0deg));
+}
+
+html[data-device-class="phone"] .sidebar-panel {
+  width: calc(100vw - 24px) !important;
+  inset-inline-start: 12px !important;
+  top: calc(60px + env(safe-area-inset-top, 0px));
+  bottom: calc(134px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Phone Docked Mini-Player (60px) */
+html[data-device-class="phone"] .phone-mini-player {
+  position: fixed;
+  inset-inline: 8px;
+  bottom: calc(64px + 6px + env(safe-area-inset-bottom, 0px));
+  height: 60px;
+  z-index: 46;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--glass-bg-elevated);
+}
+
+html[data-device-class="phone"] .phone-mini-progress {
+  position: absolute;
+  top: 0;
+  inset-inline: 12px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+html[data-device-class="phone"] .phone-mini-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent-emerald);
+  transition: width 220ms linear;
+}
+
+html[data-device-class="phone"] .phone-mini-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  text-align: start;
+}
+
+html[data-device-class="phone"] .phone-mini-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-device-class="phone"] .phone-mini-surah {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-device-class="phone"] .phone-mini-reciter {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-device-class="phone"] .phone-mini-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+html[data-device-class="phone"] .phone-mini-ctrl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--text-primary);
+}
+
+html[data-device-class="phone"] .phone-mini-ctrl--play {
+  background: var(--cta-surface);
+  color: var(--cta-ink);
+}
+
+/* Phone 5-Tab Bottom Navigation Bar (64px + safe-area) */
+html[data-device-class="phone"] .mobile-bottom-nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 48;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  min-height: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  border-radius: 20px 20px 0 0;
+  background: rgba(8, 15, 28, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+html[data-device-class="phone"] .mob-nav-btn {
+  min-height: 48px;
+  min-width: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 2px;
+  white-space: nowrap;
+}
+
+html[data-device-class="phone"] .mob-nav-btn.active {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--text-primary);
+}
+
+/* Phone Modal Bottom Sheets (Now Playing, More, 3D Jump) */
+.phone-sheet-backdrop {
+  align-items: flex-end;
+  padding: 0;
+  z-index: 70;
+}
+
+.phone-np-sheet,
+.phone-bottom-sheet {
+  width: 100%;
+  max-width: 600px;
+  margin-inline: auto;
+  border-radius: 24px 24px 0 0;
+  padding: 10px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--glass-bg-elevated);
+}
+
+.phone-np-sheet {
+  height: min(94dvh, 100dvh);
+  max-height: 100dvh;
+}
+
+.phone-bottom-sheet {
+  max-height: 82dvh;
+}
+
+.phone-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.32);
+  margin: 0 auto 2px;
+  flex-shrink: 0;
+}
+
+.phone-np-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.phone-np-head-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.phone-np-kicker {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.phone-np-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.phone-np-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.phone-np-avatar {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--hairline-strong);
+}
+
+.phone-np-surah {
+  font-family: var(--font-quran);
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.phone-np-reciter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.phone-np-variants {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.phone-np-ayah-box {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--hairline);
+  font-family: var(--font-quran);
+  font-size: 1.25rem;
+  line-height: 2.05;
+  text-align: center;
+  min-height: 84px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.phone-np-scrubber {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.phone-np-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.phone-np-transport {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.phone-np-ctrl {
+  width: 46px;
+  height: 46px;
+}
+
+.phone-np-play-main {
+  width: 60px;
+  height: 60px;
+}
+
+.phone-np-action-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.phone-np-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 58px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--hairline);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.phone-np-action-btn.active {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: var(--hairline-strong);
+}
+
+.phone-more-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.phone-more-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--hairline);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: start;
+}
+
+.m3d-jump-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m3d-jump-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   2. ANDROID TABLET (data-device-class="tablet", 601..1199px) — MD3 Rail
+   ========================================================================== */
+html[data-device-class="tablet"] .glass-panel.nav-ornament {
+  position: fixed;
+  inset-inline-start: 0;
+  top: 0;
+  bottom: 0;
+  width: 76px;
+  height: 100%;
+  margin: 0;
+  border-radius: 0 !important;
+  padding: 14px 6px;
+  gap: 6px;
+  justify-content: flex-start;
+  overflow-y: auto;
+  z-index: 34;
+}
+
+html[data-device-class="tablet"] .ornament-btn {
+  width: 64px;
+  height: auto;
+  min-height: 48px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  flex-direction: column;
+  gap: 4px;
+}
+
+html[data-device-class="tablet"] .ornament-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+html[data-device-class="tablet"] .app-shell {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px 16px 14px;
+  padding-inline-start: 92px;
+  gap: 10px;
+}
+
+html[data-device-class="tablet"] .workspace-row {
+  padding-inline-start: 0 !important;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-device-class="tablet"] .main-workspace,
+html[data-device-class="tablet"] .reader-panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-device-class="tablet"] .topbar-capsule {
+  max-width: calc(100% - 56px);
+  gap: 6px;
+}
+
+html[data-device-class="tablet"] .island-pins {
+  display: none;
+}
+
+/* Tablet Player Bar (72px, spanning content area excluding Rail) */
+html[data-device-class="tablet"] .player-card {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 72px;
+  padding: 8px 14px;
+  border-radius: 22px;
+}
+
+html[data-device-class="tablet"] .player-dock-grid {
+  grid-template-columns: minmax(195px, 1.05fr) minmax(220px, 1.15fr) minmax(190px, 0.95fr);
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-device-class="tablet"] .player-track-info {
+  min-width: 170px;
+}
+
+html[data-device-class="tablet"] .player-right-tools {
+  gap: 4px;
+}
+
+html[data-device-class="tablet"] .dock-popover {
+  max-width: min(360px, 85vw);
+}
+
+html[data-device-class="tablet"] .liquid-slider--volume {
+  width: 48px;
+}
+
+@media (max-width: 900px) {
+  html[data-device-class="tablet"] .player-card {
+    padding: 8px 12px;
   }
 
-  .mobile-bottom-nav {
-    position: fixed;
-    left: 8px;
-    right: 8px;
-    bottom: 6px;
-    z-index: 48;
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 3px;
-    padding: 5px;
-    border-radius: 18px;
-    background: rgba(8, 15, 28, 0.9);
-    backdrop-filter: blur(18px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-  }
-
-  .mob-nav-btn {
-    min-height: 44px;
-    min-width: 0;
-    border: 0;
-    border-radius: 12px;
-    background: transparent;
-    color: var(--text-secondary);
-    font-size: 0.68rem;
-    font-weight: 700;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    padding: 4px 2px;
-    white-space: nowrap;
-  }
-
-  .mob-nav-btn.active {
-    background: rgba(45, 196, 182, 0.22);
-    color: #fff;
-  }
-
-  .app-shell {
-    grid-template-columns: minmax(0, 1fr) !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow-x: hidden !important;
-    padding: 8px 8px 68px !important;
-    gap: 6px !important;
-  }
-
-  .workspace-row {
-    padding-inline-start: 0 !important;
-    min-width: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-
-  .topbar {
-    padding: 2px 2px !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-  }
-
-  .topbar-capsule {
-    max-width: calc(100% - 48px) !important;
-    min-width: 0 !important;
-    padding: 4px 8px;
-  }
-
-  .island-pins,
-  .prayer-next-pill {
-    display: none;
-  }
-
-  .main-workspace {
-    padding: 2px 2px 4px !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    overflow-x: hidden !important;
-    overflow-y: auto;
-  }
-
-  .home-panel,
-  .home-stage,
-  .home-hero,
-  .home-hero-header,
-  .bio-coverflow-wrap {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    overflow: hidden !important;
-    align-items: center !important;
-    text-align: center !important;
-  }
-
-  .home-panel {
-    gap: 6px !important;
-    padding: 4px !important;
-  }
-
-  .home-hero-title {
-    font-size: 1.7rem !important;
-  }
-
-  .home-hero-sub {
-    white-space: normal !important;
-    font-size: 0.86rem !important;
-    text-align: center !important;
-    max-width: 100% !important;
-  }
-
-  .bio-carousel-wrap {
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow: hidden !important;
-    padding-inline: 4px !important;
-    padding-block: 2px;
-  }
-
-  .reciter-bio-carousel {
-    width: 100% !important;
-    height: 220px !important;
-    overflow: visible !important;
-    transform: scale(0.86);
-    transform-origin: center center;
-  }
-
-  .player-card,
-  .player-dock {
-    width: calc(100vw - 16px) !important;
-    max-width: 100% !important;
-    margin: 0 auto !important;
-    padding: 8px 10px !important;
-    border-radius: 20px !important;
-    z-index: 44;
-    overflow: hidden;
-  }
-
-  .player-dock-grid {
-    grid-template-columns: minmax(0, 1fr) !important;
-    gap: 6px !important;
-  }
-
-  .player-track-info {
-    width: 100%;
-    min-width: 0;
+  html[data-device-class="tablet"] .player-dock-grid {
+    grid-template-columns: minmax(185px, 1.15fr) minmax(205px, 1.1fr) auto;
     gap: 8px;
   }
 
-  .player-controls-col {
-    width: 100%;
-    min-width: 0;
+  html[data-device-class="tablet"] .surah-art-badge {
+    width: 40px;
+    height: 40px;
   }
 
-  .player-right-tools {
-    width: 100%;
-    min-width: 0;
-    justify-content: center;
-    overflow-x: auto;
+  html[data-device-class="tablet"] .player-track-info {
+    gap: 8px;
+    min-width: 170px;
+  }
+
+  html[data-device-class="tablet"] .dock-circle-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  html[data-device-class="tablet"] .dock-gooey-orb-side {
+    width: 29px;
+    height: 29px;
+  }
+
+  html[data-device-class="tablet"] .play-btn-main {
+    width: 38px;
+    height: 38px;
+  }
+
+  html[data-device-class="tablet"] .player-dock-pill {
+    padding: 4px 8px;
+    font-size: 0.72rem;
+  }
+
+  html[data-device-class="tablet"] .liquid-slider--volume {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  html[data-device-class="tablet"] .player-card {
+    padding: 8px 10px;
+  }
+
+  html[data-device-class="tablet"] .player-dock-grid {
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 6px;
   }
 
-  .volume-group {
+  html[data-device-class="tablet"] .player-track-info {
+    min-width: 0;
+    gap: 6px;
+  }
+
+  html[data-device-class="tablet"] .surah-art-badge {
+    width: 36px;
+    height: 36px;
+  }
+
+  html[data-device-class="tablet"] .style-trigger-pill,
+  html[data-device-class="tablet"] .player-riwaya-badge,
+  html[data-device-class="tablet"] #seek-back-btn,
+  html[data-device-class="tablet"] #seek-fwd-btn {
     display: none;
   }
 
-  .ayah-subtitle-bar {
-    position: relative !important;
-    inset: auto !important;
-    bottom: auto !important;
-    transform: none !important;
-    width: calc(100% - 8px) !important;
-    margin: 6px auto 2px !important;
-    padding: 6px 10px !important;
-    font-size: 0.92rem !important;
-    flex-shrink: 0;
+  html[data-device-class="tablet"] .dock-circle-btn,
+  html[data-device-class="tablet"] .dock-gooey-orb-side {
+    width: 28px;
+    height: 28px;
   }
 
-  .sidebar-panel {
-    width: calc(100vw - 20px) !important;
-    right: 10px !important;
-    max-height: calc(100vh - 150px);
+  html[data-device-class="tablet"] .play-btn-main {
+    width: 36px;
+    height: 36px;
   }
 
-  .mushaf3d-panel {
-    height: calc(100vh - 236px);
-    padding: 6px 6px 8px;
+  html[data-device-class="tablet"] .player-center-stack {
+    padding: 0;
   }
 
-  .modal-sheet,
-  .settings-modal-sheet {
-    width: calc(100vw - 16px) !important;
-    max-height: 86vh !important;
+  html[data-device-class="tablet"] .player-right-tools {
+    gap: 3px;
+  }
+
+  html[data-device-class="tablet"] .player-dock-pill {
+    padding: 4px 7px;
+    font-size: 0.7rem;
+  }
+
+  html[data-device-class="tablet"] .time-label {
+    min-width: 30px;
+    font-size: 0.68rem;
   }
 }
 
-/* ============ Android TV 10-Foot Experience ============ */
-:root[data-platform="tv"] body {
+/* Tablet Home Coverflow: 3-card clean spacing without overlapping text */
+html[data-device-class="tablet"] .bio-coverflow-wrap {
+  width: 100%;
+  overflow-x: clip;
+  overflow-y: visible;
+  padding-inline: 8px;
+}
+
+html[data-device-class="tablet"] .reciter-bio-carousel {
+  height: 244px;
+}
+
+html[data-device-class="tablet"] .bio-card {
+  width: 196px;
+  height: 228px;
+  padding: 11px 12px;
+  gap: 6px;
+}
+
+html[data-device-class="tablet"] .bio-card-portrait-ring {
+  width: 68px;
+  height: 68px;
+}
+
+html[data-device-class="tablet"] .bio-card.is-prev {
+  opacity: 0.9;
+  transform: translate3d(214px, 8px, -24px) scale(0.84) rotateY(-12deg);
+}
+
+html[data-device-class="tablet"] .bio-card.is-next {
+  opacity: 0.9;
+  transform: translate3d(-214px, 8px, -24px) scale(0.84) rotateY(12deg);
+}
+
+html[data-device-class="tablet"] .bio-card.is-far-prev,
+html[data-device-class="tablet"] .bio-card.is-far-next {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-device-class="tablet"] .bio-card.is-far-prev {
+  transform: translate3d(340px, 18px, -110px) scale(0.7) rotateY(-24deg);
+}
+
+html[data-device-class="tablet"] .bio-card.is-far-next {
+  transform: translate3d(-340px, 18px, -110px) scale(0.7) rotateY(24deg);
+}
+
+@media (max-width: 900px) {
+  html[data-device-class="tablet"] .reciter-bio-carousel {
+    height: 224px;
+  }
+
+  html[data-device-class="tablet"] .bio-card {
+    width: 174px;
+    height: 212px;
+    padding: 10px 10px;
+    gap: 5px;
+  }
+
+  html[data-device-class="tablet"] .bio-card-portrait-ring {
+    width: 60px;
+    height: 60px;
+  }
+
+  html[data-device-class="tablet"] .bio-card.is-prev {
+    transform: translate3d(182px, 8px, -24px) scale(0.83) rotateY(-12deg);
+  }
+
+  html[data-device-class="tablet"] .bio-card.is-next {
+    transform: translate3d(-182px, 8px, -24px) scale(0.83) rotateY(12deg);
+  }
+
+  html[data-device-class="tablet"] .bio-card.is-far-prev {
+    transform: translate3d(290px, 18px, -110px) scale(0.68) rotateY(-24deg);
+  }
+
+  html[data-device-class="tablet"] .bio-card.is-far-next {
+    transform: translate3d(-290px, 18px, -110px) scale(0.68) rotateY(24deg);
+  }
+}
+
+/* Tablet Features 2-column balanced grid */
+html[data-device-class="tablet"] .feature-panel {
+  padding: 20px 24px;
+  gap: 16px;
+}
+
+html[data-device-class="tablet"] .feature-grid,
+html[data-device-class="tablet"] .wird-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* Tablet 3D Mushaf */
+html[data-device-class="tablet"] .mushaf3d-panel {
+  height: 100%;
+  max-height: 100%;
+  padding: 10px 14px;
+}
+
+html[data-device-class="tablet"] .m3d-toolbar {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 8px;
+  padding: 8px 12px;
+  overflow-x: visible;
+}
+
+html[data-device-class="tablet"] .m3d-toolbar-group {
+  flex-wrap: wrap;
+  justify-content: center;
+  flex-shrink: 1;
+  gap: 6px;
+}
+
+html[data-device-class="tablet"] .m3d-page-meta {
+  font-size: 0.78rem;
+  white-space: normal;
+  text-align: center;
+}
+
+html[data-device-class="tablet"] .m3d-toolbar .glass-pill,
+html[data-device-class="tablet"] .m3d-toolbar .glass-select {
+  min-height: 38px;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 900px) {
+  html[data-device-class="tablet"] .m3d-toolbar .glass-select {
+    max-width: 148px;
+  }
+}
+
+/* Crisp word underline without tall vertical box inside Now Playing stages */
+.phone-np-ayah-box .ayah-word.is-active-word,
+.tv-np-ayah-current .ayah-word.is-active-word {
+  background: transparent;
+  color: var(--accent-gold);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-gold);
+  text-underline-offset: 8px;
+  text-decoration-thickness: 2px;
+  text-shadow: 0 0 18px rgba(252, 211, 77, 0.45);
+}
+
+/* Tablet Expanded (>= 840px, e.g. 1024x768): Reader List-Detail Split Pane */
+@media (min-width: 840px) {
+  html[data-device-class="tablet"] .app-shell[data-active-view="reader"] .workspace-row {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  html[data-device-class="tablet"] .app-shell[data-active-view="reader"] .sidebar-panel {
+    position: relative !important;
+    inset: auto !important;
+    width: 280px !important;
+    height: 100% !important;
+    opacity: 1 !important;
+    transform: none !important;
+    pointer-events: auto !important;
+  }
+
+  html[data-device-class="tablet"] .app-shell[data-active-view="reader"] .mushaf-container {
+    max-width: 62ch;
+  }
+}
+
+/* Tablet Medium (< 840px, e.g. 820x1180): Toggleable Surah Drawer */
+@media (max-width: 839px) {
+  html[data-device-class="tablet"] .reader-index-toggle-btn {
+    display: inline-flex;
+    min-height: 40px;
+  }
+
+  html[data-device-class="tablet"] .sidebar-panel {
+    inset-inline-start: 88px;
+    top: 72px;
+    bottom: 98px;
+    width: 300px;
+  }
+}
+
+/* ==========================================================================
+   3. ANDROID TV (data-device-class="tv", 1920x1080) — 10-Foot Leanback Shell
+   ========================================================================== */
+html[data-device-class="tv"] body {
   font-size: 18px;
 }
 
-:root[data-platform="tv"] .app-shell {
-  padding: 20px 36px 22px;
+html[data-device-class="tv"] .topbar,
+html[data-device-class="tv"] #tv-quick-bar,
+html[data-device-class="tv"] #player-card,
+html[data-device-class="tv"] #ayah-subtitle-bar,
+html[data-device-class="tv"] .home-centered-stage {
+  display: none !important;
 }
 
-:root[data-platform="tv"] .tv-quick-bar {
-  display: flex;
+/* Mandatory Leanback Overscan Safe Zone: 27px vertical, 48px horizontal */
+html[data-device-class="tv"] .app-shell {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 27px 48px;
+  gap: 16px;
+}
+
+html[data-device-class="tv"] .workspace-row {
+  padding-inline-start: 0 !important;
+}
+
+/* Leanback Top Horizontal Navigation Rail inside Safe Zone */
+html[data-device-class="tv"] .glass-panel.nav-ornament {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  width: 100%;
+  height: auto;
+  flex-direction: row;
+  justify-content: flex-start;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin: 6px auto 12px;
-  padding: 10px 18px;
-  border-radius: 22px;
-  background: rgba(10, 18, 30, 0.72);
-  border: 1px solid rgba(231, 200, 115, 0.28);
-  max-width: 980px;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 20px !important;
+  overflow-x: auto;
 }
 
-:root[data-platform="tv"] .tv-action-btn {
-  min-height: 48px;
-  padding: 10px 20px;
-  border-radius: 16px;
-  font-size: 1rem;
+html[data-device-class="tv"] .ornament-btn {
+  width: auto;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  flex-direction: row;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+html[data-device-class="tv"] .nav-ornament .ornament-btn.tv-only-nav {
+  display: inline-flex;
+}
+
+html[data-device-class="tv"] .ornament-label {
+  display: inline;
+  font-size: 16px;
   font-weight: 700;
 }
 
-:root[data-platform="tv"] button:focus,
-:root[data-platform="tv"] select:focus,
-:root[data-platform="tv"] input:focus {
-  outline: 3px solid #e7c873 !important;
-  outline-offset: 3px;
-  box-shadow: 0 0 0 6px rgba(231, 200, 115, 0.24), 0 10px 26px rgba(0, 0, 0, 0.45) !important;
-  transform: scale(1.04);
+html[data-device-class="tv"] .ornament-sep {
+  width: 1px;
+  height: 24px;
+  margin-inline: 4px;
+  flex-shrink: 0;
+}
+
+/* TV Home Horizontal Shelves */
+html[data-device-class="tv"] .home-panel {
+  max-width: 100%;
+  padding: 4px 0;
+}
+
+html[data-device-class="tv"] .tv-home-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+html[data-device-class="tv"] .tv-hero-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 28px;
+  border-radius: 24px;
+}
+
+html[data-device-class="tv"] .tv-hero-info {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+html[data-device-class="tv"] .tv-hero-avatar {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--hairline-strong);
+  flex-shrink: 0;
+}
+
+html[data-device-class="tv"] .tv-shelf-kicker {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--accent-emerald);
+}
+
+html[data-device-class="tv"] .tv-hero-surah {
+  font-family: var(--font-quran);
+  font-size: 2.3rem;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+html[data-device-class="tv"] .tv-hero-reciter {
+  font-size: 1.05rem;
+  color: var(--text-secondary);
+}
+
+html[data-device-class="tv"] .tv-hero-ctas {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+html[data-device-class="tv"] .tv-hero-btn {
+  min-height: 50px;
+  padding: 10px 22px;
+  font-size: 1rem;
+  border-radius: 16px;
+}
+
+html[data-device-class="tv"] .tv-shelf-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+html[data-device-class="tv"] .tv-shelf-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+html[data-device-class="tv"] .tv-shelf-row {
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  overflow-x: auto;
+  padding: 8px 8px 14px;
+  scrollbar-width: none;
+}
+
+html[data-device-class="tv"] .tv-shelf-row::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-device-class="tv"] .tv-shelf-card {
+  flex: 0 0 240px;
+  width: 240px;
+  min-height: 270px;
+  padding: 18px 16px;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+html[data-device-class="tv"] .tv-shelf-card.active {
+  border-color: var(--accent-gold);
+}
+
+html[data-device-class="tv"] .tv-shelf-avatar {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--hairline-strong);
+}
+
+html[data-device-class="tv"] .tv-shelf-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+html[data-device-class="tv"] .tv-shelf-role {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+html[data-device-class="tv"] .tv-surah-card {
+  flex: 0 0 220px;
+  width: 220px;
+  min-height: 112px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: start;
+}
+
+html[data-device-class="tv"] .tv-surah-num {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+}
+
+html[data-device-class="tv"] .tv-surah-name {
+  font-family: var(--font-quran);
+  font-size: 1.45rem;
+  color: var(--text-primary);
+}
+
+html[data-device-class="tv"] .tv-surah-meta {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+/* TV Big-Screen Now Playing Stage */
+html[data-device-class="tv"] .tv-now-playing-view {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 28px 34px;
+  border-radius: 28px;
+  background: var(--glass-reader-bg);
+}
+
+html[data-device-class="tv"] .tv-np-layout {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 36px;
+  width: 100%;
+  align-items: center;
+}
+
+html[data-device-class="tv"] .tv-np-reciter-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+}
+
+html[data-device-class="tv"] .tv-np-avatar {
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--hairline-strong);
+}
+
+html[data-device-class="tv"] .tv-np-surah {
+  font-family: var(--font-quran);
+  font-size: 2.5rem;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+html[data-device-class="tv"] .tv-np-reciter {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+html[data-device-class="tv"] .tv-np-style {
+  font-size: 0.98rem;
+  color: var(--text-secondary);
+}
+
+html[data-device-class="tv"] .tv-np-stage-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+html[data-device-class="tv"] .tv-np-ayah-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-height: 280px;
+  padding: 24px 28px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--hairline);
+}
+
+html[data-device-class="tv"] .tv-np-ayah-current {
+  font-family: var(--font-quran);
+  font-size: clamp(34px, 2.7vw, 44px);
+  line-height: 2.0;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+html[data-device-class="tv"] .tv-np-ayah-context {
+  font-family: var(--font-quran);
+  font-size: 1.25rem;
+  line-height: 1.85;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+html[data-device-class="tv"] .tv-np-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+html[data-device-class="tv"] .tv-np-progress-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+html[data-device-class="tv"] .tv-np-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent-gold);
+}
+
+html[data-device-class="tv"] .tv-np-transport-row,
+html[data-device-class="tv"] .tv-np-stepped-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+html[data-device-class="tv"] .tv-np-btn,
+html[data-device-class="tv"] .tv-np-step-btn {
+  min-height: 48px;
+  padding: 10px 18px;
+  font-size: 0.98rem;
+  border-radius: 14px;
+}
+
+html[data-device-class="tv"] .tv-np-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html[data-device-class="tv"] .tv-np-step-val {
+  min-width: 56px;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+html[data-device-class="tv"] .tv-dpad-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+}
+
+html[data-device-class="tv"] .mushaf3d-panel {
+  height: 100%;
+  max-height: 100%;
+}
+
+html[data-device-class="tv"] .fullscreen-ayah-text {
+  font-size: clamp(2.1rem, 3.6vw, 3.3rem) !important;
+}
+
+/* D-Pad Focus Ring: zero border-width mutation (prevents layout jitter) */
+html[data-device-class="tv"] button:focus,
+html[data-device-class="tv"] select:focus,
+html[data-device-class="tv"] input:focus,
+html[data-device-class="tv"] [tabindex="0"]:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 3px var(--accent-gold, #fcd34d), 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+  transform: scale(1.05);
   transition: transform 140ms ease, box-shadow 140ms ease;
-}
-
-:root[data-platform="tv"] .ayah-subtitle-bar {
-  font-size: 1.55rem !important;
-  padding: 12px 24px !important;
-}
-
-:root[data-platform="tv"] .fullscreen-ayah-text {
-  font-size: clamp(2rem, 3.6vw, 3.3rem) !important;
 }

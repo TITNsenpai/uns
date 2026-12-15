@@ -4,7 +4,10 @@
  * and per-reciter variant grouping.
  */
 
-const invoke = window.__TAURI__?.core?.invoke;
+const invoke = typeof window !== "undefined" ? window.__TAURI__?.core?.invoke : undefined;
+const CATALOG_CACHE_KEY = "uns_web_catalog_v3";
+const LEGACY_CATALOG_CACHE_KEY = "uns_web_catalog_v2";
+const VALID_QURAN_COM_IDS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 97, 161, 168]);
 
 const ALL_SURAHS = Array.from({ length: 114 }, (_, i) => i + 1);
 
@@ -76,36 +79,80 @@ function classifyClientRiwaya(style = "") {
   return "حفص عن عاصم";
 }
 
-function matchQuranComId(name, style) {
+export function matchQuranComId(name, style) {
   const key = getReciterBaseKey(name);
-  if (!style.includes("حفص") || style.includes("تراويح") || style.includes("القديمة") || style.includes("كاليفورنيا") || style.includes("المتصلة")) {
+  const s = String(style || "");
+  if (
+    !s.includes("حفص") ||
+    s.includes("تراويح") ||
+    s.includes("القديمة") ||
+    s.includes("كاليفورنيا") ||
+    s.includes("المتصلة") ||
+    s.includes("تسجيل عام") ||
+    s.includes("1387") ||
+    s.includes("1967")
+  ) {
     return null;
   }
   if (key.includes("الحصري")) {
-    if (style.includes("المعلم")) return 12;
-    if (style.includes("مرتل") && !style.includes("المجود")) return 6;
+    if (s.includes("المعلم")) return 12;
+    if (s.includes("مرتل") && !s.includes("المجود") && !s.includes("مجود")) return 6;
   }
   if (key.includes("المنشاوي")) {
-    if (style.includes("المجود") || style.includes("مجود")) return 8;
-    if (style.includes("مرتل")) return 9;
+    if (s.includes("أطفال") || s.includes("اطفال") || s.includes("ترديد")) return 168;
+    if (s.includes("المجود") || s.includes("مجود")) return 8;
+    if (s.includes("مرتل")) return 9;
   }
   if (key.includes("عبدالباسط")) {
-    if (style.includes("المجود") || style.includes("مجود")) return 1;
-    if (style.includes("مرتل")) return 2;
+    if (s.includes("المجود") || s.includes("مجود")) return 1;
+    if (s.includes("مرتل")) return 2;
   }
-  if (key.includes("العفاسي") && style.includes("مرتل")) return 7;
-  if (key.includes("الشريم") && style.includes("مرتل")) return 10;
-  if (key.includes("السديس") && style.includes("مرتل")) return 3;
-  if (key.includes("الشاطري") && style.includes("مرتل")) return 4;
-  if (key.includes("هاني الرفاعي") && style.includes("مرتل")) return 5;
-  if (key.includes("ياسر الدوسري") && style.includes("مرتل")) return 97;
-  if (key.includes("الطنيجي") && style.includes("مرتل")) return 161;
+  if (key.includes("العفاسي") && s.includes("مرتل")) return 7;
+  if (key.includes("الشريم") && s.includes("مرتل")) return 10;
+  if (key.includes("السديس") && s.includes("مرتل")) return 3;
+  if (key.includes("الشاطري") && s.includes("مرتل")) return 4;
+  if (key.includes("هاني الرفاعي") && s.includes("مرتل")) return 5;
+  if (key.includes("ياسر الدوسري") && s.includes("مرتل")) return 97;
+  if (key.includes("الطنيجي") && s.includes("مرتل")) return 161;
   return null;
+}
+
+function sanitizeQuranComId(candidate) {
+  const num = Number(candidate);
+  if (!Number.isInteger(num) || num === 173 || !VALID_QURAN_COM_IDS.has(num)) {
+    return null;
+  }
+  return num;
 }
 
 function enrichReciter(reciter) {
   const style = reciter.style || "";
   const [fallbackType, fallbackTypeLabel] = classifyClientReadingType(style);
+  const rawQcom =
+    reciter.quranComId ??
+    (reciter.qaQariId ? null : matchQuranComId(reciter.name || "", style));
+  let quranComId = sanitizeQuranComId(rawQcom);
+  let timingId = reciter.timingId ?? null;
+  if (reciter.id === "112_112") {
+    quranComId = 9;
+    timingId = timingId ?? 112;
+  } else if (reciter.id === "112_113") {
+    quranComId = 8;
+  } else if (reciter.id === "51_53") {
+    quranComId = 2;
+    timingId = timingId ?? 53;
+  } else if (reciter.id === "51_51") {
+    quranComId = 1;
+    timingId = timingId ?? 51;
+  } else if (reciter.id === "118_118") {
+    quranComId = 6;
+    timingId = timingId ?? 118;
+  } else if (reciter.id === "123_123") {
+    quranComId = 7;
+    timingId = timingId ?? 123;
+  } else if (reciter.id === "12_12") {
+    timingId = timingId ?? 12;
+  }
   return {
     ...reciter,
     reciterKey: getReciterBaseKey(reciter.name || ""),
@@ -114,9 +161,8 @@ function enrichReciter(reciter) {
     riwaya: reciter.riwaya || classifyClientRiwaya(style),
     era: reciter.era || "",
     eraLabel: reciter.eraLabel || "",
-    quranComId:
-      reciter.quranComId ??
-      (reciter.qaQariId ? null : matchQuranComId(reciter.name || "", style)),
+    timingId,
+    quranComId,
   };
 }
 
@@ -175,9 +221,52 @@ const FALLBACK_RECITERS = [
     readingTypeLabel: "المصحف المرتل (الترتيل)",
     riwaya: "حفص عن عاصم",
     server: "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/",
+    fallbackServers: ["https://server13.mp3quran.net/husr/"],
+    surahs: ALL_SURAHS,
+    timingId: 118,
+    quranComId: 6,
+    era: "classic",
+    eraLabel: "الزمن الذهبي",
+  },
+  {
+    id: "123_123",
+    name: "مشاري العفاسي",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 123,
+    quranComId: 7,
+    era: "2000s",
+    eraLabel: "الألفينات",
+  },
+  {
+    id: "112_112",
+    name: "محمد صديق المنشاوي",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 112,
+    quranComId: 9,
+    era: "classic",
+    eraLabel: "الزمن الذهبي",
+  },
+  {
+    id: "112_113",
+    name: "محمد صديق المنشاوي",
+    style: "حفص عن عاصم - المصحف المجود",
+    readingType: "mujawwad",
+    readingTypeLabel: "المصحف المجود (التجويد)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/",
     surahs: ALL_SURAHS,
     timingId: null,
-    quranComId: 6,
+    quranComId: 8,
     era: "classic",
     eraLabel: "الزمن الذهبي",
   },
@@ -189,10 +278,194 @@ const FALLBACK_RECITERS = [
     readingTypeLabel: "تسجيلات إذاعية ونادرة",
     riwaya: "حفص عن عاصم",
     server: "https://cdn.mp3quran.net/audio/muhammad-minshawi/r4/",
+    fallbackServers: ["https://server10.mp3quran.net/minsh/"],
     surahs: ALL_SURAHS,
     timingId: null,
+    quranComId: null,
     era: "classic",
     eraLabel: "١٩٦٧م • ١٣٨٧هـ",
+  },
+  {
+    id: "51_51",
+    name: "عبدالباسط عبدالصمد",
+    style: "حفص عن عاصم - المصحف المجود",
+    readingType: "mujawwad",
+    readingTypeLabel: "المصحف المجود (التجويد)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 51,
+    quranComId: 1,
+    era: "classic",
+    eraLabel: "الزمن الذهبي",
+  },
+  {
+    id: "51_53",
+    name: "عبدالباسط عبدالصمد",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/",
+    surahs: ALL_SURAHS,
+    timingId: 53,
+    quranComId: 2,
+    era: "classic",
+    eraLabel: "الزمن الذهبي",
+  },
+  {
+    id: "92_92",
+    name: "ياسر الدوسري",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/yasser-dosari/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 92,
+    quranComId: 97,
+    era: "modern",
+    eraLabel: "حديث",
+  },
+  {
+    id: "86_86",
+    name: "ناصر القطامي",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/nasser-qatami/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 86,
+    quranComId: null,
+    era: "modern",
+    eraLabel: "حديث",
+  },
+  {
+    id: "31_31",
+    name: "سعود الشريم",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/saud-shuraim/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 31,
+    quranComId: 10,
+    era: "classic",
+    eraLabel: "كلاسيكيات الحرمين",
+  },
+  {
+    id: "54_54",
+    name: "عبدالرحمن السديس",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 54,
+    quranComId: 3,
+    era: "classic",
+    eraLabel: "كلاسيكيات الحرمين",
+  },
+  {
+    id: "102_102",
+    name: "ماهر المعيقلي",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/maher-muaiqly/r1/",
+    surahs: ALL_SURAHS,
+    timingId: null,
+    quranComId: null,
+    era: "2000s",
+    eraLabel: "الألفينات",
+  },
+  {
+    id: "12_12",
+    name: "إدريس أبكر",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/idrees-abkar/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 12,
+    quranComId: null,
+    era: "modern",
+    eraLabel: "حديث",
+  },
+  {
+    id: "253_253",
+    name: "إسلام صبحي",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/islam-sobhi/r1/",
+    surahs: ALL_SURAHS,
+    timingId: null,
+    quranComId: null,
+    era: "modern",
+    eraLabel: "معاصر",
+  },
+  {
+    id: "30_30",
+    name: "سعد الغامدي",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/saad-ghamdi/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 30,
+    quranComId: null,
+    era: "2000s",
+    eraLabel: "الألفينات",
+  },
+  {
+    id: "4_4",
+    name: "أبو بكر الشاطري",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/abubakr-shatri/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 4,
+    quranComId: 4,
+    era: "modern",
+    eraLabel: "حديث",
+  },
+  {
+    id: "89_89",
+    name: "هاني الرفاعي",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/hani-rifai/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 89,
+    quranComId: 5,
+    era: "modern",
+    eraLabel: "حديث",
+  },
+  {
+    id: "106_106",
+    name: "محمد الطبلاوي",
+    style: "حفص عن عاصم - مرتل",
+    readingType: "murattal",
+    readingTypeLabel: "المصحف المرتل (الترتيل)",
+    riwaya: "حفص عن عاصم",
+    server: "https://cdn.mp3quran.net/audio/muhammad-tablawi/r1/",
+    surahs: ALL_SURAHS,
+    timingId: 106,
+    quranComId: null,
+    era: "classic",
+    eraLabel: "الزمن الذهبي",
   },
   {
     id: "qa_156",
@@ -314,7 +587,22 @@ const FALLBACK_RECITERS = [
 
 let catalog = FALLBACK_RECITERS.map(enrichReciter);
 
-export { enrichReciter };
+export { FALLBACK_RECITERS, enrichReciter };
+
+export function normalizeLegacyReciterId(id, catalogList = catalog) {
+  const raw = String(id || "").trim();
+  if (!raw) return "118_118";
+  if (raw === "cur_islam_sobhi") {
+    if (Array.isArray(catalogList) && catalogList.some((r) => r.id === "253_253")) {
+      return "253_253";
+    }
+    if (Array.isArray(catalogList) && catalogList.some((r) => r.id === "cur_islam_sobhi")) {
+      return "cur_islam_sobhi";
+    }
+    return "253_253";
+  }
+  return raw;
+}
 
 export function getAllReciters() {
   return catalog;
@@ -339,8 +627,14 @@ export function getReciterVariants(reciterId) {
 
 export async function loadFullRecitersCatalog() {
   if (!invoke) {
+    const storage = typeof localStorage !== "undefined" ? localStorage : null;
+    if (storage) {
+      try {
+        storage.removeItem(LEGACY_CATALOG_CACHE_KEY);
+      } catch {}
+    }
     try {
-      const cachedRaw = localStorage.getItem("uns_web_catalog_v2");
+      const cachedRaw = storage ? storage.getItem(CATALOG_CACHE_KEY) : null;
       if (cachedRaw) {
         const cached = JSON.parse(cachedRaw);
         if (Array.isArray(cached) && cached.length > 80) {
@@ -348,6 +642,7 @@ export async function loadFullRecitersCatalog() {
           return catalog;
         }
       }
+      if (typeof fetch !== "function") return catalog;
       const [recRes, readRes] = await Promise.all([
         fetch("https://www.mp3quran.net/api/v3/reciters?language=ar").then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch("https://www.mp3quran.net/api/v3/ayat_timing/reads").then((r) => (r.ok ? r.json() : null)).catch(() => null),
@@ -388,9 +683,11 @@ export async function loadFullRecitersCatalog() {
             if (!built.some((x) => x.id === f.id)) built.push(f);
           }
           catalog = built.map(enrichReciter);
-          try {
-            localStorage.setItem("uns_web_catalog_v2", JSON.stringify(built));
-          } catch {}
+          if (storage) {
+            try {
+              storage.setItem(CATALOG_CACHE_KEY, JSON.stringify(built));
+            } catch {}
+          }
         }
       }
     } catch (err) {
@@ -415,7 +712,7 @@ export async function resolveQaSurahsForReciter(reciter) {
     let fileMap = null;
     if (invoke) {
       fileMap = await invoke("fetch_qa_surahs", { qaQariId: reciter.qaQariId });
-    } else {
+    } else if (typeof fetch === "function") {
       const resp = await fetch(`https://quranicaudio.com/api/qaris/${reciter.qaQariId}/audio_files/mp3`);
       if (resp.ok) {
         const arr = await resp.json();
@@ -447,9 +744,10 @@ export async function resolveQaSurahsForReciter(reciter) {
 }
 
 export function getReciterById(id) {
-  const exact = catalog.find((r) => r.id === id);
+  const normId = normalizeLegacyReciterId(id, catalog);
+  const exact = catalog.find((r) => r.id === normId);
   if (exact) return exact;
-  const prefix = String(id).split("_")[0];
+  const prefix = String(normId).split("_")[0];
   const byReciter = catalog.find((r) => r.id.startsWith(`${prefix}_`));
   if (byReciter) return byReciter;
   const husary = catalog.find(

@@ -1,9 +1,9 @@
-use crate::audio::sync::SyncKind;
 use crate::data::quran::{clean_surah_title, format_revelation_type, tokenize_ayah_words, QuranDataset};
 use crate::data::to_arabic_digits;
 use crate::gpu::typography::{FontRole, HAlign, HitBoxRect, TypographyEngine, VAlign};
 use crate::ui::icons::{draw_icon_animated, IconKind};
-use crate::ui::state_ui::{ActiveModal, AppUiState, HitId, TextFocus};
+use crate::ui::state_ui::{ActiveModal, AppUiState, DockPopover, HitId, TextFocus};
+use crate::ui::sync_kind_badge;
 use crate::ui::widgets::{word_u16_range, DrawCtx};
 
 pub struct CachedAyahSpan {
@@ -74,7 +74,7 @@ fn ensure_reader_cache<'a>(
                 });
             }
         } else {
-            let para_w = (body_w - 64.0).clamp(380.0, 760.0);
+            let para_w = (body_w - 48.0).clamp(340.0, 780.0);
             for chunk in surah.ayahs.chunks(18) {
                 let mut combined = String::new();
                 struct RawSpan {
@@ -144,10 +144,28 @@ fn ensure_reader_cache<'a>(
 }
 
 pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
-    let pw = (w - 190.0).clamp(510.0, 940.0);
-    let ph = (h - 224.0).clamp(320.0, 620.0);
+    let pw = if w < 680.0 {
+        (w - 32.0).clamp(400.0, 840.0)
+    } else {
+        (w - 176.0).clamp(520.0, 840.0)
+    };
+    let py = 68.0;
+    let subtitle_visible = state.persisted.show_subtitle_ayah
+        && state.active_modal == ActiveModal::None
+        && state.active_popover == DockPopover::None
+        && (state.active_sync.is_some()
+            || state
+                .sync_engine
+                .evaluate(
+                    state.persisted.last_surah,
+                    state.position_secs,
+                    state.persisted.sync_offset_ms,
+                )
+                .is_some());
+    let bot_limit = if subtitle_visible { h - 160.0 } else { h - 114.0 };
+    let ph = (bot_limit - py).clamp(300.0, 640.0);
     let px = (w - pw) * 0.5;
-    let py = 64.0;
+    let compact = w < 960.0 || pw < 680.0;
 
     ctx.draw_panel_surface(px, py, pw, ph, ctx.theme.corner_radius, 22.0, 0.20, 1.0, [-1e4, -1e4, 1e4, 1e4]);
 
@@ -160,46 +178,58 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
         to_arabic_digits(&juz.to_string())
     );
     let is_fav = state.persisted.favorites.contains(&surah.n);
-    let show_sync_pill = state.persisted.last_surah == surah.n && state.sync_engine.kind != SyncKind::None;
+    let sync_badge = if state.persisted.last_surah == surah.n {
+        sync_kind_badge(state.sync_engine.kind)
+    } else {
+        None
+    };
 
     if !ctx.pass_lenses_only {
-        // Header row — cleanly separated right title/meta vs left tools
-        let hdr_h = 56.0;
-        ctx.gpu.draw_text(&surah.name, px + pw - 176.0, py + 12.0, 154.0, 34.0, FontRole::AmiriQuran, 25.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
-        if pw >= 680.0 {
-            ctx.gpu.draw_text(&meta, px + pw - 356.0, py + 16.0, 174.0, 26.0, FontRole::CairoRegular, 11.5, ctx.theme.text_secondary, HAlign::Right, VAlign::Center, false, true);
-        }
-        if show_sync_pill && pw >= 790.0 {
-            let s_lbl = if state.sync_engine.kind == SyncKind::Word { "تزامن كلمة بكلمة" } else { "تتبع الآيات" };
-            ctx.gpu.fill_rounded(px + pw - 476.0, py + 17.0, 114.0, 24.0, 12.0, [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.22]);
-            ctx.gpu.draw_text(s_lbl, px + pw - 476.0, py + 17.0, 114.0, 24.0, FontRole::CairoSemiBold, 10.5, ctx.theme.accent, HAlign::Center, VAlign::Center, false, true);
+        // Header row — cleanly separated right title/sync/meta vs left tools
+        let hdr_h = if compact { 52.0 } else { 56.0 };
+        let title_fs = if compact { 21.5 } else { 25.0 };
+        ctx.gpu.draw_text(&surah.name, px + pw - 166.0, py + 10.0, 148.0, 34.0, FontRole::AmiriQuran, title_fs, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+        if let Some(s_lbl) = sync_badge {
+            if pw >= 680.0 {
+                let bx = px + pw - 282.0;
+                ctx.gpu.fill_rounded(bx, py + 16.0, 108.0, 24.0, 12.0, [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.22]);
+                ctx.gpu.stroke_rounded(bx, py + 16.0, 108.0, 24.0, 12.0, 0.8, [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.45]);
+                ctx.gpu.draw_text(s_lbl, bx + 4.0, py + 16.0, 100.0, 24.0, FontRole::CairoSemiBold, 10.2, ctx.theme.accent, HAlign::Center, VAlign::Center, false, true);
+                if pw >= 800.0 {
+                    ctx.gpu.draw_text(&meta, px + pw - 462.0, py + 15.0, 172.0, 26.0, FontRole::CairoRegular, 11.2, ctx.theme.text_secondary, HAlign::Right, VAlign::Center, false, true);
+                }
+            }
+        } else if pw >= 680.0 {
+            ctx.gpu.draw_text(&meta, px + pw - 346.0, py + 15.0, 172.0, 26.0, FontRole::CairoRegular, 11.2, ctx.theme.text_secondary, HAlign::Right, VAlign::Center, false, true);
         }
 
         // Left Header Tools
-        let fav_x = px + 18.0;
-        let (ftx, fty, fsc, _) = ctx.eval_magnetic(&HitId::ReaderToggleFav, fav_x, py + 14.0, 30.0, 30.0, 4.5, 0.16);
+        let fav_x = px + 16.0;
+        let tool_y = py + (hdr_h - 28.0) * 0.5;
+        let (ftx, fty, fsc, _) = ctx.eval_magnetic(&HitId::ReaderToggleFav, fav_x, tool_y - 1.0, 30.0, 30.0, 4.5, 0.16);
         let fav_anim = ctx.current_icon_anim(&HitId::ReaderToggleFav, is_fav);
-        ctx.gpu.fill_circle(fav_x + 15.0 + ftx, py + 29.0 + fty, 15.0 * fsc, if is_fav { [0.96, 0.35, 0.42, 0.28] } else { ctx.theme.pill_fill });
-        ctx.gpu.stroke_circle(fav_x + 15.0 + ftx, py + 29.0 + fty, 15.0 * fsc, 0.8, ctx.theme.border_subtle);
-        draw_icon_animated(ctx.gpu, IconKind::Heart, fav_x + 15.0 + ftx * 1.2, py + 29.0 + fty * 1.2, 14.5 * fsc, if is_fav { [0.98, 0.44, 0.50, 1.0] } else { ctx.theme.text_primary }, fav_anim);
-        ctx.add_hit(HitId::ReaderToggleFav, fav_x, py + 14.0, 30.0, 30.0, Some("إضافة للمفضلة"), true);
+        ctx.gpu.fill_circle(fav_x + 15.0 + ftx, tool_y + 14.0 + fty, 15.0 * fsc, if is_fav { [0.96, 0.35, 0.42, 0.28] } else { ctx.theme.pill_fill });
+        ctx.gpu.stroke_circle(fav_x + 15.0 + ftx, tool_y + 14.0 + fty, 15.0 * fsc, 0.8, ctx.theme.border_subtle);
+        draw_icon_animated(ctx.gpu, IconKind::Heart, fav_x + 15.0 + ftx * 1.2, tool_y + 14.0 + fty * 1.2, 14.5 * fsc, if is_fav { [0.98, 0.44, 0.50, 1.0] } else { ctx.theme.text_primary }, fav_anim);
+        ctx.add_hit(HitId::ReaderToggleFav, fav_x, tool_y - 1.0, 30.0, 30.0, Some("إضافة للمفضلة"), true);
 
-        ctx.draw_pill(HitId::ReaderFontDec, fav_x + 36.0, py + 15.0, 32.0, 28.0, "أ-", false, false, 12.0, Some("تصغير الخط"));
-        ctx.draw_pill(HitId::ReaderFontInc, fav_x + 74.0, py + 15.0, 32.0, 28.0, "أ+", false, false, 12.0, Some("تكبير الخط"));
+        ctx.draw_pill(HitId::ReaderFontDec, fav_x + 36.0, tool_y, 32.0, 28.0, "أ-", false, false, 12.0, Some("تصغير الخط"));
+        ctx.draw_pill(HitId::ReaderFontInc, fav_x + 74.0, tool_y, 32.0, 28.0, "أ+", false, false, 12.0, Some("تكبير الخط"));
         let mode_lbl = if state.reader_verse_by_verse { "آية بآية" } else { "صفحة متصلة" };
-        ctx.draw_pill(HitId::ReaderToggleMode, fav_x + 114.0, py + 15.0, 92.0, 28.0, mode_lbl, false, false, 11.5, Some("تبديل نمط القراءة"));
-        ctx.draw_pill(HitId::ReaderAddToPlaylist, fav_x + 214.0, py + 15.0, 72.0, 28.0, "+ قائمة", false, false, 11.5, Some("إضافة السورة إلى قائمة"));
+        ctx.draw_pill(HitId::ReaderToggleMode, fav_x + 112.0, tool_y, 88.0, 28.0, mode_lbl, false, false, 11.2, Some("تبديل نمط القراءة"));
+        ctx.draw_pill(HitId::ReaderAddToPlaylist, fav_x + 206.0, tool_y, 68.0, 28.0, "+ قائمة", false, false, 11.2, Some("إضافة السورة إلى قائمة"));
 
         ctx.gpu.draw_line(px + 18.0, py + hdr_h, px + pw - 18.0, py + hdr_h, 1.0, [1.0, 1.0, 1.0, 0.12]);
 
         // Scrollable Mushaf Canvas
-        let body_x = px + 26.0;
+        let body_x = px + 24.0;
         let body_y = py + hdr_h + 6.0;
-        let body_w = pw - 52.0;
+        let body_w = pw - 48.0;
         let body_h = ph - hdr_h - 14.0;
         state.reader_click_ayahs.clear();
 
-        let font_sz = (27.5 * state.persisted.font_scale as f32).clamp(18.0, 44.0);
+        let base_fs = if compact { 25.0 } else { 27.5 };
+        let font_sz = (base_fs * state.persisted.font_scale as f32).clamp(18.0, 44.0);
         let active_ayah = if state.persisted.last_surah == surah.n {
             state.active_sync.map(|s| s.ayah_num)
         } else {
@@ -218,7 +248,11 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
         let mut active_doc_y: Option<f32> = None;
         let pending_target_ayah = state.pending_reader_scroll_ayah.take();
         let mut pending_doc_y: Option<f32> = None;
-        let basmala_h = if surah.n != 1 && surah.n != 9 { 52.0 } else { 0.0 };
+        let basmala_h = if surah.n != 1 && surah.n != 9 {
+            if compact { 44.0 } else { 52.0 }
+        } else {
+            0.0
+        };
         if let Some(cache) = &state.reader_cache {
             let mut doc_y = basmala_h;
             if state.reader_verse_by_verse {
@@ -277,10 +311,12 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
         let mut cy = body_y + 12.0 - state.reader_scroll_y;
 
         if surah.n != 1 && surah.n != 9 {
-            if cy + 42.0 >= body_y && cy <= body_y + body_h {
-                ctx.gpu.draw_text_glow("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", body_x, cy, body_w, 42.0, FontRole::AmiriQuran, (font_sz * 1.04).min(38.0), ctx.theme.text_primary, HAlign::Center, VAlign::Center);
+            let b_draw_h = if compact { 36.0 } else { 42.0 };
+            let b_fs = (font_sz * 1.02).min(if compact { 30.0 } else { 36.0 });
+            if cy + b_draw_h >= body_y && cy <= body_y + body_h {
+                ctx.gpu.draw_text_glow("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", body_x, cy, body_w, b_draw_h, FontRole::AmiriQuran, b_fs, ctx.theme.text_primary, HAlign::Center, VAlign::Center);
             }
-            cy += 52.0;
+            cy += basmala_h;
         }
 
         let cache = state.reader_cache.take();
@@ -322,7 +358,7 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
                     cy += ch + 10.0;
                 }
             } else {
-                let para_w = (body_w - 64.0).clamp(380.0, 760.0);
+                let para_w = (body_w - 48.0).clamp(340.0, 780.0);
                 let para_x = body_x + (body_w - para_w) * 0.5;
                 for ch_item in &c_ref.chunks {
                     let mh = ch_item.height;
@@ -332,7 +368,7 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
                                 let is_act = active_ayah == Some(sp.ayah_num);
                                 for b in &sp.boxes {
                                     if is_act {
-                                        ctx.gpu.fill_rounded(para_x + b.left - 3.0, cy + b.top - 2.0, b.width + 6.0, b.height + 4.0, 8.0, [1.0, 1.0, 1.0, 0.14]);
+                                        ctx.gpu.fill_rounded(para_x + b.left - 3.0, cy + b.top - 2.0, b.width + 6.0, b.height + 4.0, 8.0, [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.14]);
                                     }
                                     state.reader_click_ayahs.push((para_x + b.left, cy + b.top, b.width, b.height, sp.ayah_num));
                                 }
@@ -341,7 +377,8 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
                                         for (wi, ws, wl) in &sp.word_ranges {
                                             if *wi == w_idx {
                                                 for wb in TypographyEngine::hit_test_range(l, *ws, *wl) {
-                                                    ctx.gpu.fill_rounded(para_x + wb.left - 2.0, cy + wb.top - 1.0, wb.width + 4.0, wb.height + 2.0, 6.0, [0.96, 0.78, 0.34, 0.38]);
+                                                    ctx.gpu.fill_rounded(para_x + wb.left - 2.0, cy + wb.top - 1.0, wb.width + 4.0, wb.height + 2.0, 6.0, [0.96, 0.78, 0.34, 0.28]);
+                                                    ctx.gpu.fill_rounded(para_x + wb.left - 1.0, cy + wb.top + wb.height - 2.0, wb.width + 2.0, 2.0, 1.0, [0.96, 0.78, 0.34, 0.92]);
                                                 }
                                             }
                                         }
@@ -402,7 +439,15 @@ fn highlight_word_in_ayah(
                 wb.width + 4.0,
                 wb.height + 2.0,
                 6.0,
-                [0.96, 0.78, 0.34, 0.40],
+                [0.96, 0.78, 0.34, 0.28],
+            );
+            ctx.gpu.fill_rounded(
+                ox + wb.left - 1.0,
+                oy + wb.top + wb.height - 2.0,
+                wb.width + 2.0,
+                2.0,
+                1.0,
+                [0.96, 0.78, 0.34, 0.92],
             );
         }
     }

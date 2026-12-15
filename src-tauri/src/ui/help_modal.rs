@@ -1,4 +1,4 @@
-use crate::gpu::typography::{FontRole, HAlign, VAlign};
+use crate::gpu::typography::{FontRole, HAlign, TypographyEngine, VAlign};
 use crate::ui::icons::{draw_icon_animated, IconKind};
 use crate::ui::state_ui::{AppUiState, HitId};
 use crate::ui::widgets::DrawCtx;
@@ -27,7 +27,7 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
         "المساعدة ودليل التثبيت والأسئلة الشائعة — أُنس (Uns)",
         mx + 62.0,
         my + 14.0,
-        mw - 82.0,
+        mw - 84.0,
         24.0,
         FontRole::CairoBold,
         16.0,
@@ -41,7 +41,7 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
         "مجاني ١٠٠٪ بلا إعلانات • يدعم Windows (المثبت والنسخة المحمولة)، Android، و Android TV",
         mx + 62.0,
         my + 38.0,
-        mw - 82.0,
+        mw - 84.0,
         18.0,
         FontRole::CairoRegular,
         11.0,
@@ -52,28 +52,28 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
         true,
     );
 
-    // Tabs row
+    // Tabs row (8px gaps, clean fit)
     let tabs: [(u8, &str); 4] = [
         (0, "عن أُنس والمنصات"),
         (1, "إيه اللي شغال أوفلاين؟"),
         (2, "خطوات التثبيت والتحديث"),
-        (3, "الأسئلة الشائعة (FAQ)"),
+        (3, "الأسئلة الشائعة والاختصارات"),
     ];
     let mut tx = mx + mw - 20.0;
     let ty = my + 68.0;
     for (idx, lbl) in tabs {
-        let bw = (lbl.chars().count() as f32 * 6.8 + 26.0).clamp(112.0, 180.0);
+        let bw = (lbl.chars().count() as f32 * 6.4 + 24.0).clamp(112.0, 186.0);
         tx -= bw;
-        ctx.draw_pill(HitId::HelpTabSelect(idx), tx, ty, bw, 30.0, lbl, state.help_tab == idx, false, 11.0, None);
+        ctx.draw_pill(HitId::HelpTabSelect(idx), tx, ty, bw, 30.0, lbl, state.help_tab == idx, false, 10.8, None);
         tx -= 8.0;
     }
-    ctx.gpu.draw_line(mx + 18.0, ty + 38.0, mx + mw - 18.0, ty + 38.0, 1.0, ctx.theme.border_subtle);
+    ctx.gpu.draw_line(mx + 20.0, ty + 38.0, mx + mw - 20.0, ty + 38.0, 1.0, ctx.theme.border_subtle);
 
-    // Scrollable Body
-    let sx = mx + 22.0;
+    // Scrollable Body (>= 16px margins, zero clipped footer text)
+    let sx = mx + 20.0;
     let sy = ty + 46.0;
-    let sw = mw - 44.0;
-    let sh = mh - (sy - my) - 18.0;
+    let sw = mw - 40.0;
+    let sh = mh - (sy - my) - 20.0;
     ctx.gpu.push_clip(sx, sy, sw, sh);
 
     let start_y = sy + 4.0 - state.help_scroll_y;
@@ -97,25 +97,99 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
         ],
         _ => &[
             ("هل يوجد أي إعلانات أو اشتراكات في أُنس؟", "لا، البرنامج خالٍ تمامًا من الإعلانات والمشتريات، وكل الميزات الأساسية مفتوحة مجانًا للجميع لوجه الله."),
-            ("ليه بعض القراء زمان ماكنوش بيشتغلوا أو الآيات بتتأخر؟", "تم إصلاح نظام الخوادم الاحتياطية ومعالجة إعادة التوجيه (Redirects) وإضافة تزامن تلقائي تقديري موزون لحين تحميل بيانات التوقيت الدقيقة، كما يتم مطابقة ملف صوت القارئ مع توقيت التلاوة لنفس الإصدار."),
+            ("كيف يعمل نظام التزامن رباعي المستويات؟", "يختار أُنس تلقائيًا أعلى دقة متاحة لصوت القارئ النشط: تزامن كلمة بكلمة، تتبع الآيات الموزون، تتبع صوتي ذكي للملفات الأوفلاين، أو تتبع تقديري فوري — مع إمكانية المعايرة بالمللي ثانية من الإعدادات."),
             ("إزاي أبدل الخلفيات الحية تلقائيًا؟", "من الإعدادات → معرض المشاهد والخلفيات: فعّل زر «التغيير التلقائي» واختر المدة (من ٣٠ ثانية حتى ١٥ دقيقة)، أو اضغط «تبديل الآن» للتجربة فورًا."),
             ("إزاي أفتح وضع المصحف 3D القديم؟", "اضغط على أيقونة الكتاب المفتوح ثلاثي الأبعاد في الشريط الجانبي (أو استخدم تقليب الصفحة بسحبها أو بالأسهم ← →)."),
         ],
     };
 
-    for (title, body) in cards {
-        let lines = body.matches('\n').count() as f32 + 1.0 + (body.chars().count() as f32 / 86.0).ceil();
-        let ch = (52.0 + lines * 20.0).clamp(92.0, 230.0);
-        if cy + ch >= sy && cy <= sy + sh {
-            ctx.gpu.fill_rounded(sx, cy, sw - 14.0, ch, 16.0, ctx.theme.pill_fill);
-            ctx.gpu.stroke_rounded(sx, cy, sw - 14.0, ch, 16.0, 0.85, ctx.theme.border_subtle);
-            ctx.gpu.draw_text(title, sx + 16.0, cy + 10.0, sw - 46.0, 24.0, FontRole::CairoBold, 13.0, ctx.theme.gold, HAlign::Right, VAlign::Center, false, true);
-            ctx.gpu.draw_text(body, sx + 16.0, cy + 38.0, sw - 46.0, ch - 46.0, FontRole::CairoRegular, 11.4, ctx.theme.text_primary, HAlign::Right, VAlign::Top, true, true);
+    let card_w = sw - 14.0;
+    let body_w = card_w - 32.0;
+
+    // 2-column grid for Platform overview on Tab 0, or sectioned cards measured dynamically via DirectWrite
+    if state.help_tab == 0 && sw >= 620.0 {
+        let col_gap = 12.0;
+        let col_w = (card_w - col_gap) * 0.5;
+        let col_body_w = col_w - 32.0;
+        for pair in cards.chunks(2) {
+            let mut row_h = 104.0f32;
+            for (_, body) in pair {
+                let mh = ctx
+                    .gpu
+                    .typo
+                    .create_layout(body, FontRole::CairoRegular, 11.4, HAlign::Right, VAlign::Top, true, true, col_body_w, 400.0)
+                    .as_ref()
+                    .map(|l| TypographyEngine::measure_layout(l).1)
+                    .unwrap_or(68.0);
+                row_h = row_h.max(mh + 54.0);
+            }
+            for (c_idx, (title, body)) in pair.iter().enumerate() {
+                let cx = sx + (1 - c_idx) as f32 * (col_w + col_gap);
+                if cy + row_h >= sy && cy <= sy + sh {
+                    ctx.gpu.fill_rounded(cx, cy, col_w, row_h, 16.0, ctx.theme.pill_fill);
+                    ctx.gpu.stroke_rounded(cx, cy, col_w, row_h, 16.0, 0.85, ctx.theme.border_subtle);
+                    ctx.gpu.draw_text(title, cx + 16.0, cy + 10.0, col_body_w, 24.0, FontRole::CairoBold, 12.8, ctx.theme.gold, HAlign::Right, VAlign::Center, false, true);
+                    ctx.gpu.draw_text(body, cx + 16.0, cy + 38.0, col_body_w, row_h - 46.0, FontRole::CairoRegular, 11.4, ctx.theme.text_primary, HAlign::Right, VAlign::Top, true, true);
+                }
+            }
+            cy += row_h + 12.0;
         }
-        cy += ch + 10.0;
+    } else {
+        for (title, body) in cards {
+            let mh = ctx
+                .gpu
+                .typo
+                .create_layout(body, FontRole::CairoRegular, 11.4, HAlign::Right, VAlign::Top, true, true, body_w, 600.0)
+                .as_ref()
+                .map(|l| TypographyEngine::measure_layout(l).1)
+                .unwrap_or(64.0);
+            let ch = (mh + 54.0).max(88.0);
+            if cy + ch >= sy && cy <= sy + sh {
+                ctx.gpu.fill_rounded(sx, cy, card_w, ch, 16.0, ctx.theme.pill_fill);
+                ctx.gpu.stroke_rounded(sx, cy, card_w, ch, 16.0, 0.85, ctx.theme.border_subtle);
+                ctx.gpu.draw_text(title, sx + 16.0, cy + 10.0, body_w, 24.0, FontRole::CairoBold, 13.0, ctx.theme.gold, HAlign::Right, VAlign::Center, false, true);
+                ctx.gpu.draw_text(body, sx + 16.0, cy + 38.0, body_w, ch - 46.0, FontRole::CairoRegular, 11.4, ctx.theme.text_primary, HAlign::Right, VAlign::Top, true, true);
+            }
+            cy += ch + 12.0;
+        }
     }
 
-    let content_h = (cy + 10.0) - start_y;
+    // Keyboard shortcuts table on Tab 0 & Tab 3
+    if state.help_tab == 0 || state.help_tab == 3 {
+        if cy + 28.0 >= sy && cy <= sy + sh {
+            ctx.gpu.draw_text("اختصارات لوحة المفاتيح والتحكم السريع", sx + 4.0, cy, card_w - 8.0, 24.0, FontRole::CairoBold, 12.5, ctx.theme.accent, HAlign::Right, VAlign::Center, false, true);
+        }
+        cy += 28.0;
+        let shortcuts: [(&str, &str); 6] = [
+            ("Space", "تشغيل / إيقاف التلاوة"),
+            ("← / →", "تقديم أو تأخير ١٠ ثوانٍ (أو تقليب 3D)"),
+            ("↑ / ↓", "رفع أو خفض مستوى الصوت"),
+            ("F11 / Esc", "تفعيل أو الخروج من وضع ملء الشاشة"),
+            ("M", "كتم أو استعادة الصوت"),
+            ("كليك يمين", "تحديد حلقة تكرار (أ–ب) على الشريط"),
+        ];
+        let cols = if card_w < 480.0 { 1usize } else { 2usize };
+        let col_gap = 10.0;
+        let sc_w = if cols == 1 { card_w } else { (card_w - col_gap) * 0.5 };
+        for (idx, (key_lbl, desc)) in shortcuts.iter().enumerate() {
+            let col = idx % cols;
+            let row = idx / cols;
+            let bx = sx + (cols - 1 - col) as f32 * (sc_w + col_gap);
+            let by = cy + row as f32 * 40.0;
+            if by + 34.0 >= sy && by <= sy + sh {
+                let key_rtl = key_lbl.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
+                ctx.gpu.fill_rounded(bx, by, sc_w, 34.0, 10.0, [1.0, 1.0, 1.0, 0.05]);
+                ctx.gpu.stroke_rounded(bx, by, sc_w, 34.0, 10.0, 0.8, ctx.theme.border_subtle);
+                ctx.gpu.fill_rounded(bx + 8.0, by + 5.0, 96.0, 24.0, 7.0, [1.0, 1.0, 1.0, 0.09]);
+                ctx.gpu.draw_text(key_lbl, bx + 10.0, by + 5.0, 92.0, 24.0, FontRole::CairoSemiBold, 10.0, ctx.theme.gold, HAlign::Center, VAlign::Center, false, key_rtl);
+                ctx.gpu.draw_text(desc, bx + 112.0, by, (sc_w - 124.0).max(40.0), 34.0, FontRole::CairoRegular, 10.8, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+            }
+        }
+        let sc_rows = (shortcuts.len() + cols - 1) / cols;
+        cy += sc_rows as f32 * 40.0 + 8.0;
+    }
+
+    let content_h = (cy + 16.0) - start_y;
     state.help_max_scroll = (content_h - sh).max(0.0);
     state.help_scroll_y = state.help_scroll_y.clamp(0.0, state.help_max_scroll);
     ctx.draw_scrollbar(sx + sw - 8.0, sy + 4.0, sh - 8.0, state.help_scroll_y, state.help_max_scroll);

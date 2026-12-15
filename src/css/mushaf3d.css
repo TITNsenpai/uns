@@ -300,7 +300,24 @@
   100% { transform: rotateY(0deg); filter: brightness(1); }
 }
 
-@media (max-width: 680px) {
+.m3d-mobile-bar {
+  display: none;
+}
+
+.mushaf3d-panel.is-single-leaf .m3d-spread {
+  grid-template-columns: 1fr;
+}
+.mushaf3d-panel.is-single-leaf .m3d-leaf--left,
+.mushaf3d-panel.is-single-leaf .m3d-spine {
+  display: none;
+}
+.mushaf3d-panel.is-single-leaf .m3d-flip-sheet {
+  right: 0;
+  width: 100%;
+  transform-origin: right center;
+}
+
+@media (max-width: 839px) {
   .m3d-spread {
     grid-template-columns: 1fr;
   }

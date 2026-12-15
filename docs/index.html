@@ -35,7 +35,7 @@
     }
 
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; overflow-x: clip; }
     body {
       margin: 0;
       font-family: "UnsCairo", "Segoe UI", Tahoma, sans-serif;
@@ -46,6 +46,7 @@
         linear-gradient(165deg, var(--bg-0) 0%, var(--bg-1) 55%, #050c16 100%);
       min-height: 100vh;
       line-height: 1.75;
+      overflow-x: clip;
     }
 
     a { color: inherit; text-decoration: none; }
@@ -59,6 +60,7 @@
       color: var(--gold);
       direction: ltr;
       unicode-bidi: embed;
+      overflow-wrap: anywhere;
     }
 
     .container {
@@ -137,7 +139,7 @@
       margin: 14px 0 8px;
       font-size: clamp(2rem, 4.4vw, 3.3rem);
       font-weight: 900;
-      letter-spacing: -0.01em;
+      letter-spacing: 0;
     }
     .hero h1 span {
       color: var(--gold);
@@ -230,6 +232,7 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
+      min-width: 0;
     }
     .glass-card--highlight {
       border-color: var(--border-gold);
@@ -308,6 +311,16 @@
       gap: 10px;
       align-items: center;
     }
+    .shot-pair--equal {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: stretch;
+    }
+    .shot-grid-phones {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-items: start;
+    }
     .shot-caption {
       font-size: 0.82rem;
       color: var(--muted);
@@ -379,7 +392,21 @@
     }
 
     @media (max-width: 920px) {
-      .dl-grid, .guide-grid, .shot-pair {
+      .top-nav {
+        position: static;
+        border-radius: 18px;
+        padding: 10px 14px;
+        justify-content: center;
+      }
+      .nav-links {
+        justify-content: center;
+        gap: 6px;
+      }
+      .nav-links a {
+        padding: 4px 10px;
+        font-size: 0.84rem;
+      }
+      .dl-grid, .guide-grid, .shot-pair, .shot-pair--equal, .shot-grid-phones {
         grid-template-columns: 1fr;
       }
     }
@@ -389,7 +416,7 @@
   <nav class="top-nav" aria-label="التنقل الرئيسي">
     <div class="brand">
       <img src="../src-tauri/icons/128x128@2x.png" alt="شعار أُنس" />
-      <span>أُنس | Uns (v2.2.0)</span>
+      <span>أُنس | Uns (v2.3.0)</span>
     </div>
     <div class="nav-links">
       <a href="#downloads">التحميل المباشر</a>
@@ -402,7 +429,7 @@
 
   <main class="container">
     <header class="hero">
-      <span class="hero-badge">إصدار v2.2.0 • مجاني ١٠٠٪ • بلا إعلانات • بلا تتبع</span>
+      <span class="hero-badge">إصدار v2.3.0 • مجاني ١٠٠٪ • بلا إعلانات • بلا تتبع</span>
       <h1>رفيق القرآن الهادئ — <span>أُنس</span></h1>
       <p>
         المصحف الشريف كاملًا بالرسم العثماني دون اتصال، تلاوات خاشعة لعشرات القراء مع التتبع كلمةً بكلمة،
@@ -410,9 +437,9 @@
         <strong>Windows</strong>، <strong>النسخة المحمولة Portable</strong>، <strong>Android للموبايل والتابلت</strong>، وشاشات <strong>Android TV</strong>.
       </p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Setup-Windows-x64.exe" download>⬇ تحميل لـ Windows (412.86 MB)</a>
-        <a class="btn btn-teal" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Android-TV.apk" download>📱 تحميل Android &amp; TV APK (66.65 MB)</a>
-        <a class="btn" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Portable-Windows-x64.zip" download>🎒 النسخة المحمولة Portable (405.58 MB)</a>
+        <a class="btn btn-primary" href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe" download>⬇ تحميل لـ Windows (412.91 MB)</a>
+        <a class="btn btn-teal" href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk" download>📱 تحميل Android &amp; TV APK (66.68 MB)</a>
+        <a class="btn" href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip" download>🎒 النسخة المحمولة Portable (405.65 MB)</a>
         <a class="btn" href="../src/index.html">🌐 معاينة واجهة الويب مباشرة</a>
       </div>
     </header>
@@ -426,37 +453,37 @@
         <article class="glass-card glass-card--highlight">
           <span class="dl-tag">Windows 10 / 11 (x64)</span>
           <h3>المثبت الرسمي — uns-setup.exe</h3>
-          <p class="dl-meta">الحجم: <strong>412.86 MB</strong> • محرك Direct3D11 + Direct2D</p>
+          <p class="dl-meta">الحجم: <strong>412.91 MB</strong> • محرك Direct3D11 + Direct2D</p>
           <ul class="dl-list">
             <li>واجهة تثبيت زجاجية تفاعلية ويفتح البرنامج تلقائيًا فور الانتهاء.</li>
             <li>يتضمن Dynamic Island (الحبة العلوية التفاعلية)، 84 فيديو حي و52 صورة HD.</li>
             <li>يحفظ الإعدادات والتلاوات المحملة تلقائيًا عند التحديث.</li>
           </ul>
-          <a class="btn btn-primary" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Setup-Windows-x64.exe" download>تحميل uns-setup.exe</a>
+          <a class="btn btn-primary" href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe" download>تحميل uns-setup.exe</a>
         </article>
 
         <article class="glass-card">
           <span class="dl-tag">بدون تثبيت (USB / محمول)</span>
           <h3>النسخة المحمولة — uns-portable.zip</h3>
-          <p class="dl-meta">الحجم: <strong>405.58 MB</strong> • يعمل من أي مجلد أو فلاشة</p>
+          <p class="dl-meta">الحجم: <strong>405.65 MB</strong> • يعمل من أي مجلد أو فلاشة</p>
           <ul class="dl-list">
             <li>تحتوي على <code>uns.exe</code> و<code>portable.flag</code> ومجلد <code>resources/</code> كاملًا.</li>
             <li>لا تحتاج صلاحيات مسؤول (Administrator) ولا تكتب خارج مجلدها.</li>
             <li>جميع بياناتك وتلاواتك تُحفظ داخل مجلد <code>data/</code> بجانب البرنامج.</li>
           </ul>
-          <a class="btn" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Portable-Windows-x64.zip" download>تحميل uns-portable.zip</a>
+          <a class="btn" href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip" download>تحميل uns-portable.zip</a>
         </article>
 
         <article class="glass-card glass-card--highlight">
           <span class="dl-tag">Android 7+ &amp; Android TV</span>
           <h3>تطبيق أندرويد — uns-android.apk</h3>
-          <p class="dl-meta">الحجم: <strong>66.65 MB</strong> • توقيع رقمي v2 + v3</p>
+          <p class="dl-meta">الحجم: <strong>66.68 MB</strong> • توقيع رقمي v2 + v3</p>
           <ul class="dl-list">
             <li>حزمة موحدة للموبايل والتابلت (لمس وسحب) ولشاشات Android TV (بالريموت).</li>
             <li>المصحف كامل أوفلاين (٦٠٤ صفحات) + المصحف 3D + 12 صوت طبيعة حقيقي.</li>
             <li>بدون فيديوهات ثقيلة لتخفيف الحجم مع عرض الصور العالية الدقة لكل المشاهد.</li>
           </ul>
-          <a class="btn btn-teal" href="https://github.com/TITNsenpai/uns/releases/download/v2.2.0/Uns-Android-TV.apk" download>تحميل uns-android.apk</a>
+          <a class="btn btn-teal" href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk" download>تحميل uns-android.apk</a>
         </article>
       </div>
     </section>
@@ -475,7 +502,7 @@
             <li><strong>النسخة المحمولة:</strong> فك ضغط <code>uns-portable.zip</code> في أي مجلد وتأكد من بقاء <code>portable.flag</code> ومجلد <code>resources</code> بجانب <code>uns.exe</code> ثم شغّله مباشرة.</li>
             <li><strong>التحديث:</strong> لتحديث نسخة Windows، شغّل أحدث <code>uns-setup.exe</code> أو استبدل ملفات النسخة المحمولة — بياناتك وختمتك ومفضلتك تبقى محفوظة.</li>
           </ol>
-          <div class="shot-pair">
+          <div class="shot-pair shot-pair--equal">
             <div class="shot-frame">
               <img src="screenshots/windows-installer.png" alt="مثبت أُنس على ويندوز" />
               <div class="shot-caption">شاشة التثبيت التفاعلية لـ Windows</div>
@@ -492,16 +519,26 @@
           <ol>
             <li>حمّل <code>uns-android.apk</code> مباشرة على هاتفك أو التابلت.</li>
             <li>اضغط على الملف؛ عند ظهور تنبيه الأمان فعّل خيار «السماح بالتثبيت من هذا المصدر» ثم اضغط «تثبيت».</li>
-            <li>استخدم شريط التنقل السفلي للتنقل السريع، واسحب الشاشة يمينًا ويسارًا داخل وضع المصحف 3D لتقليب الصفحات، وللتحديث ثبّت الإصدار الجديد فوق القديم مباشرة.</li>
+            <li><strong>واجهة متكيّفة حسب الجهاز:</strong> على الموبايل تظهر القائمة السفلية الخماسية والمشغّل المصغّر مع لوحة «التلاوة الآن» الكاملة، وعلى التابلت شريط تنقل جانبي وقراءة مقسومة السور مع المصحف 3D بصفحتين متقابلتين.</li>
           </ol>
-          <div class="shot-pair">
+          <div class="shot-grid-phones">
             <div class="shot-frame">
-              <img src="screenshots/android-mobile.png" alt="أُنس على هاتف أندرويد" />
-              <div class="shot-caption">واجهة الموبايل (390×844)</div>
+              <img src="screenshots/android-mobile.png" alt="أُنس على هاتف أندرويد — الواجهة الرئيسية" />
+              <div class="shot-caption">الموبايل — الرئيسية والمشغّل المصغّر (390×844)</div>
             </div>
             <div class="shot-frame">
+              <img src="screenshots/android-mobile-now.png" alt="أُنس على هاتف أندرويد — لوحة التلاوة الآن" />
+              <div class="shot-caption">الموبايل — لوحة التلاوة الآن والتزامن الحي</div>
+            </div>
+          </div>
+          <div class="shot-pair shot-pair--equal">
+            <div class="shot-frame">
               <img src="screenshots/android-tablet-3d.png" alt="المصحف 3D على التابلت" />
-              <div class="shot-caption">التابلت مع المصحف العتيق 3D</div>
+              <div class="shot-caption">التابلت — المصحف العتيق 3D (1024×768)</div>
+            </div>
+            <div class="shot-frame">
+              <img src="screenshots/android-tablet-reader.png" alt="قارئ السور المقسوم على التابلت" />
+              <div class="shot-caption">التابلت — قارئ القرآن وفهرس السور المقسوم</div>
             </div>
           </div>
         </article>
@@ -511,11 +548,17 @@
           <ol>
             <li>حمّل <code>uns-android.apk</code> على التلفاز عبر تطبيق <code>Downloader</code> أو انقله بفلاشة USB، أو عبر الكمبيوتر بالأمر <code>adb install -r uns-android.apk</code>.</li>
             <li>سيظهر «أُنس» بأيقونة التلفاز العريضة (Leanback Banner) ضمن قائمة تطبيقات الشاشة الرئيسية.</li>
-            <li><strong>التحكم بالريموت:</strong> بمجرد فتح التطبيق يتفعّل شريط التحكم السريع (تشغيل/إيقاف، إذاعة القرآن الكريم من القاهرة، المصحف 3D، السورة السابقة/التالية، ملء الشاشة، المساعدة) مع تنقل كامل بأسهم الريموت <code>↑ ↓ ← →</code> وزر <code>OK</code> وزر <code>Back</code> وأزرار الوسائط.</li>
+            <li><strong>تجربة التلفاز بمسافة ١٠ أقدام (Leanback):</strong> شريط تنقل علوي داخل الهوامش الآمنة للشاشة، وأرفف أفقية للقراء والسور (Horizontal Shelves)، ومنصّة «الاستماع الآن» الكبيرة مع تحكم متدرّج للصوت والسرعة والتزامن. يتكامل التنقل بالكامل بأسهم الريموت <bdi><code>↑ ↓ ← →</code></bdi> وزر <bdi><code>OK</code></bdi> وزر <bdi><code>Back</code></bdi> وأزرار الوسائط.</li>
           </ol>
-          <div class="shot-frame">
-            <img src="screenshots/android-tv.png" alt="واجهة أُنس على Android TV" />
-            <div class="shot-caption">واجهة Android TV عن بُعد (1920×1080) — شريط الريموت السريع وإطار التركيز الذهبي</div>
+          <div class="shot-pair shot-pair--equal">
+            <div class="shot-frame">
+              <img src="screenshots/android-tv.png" alt="واجهة أُنس الرئيسية على Android TV" />
+              <div class="shot-caption">Android TV (1920×1080) — شريط Leanback والأرفف الأفقية</div>
+            </div>
+            <div class="shot-frame">
+              <img src="screenshots/android-tv-now.png" alt="منصة الاستماع الآن على Android TV" />
+              <div class="shot-caption">Android TV — منصّة «الاستماع الآن» والتحكم بالريموت</div>
+            </div>
           </div>
         </article>
       </div>
@@ -539,7 +582,7 @@
         <article class="glass-card guide-card">
           <h3>صفحة المساعدة والأسئلة الشائعة داخل البرنامج</h3>
           <p class="dl-meta">
-            يمكنك فتح نافذة المساعدة في أي وقت من أيقونة (؟) في الشريط الجانبي أو الشريط السفلي على الموبايل أو شريط الريموت على التلفاز لمعرفة المنصات، الأوفلاين، التثبيت، وحلول المشاكل.
+            يمكنك فتح نافذة المساعدة في أي وقت من أيقونة (؟) في الشريط الجانبي على Windows والتابلت، أو قائمة «المزيد» على الموبايل، أو شريط Leanback العلوي على التلفاز لمعرفة المنصات، الأوفلاين، التثبيت، وحلول المشاكل.
           </p>
           <div class="shot-frame">
             <img src="screenshots/help-faq.png" alt="نافذة المساعدة والأسئلة الشائعة في أُنس" />
@@ -601,11 +644,17 @@
       <div class="faq-list">
         <details class="faq-item" open>
           <summary>ما هو الاسم الرسمي للتطبيق وهل توجد أي إعلانات؟</summary>
-          <p>اسمه الرسمي <strong>«أُنس | Uns»</strong> (الإصدار v2.2.0)، وهو تطبيق قرآني مجاني ١٠٠٪ بدون أي إعلانات أو اشتراكات أو تتبع على جميع المنصات.</p>
+          <p>اسمه الرسمي <strong>«أُنس | Uns»</strong> (الإصدار v2.3.0)، وهو تطبيق قرآني مجاني ١٠٠٪ بدون أي إعلانات أو اشتراكات أو تتبع على جميع المنصات.</p>
         </details>
         <details class="faq-item">
-          <summary>بعض القراء ما كانوش بيشتغلوا أو الآيات بتسبق/تتأخر — إيه اللي اتصلّح؟</summary>
-          <p>تم تحديث خوادم القراء المتوقفة، وإضافة محلّل تلقائي لإعادة التوجيه عبر <code>reqwest</code> عند تعثر WinRT، ومهلة ٧ ثوانٍ للتعافي التلقائي، ومطابقة التوقيت لنفس إصدار القارئ مع التوقيت التقديري الفوري وموازنة نسبة المدة لضمان ظهور وتزامن الآيات.</p>
+          <summary>كيف يعمل محرك تزامن الآيات مع الصوت (Ayah-to-Audio Sync) بأربع طبقات؟</summary>
+          <p>
+            يعتمد «أُنس» على محرك تزامن رباعي الطبقات مع قاعدة ربط صارمة للمصدر الصوتي (Master-Audio Pairing) لضمان عدم انزلاق التوقيت أو انقطاع التشغيل:
+            <strong>١) تزامن كلمة بكلمة:</strong> عبر بيانات مقاطع <code>Quran.com</code> المقترنة بملفها الصوتي المطابق.
+            <strong>٢) تتبع الآيات:</strong> عبر توقيتات <code>ayat_timing</code> الدقيقة من <code>MP3Quran</code> المقترنة ببث القارئ نفسه.
+            <strong>٣) تتبع صوتي ذكي (VAD):</strong> تحليل صوتي محلي أوفلاين يرصد فترات السكت والتنفس (40ms RMS) لمحاذاة الآيات تلقائيًا للقراء غير الموقّتين وللسور المحمّلة دون اتصال.
+            <strong>٤) تتبع تقديري فوري:</strong> حساب صوتي مبني على أوزان التجويد والمدود مع احتساب زمن البسملة، ويعمل لحظيًا مع خيار ضبط «إزاحة التزامن» يدويًا من <bdi>-1500ms</bdi> إلى <bdi>+1500ms</bdi>.
+          </p>
         </details>
         <details class="faq-item">
           <summary>ليه الفيديوهات الحية ما كانتش بتتبدّل تلقائيًا؟</summary>
@@ -621,7 +670,7 @@
 
   <footer>
     <div class="container">
-      أُنس | Uns (v2.2.0) — رفيق القرآن الهادئ على Windows وAndroid وAndroid TV • خالٍ تمامًا من الإعلانات
+      أُنس | Uns (v2.3.0) — رفيق القرآن الهادئ على Windows وAndroid وAndroid TV • خالٍ تمامًا من الإعلانات
     </div>
   </footer>
 </body>

@@ -1,36 +1,89 @@
 /**
- * Android TV D-Pad Spatial Navigation & Remote Control Engine + Mobile Platform Adaptation
+ * Deterministic Device-Class Detection (Phone / Tablet / Desktop / TV),
+ * Android TV D-Pad Spatial Navigation Engine (RTL-aware shelves & modal focus trap),
+ * and Mobile / Hardware Remote Bridge.
  */
 
-export function detectPlatform() {
+const TV_UA_RE = /Android TV|BRAVIA|AFT[A-Z]|MIBOX|GoogleTV|SHIELD|SmartTV/i;
+
+export function detectDeviceClass() {
+  if (typeof window === "undefined") return "desktop";
   const params = new URLSearchParams(window.location.search);
   const p = params.get("platform");
   const ua = navigator.userAgent || "";
-  if (p === "tv" || window.__UNS_ANDROID_TV__ === true || /Android TV|AFT[A-Z]|BRAVIA|MIBOX|SHIELD|SmartTV|GoogleTV/i.test(ua)) {
-    return "tv";
-  }
-  if (p === "android" || /Android/i.test(ua)) {
-    return window.innerWidth >= 700 ? "tablet" : "mobile";
-  }
-  if (window.innerWidth <= 640) return "mobile";
-  if (window.innerWidth <= 1100) return "tablet";
+  const coarse = Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+
+  const isTv =
+    window.__UNS_ANDROID_TV__ === true ||
+    document.documentElement.dataset.platform === "tv" ||
+    p === "tv" ||
+    (coarse && window.innerWidth >= 1200 && window.innerHeight >= 680) ||
+    TV_UA_RE.test(ua);
+
+  if (isTv) return "tv";
+  if (window.innerWidth <= 600) return "phone";
+  if (window.innerWidth > 600 && window.innerWidth < 1200) return "tablet";
   return "desktop";
 }
 
-function getFocusableElements() {
+export function detectPlatform() {
+  const dc = detectDeviceClass();
+  return dc === "phone" ? "mobile" : dc;
+}
+
+const MODAL_IDS_TOP_TO_BOTTOM = [
+  "ambient-lock-screen",
+  "tafsir-modal",
+  "playlist-modal",
+  "help-modal",
+  "settings-modal",
+  "reciter-modal",
+  "m3d-jump-sheet",
+  "phone-more-sheet",
+  "phone-now-playing-sheet",
+];
+
+function getActiveModalScope() {
+  for (const id of MODAL_IDS_TOP_TO_BOTTOM) {
+    const el = document.getElementById(id);
+    if (el && !el.classList.contains("hidden")) {
+      return el;
+    }
+  }
+  const openPopover = document.querySelector(".dock-popover:not(.hidden)");
+  if (openPopover) return openPopover;
+  return null;
+}
+
+function getFocusableElements(rootEl = null) {
+  const scope = rootEl || getActiveModalScope() || document;
   const selectors = [
     "button:not([disabled]):not(.hidden)",
-    "input:not([disabled])",
-    "select:not([disabled])",
-    "[tabindex='0']",
+    "input:not([disabled]):not(.hidden)",
+    "select:not([disabled]):not(.hidden)",
+    "[role='button']:not([disabled]):not(.hidden)",
+    "[tabindex='0']:not(.hidden)",
   ].join(",");
-  return Array.from(document.querySelectorAll(selectors)).filter((el) => {
-    if (el.offsetParent === null) return false;
+
+  return Array.from(scope.querySelectorAll(selectors)).filter((el) => {
+    if (el.closest(".hidden")) return false;
+    if (el.offsetParent === null && window.getComputedStyle(el).position !== "fixed") return false;
     const style = window.getComputedStyle(el);
-    if (style.visibility === "hidden" || style.display === "none") return false;
+    if (style.visibility === "hidden" || style.display === "none" || style.pointerEvents === "none") {
+      return false;
+    }
     const r = el.getBoundingClientRect();
     return r.width > 8 && r.height > 8;
   });
+}
+
+function isSameShelfRow(srcEl, dstEl, srcRect, dstRect) {
+  const srcShelf = srcEl.closest(".tv-shelf-row, .tv-np-transport-row, .tv-np-stepped-row, .nav-ornament, .tv-quick-bar, .tv-hero-ctas");
+  const dstShelf = dstEl.closest(".tv-shelf-row, .tv-np-transport-row, .tv-np-stepped-row, .nav-ornament, .tv-quick-bar, .tv-hero-ctas");
+  if (srcShelf && dstShelf && srcShelf === dstShelf) return true;
+  const sy = srcRect.top + srcRect.height / 2;
+  const ty = dstRect.top + dstRect.height / 2;
+  return Math.abs(ty - sy) < 42;
 }
 
 function moveSpatialFocus(dir) {
@@ -38,10 +91,18 @@ function moveSpatialFocus(dir) {
   if (items.length === 0) return;
   const active = document.activeElement;
   if (!active || !items.includes(active)) {
-    const firstPreferred = document.getElementById("tv-play-toggle-btn") || items[0];
+    const scope = getActiveModalScope();
+    const firstPreferred = scope
+      ? items[0]
+      : document.getElementById("tv-hero-play-btn") ||
+        document.getElementById("tv-play-toggle-btn") ||
+        document.getElementById("mode-home-btn") ||
+        items[0];
     firstPreferred?.focus({ preventScroll: false });
+    firstPreferred?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: "smooth" });
     return;
   }
+
   const src = active.getBoundingClientRect();
   const sx = src.left + src.width / 2;
   const sy = src.top + src.height / 2;
@@ -60,13 +121,35 @@ function moveSpatialFocus(dir) {
     let valid = false;
     let primary = 0;
     let cross = 0;
-    if (dir === "left" && dx < -6) { valid = true; primary = -dx; cross = Math.abs(dy); }
-    if (dir === "right" && dx > 6) { valid = true; primary = dx; cross = Math.abs(dy); }
-    if (dir === "up" && dy < -6) { valid = true; primary = -dy; cross = Math.abs(dx); }
-    if (dir === "down" && dy > 6) { valid = true; primary = dy; cross = Math.abs(dx); }
+    if (dir === "left" && dx < -6) {
+      valid = true;
+      primary = -dx;
+      cross = Math.abs(dy);
+    } else if (dir === "right" && dx > 6) {
+      valid = true;
+      primary = dx;
+      cross = Math.abs(dy);
+    } else if (dir === "up" && dy < -6) {
+      valid = true;
+      primary = -dy;
+      cross = Math.abs(dx);
+    } else if (dir === "down" && dy > 6) {
+      valid = true;
+      primary = dy;
+      cross = Math.abs(dx);
+    }
     if (!valid) continue;
 
-    const score = primary + cross * 2.2;
+    let penalty = 0;
+    const isHoriz = dir === "left" || dir === "right";
+    if (isHoriz) {
+      const sameRow = isSameShelfRow(active, el, src, r);
+      penalty = sameRow ? cross * 1.4 : cross * 4.5 + 480;
+    } else {
+      penalty = cross * 2.2;
+    }
+
+    const score = primary + penalty;
     if (score < bestScore) {
       bestScore = score;
       best = el;
@@ -75,26 +158,54 @@ function moveSpatialFocus(dir) {
 
   if (best) {
     best.focus({ preventScroll: false });
-    best.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    best.scrollIntoView?.({ block: "nearest", inline: "center", behavior: "smooth" });
   }
 }
 
+export function focusFirstInTvScope() {
+  if (document.documentElement.dataset.deviceClass !== "tv") return;
+  const items = getFocusableElements();
+  if (items.length === 0) return;
+  const scope = getActiveModalScope();
+  const target = scope
+    ? items[0]
+    : document.getElementById("tv-hero-play-btn") ||
+      document.getElementById("tv-np-play-btn") ||
+      items[0];
+  target?.focus?.({ preventScroll: false });
+}
+
 export function initTvAndMobileSupport(actions = {}) {
-  const platform = detectPlatform();
-  document.documentElement.dataset.platform = platform;
+  let resizeRaf = 0;
+
+  const applyDeviceClass = () => {
+    const deviceClass = detectDeviceClass();
+    const prev = document.documentElement.dataset.deviceClass;
+    document.documentElement.dataset.deviceClass = deviceClass;
+    document.documentElement.dataset.platform = deviceClass === "phone" ? "mobile" : deviceClass;
+    if (prev !== deviceClass) {
+      actions.onDeviceClassChange?.(deviceClass, prev);
+    }
+    return deviceClass;
+  };
+
+  const initialClass = applyDeviceClass();
+  window.__unsRefreshDeviceClass = applyDeviceClass;
 
   window.addEventListener("resize", () => {
-    const next = detectPlatform();
-    if (document.documentElement.dataset.platform !== "tv") {
-      document.documentElement.dataset.platform = next;
-    }
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      applyDeviceClass();
+    });
   });
 
-  // Wire mobile bottom navigation bar
+  // Wire Phone 5-tab bottom navigation bar
   document.querySelectorAll("[data-mob-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const v = btn.dataset.mobView;
       if (v === "sidebar") actions.toggleSidebar?.();
+      else if (v === "more") actions.openMoreSheet?.();
       else if (v === "help") actions.openHelp?.();
       else actions.switchView?.(v);
     });
@@ -110,26 +221,57 @@ export function initTvAndMobileSupport(actions = {}) {
   document.getElementById("tv-help-btn")?.addEventListener("click", () => actions.openHelp?.());
 
   const handleRemoteKey = (key) => {
-    const isTv = document.documentElement.dataset.platform === "tv";
+    const isTv = document.documentElement.dataset.deviceClass === "tv";
     if (!isTv) return false;
-    if (key === "ArrowLeft") { moveSpatialFocus("left"); return true; }
-    if (key === "ArrowRight") { moveSpatialFocus("right"); return true; }
-    if (key === "ArrowUp") { moveSpatialFocus("up"); return true; }
-    if (key === "ArrowDown") { moveSpatialFocus("down"); return true; }
+    const tag = document.activeElement?.tagName;
+
+    if (key === "ArrowLeft") {
+      moveSpatialFocus("left");
+      return true;
+    }
+    if (key === "ArrowRight") {
+      moveSpatialFocus("right");
+      return true;
+    }
+    if (key === "ArrowUp") {
+      moveSpatialFocus("up");
+      return true;
+    }
+    if (key === "ArrowDown") {
+      moveSpatialFocus("down");
+      return true;
+    }
     if (key === "Enter" || key === "Select" || key === "NumpadEnter") {
       const active = document.activeElement;
       if (active && active !== document.body) {
+        if (active.tagName === "SELECT") {
+          const nextIdx = (active.selectedIndex + 1) % Math.max(1, active.options.length);
+          active.selectedIndex = nextIdx;
+          active.dispatchEvent(new Event("change", { bubbles: true }));
+          return true;
+        }
         active.click();
         return true;
       }
     }
     if (key === "Escape" || key === "Backspace" || key === "GoBack") {
-      actions.handleBack?.();
+      if ((tag === "INPUT" || tag === "TEXTAREA") && key === "Backspace") {
+        return false;
+      }
+      return Boolean(actions.handleBack?.());
+    }
+    if (key === "MediaPlayPause" || key === "MEDIA_PLAY_PAUSE") {
+      actions.togglePlayPause?.();
       return true;
     }
-    if (key === "MediaPlayPause") { actions.togglePlayPause?.(); return true; }
-    if (key === "MediaTrackNext" || key === "ChannelUp") { actions.stepSurah?.(1); return true; }
-    if (key === "MediaTrackPrevious" || key === "ChannelDown") { actions.stepSurah?.(-1); return true; }
+    if (key === "MediaTrackNext" || key === "ChannelUp" || key === "MEDIA_NEXT") {
+      actions.stepSurah?.(1);
+      return true;
+    }
+    if (key === "MediaTrackPrevious" || key === "ChannelDown" || key === "MEDIA_PREV") {
+      actions.stepSurah?.(-1);
+      return true;
+    }
     return false;
   };
 
@@ -142,18 +284,26 @@ export function initTvAndMobileSupport(actions = {}) {
   // Hardware remote hook callable from Android WebView MainActivity
   window.__unsAndroidKey = (keyName) => {
     if (keyName === "BACK") {
-      return actions.handleBack?.() || false;
+      return Boolean(actions.handleBack?.());
     }
-    if (keyName === "MEDIA_PLAY_PAUSE") { actions.togglePlayPause?.(); return true; }
-    if (keyName === "MEDIA_NEXT") { actions.stepSurah?.(1); return true; }
-    if (keyName === "MEDIA_PREV") { actions.stepSurah?.(-1); return true; }
+    if (keyName === "MEDIA_PLAY_PAUSE") {
+      actions.togglePlayPause?.();
+      return true;
+    }
+    if (keyName === "MEDIA_NEXT") {
+      actions.stepSurah?.(1);
+      return true;
+    }
+    if (keyName === "MEDIA_PREV") {
+      actions.stepSurah?.(-1);
+      return true;
+    }
     return handleRemoteKey(keyName);
   };
 
-  if (platform === "tv") {
+  if (initialClass === "tv") {
     setTimeout(() => {
-      const first = document.getElementById("tv-play-toggle-btn") || document.getElementById("play-pause-btn");
-      first?.focus();
-    }, 350);
+      focusFirstInTvScope();
+    }, 320);
   }
 }

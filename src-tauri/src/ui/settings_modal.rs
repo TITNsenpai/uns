@@ -9,12 +9,12 @@ use crate::ui::widgets::DrawCtx;
 
 pub fn draw_settings_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
     // Same center-stage sanctuary geometry as Reader & Khatma so top capsule, right glass rail & bottom dock remain live!
-    let pw = (w - 112.0).clamp(520.0, 960.0).min((w - 24.0).max(320.0));
-    let ph = (h - 196.0).max(320.0);
+    let pw = (w - 112.0).clamp(520.0, 880.0).min((w - 24.0).max(320.0));
+    let ph = ((h - 182.0).min(h * 0.84)).max(320.0);
     let px = (((w - 58.0) - pw) * 0.5 + 10.0)
         .max(12.0)
         .min((w - pw - 12.0).max(12.0));
-    let py = 66.0;
+    let py = 68.0;
     let mx = px;
     let my = py;
     let mw = pw;
@@ -370,28 +370,33 @@ pub fn draw_settings_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
             }
             cy += f_card_h + 12.0;
 
-            // Sync Calibration Card
-            if cy + 112.0 >= sy && cy <= sy + sh {
-                ctx.gpu.fill_rounded(ix, cy, iw, 102.0, 18.0, ctx.theme.pill_fill);
+            // Sync Calibration Card (-1500..+1500ms, step 25ms, default 75ms)
+            if cy + 114.0 >= sy && cy <= sy + sh {
+                ctx.gpu.fill_rounded(ix, cy, iw, 106.0, 18.0, ctx.theme.pill_fill);
                 let ms = state.persisted.sync_offset_ms;
                 let sign = if ms > 0 { "+" } else if ms < 0 { "-" } else { "" };
                 let ms_lbl = format!("\u{200E}{}{} م.ث", sign, to_arabic_digits(&ms.abs().to_string()));
-                ctx.gpu.draw_text("معايرة تزامن الكلمات والآيات مع الصوت", ix + 108.0, cy + 12.0, (iw - 122.0).max(80.0), 24.0, FontRole::CairoSemiBold, 12.2, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
-                ctx.gpu.draw_text(&ms_lbl, ix + 14.0, cy + 12.0, 88.0, 24.0, FontRole::CairoBold, 12.5, ctx.theme.gold, HAlign::Left, VAlign::Center, false, false);
+                ctx.gpu.draw_text("معايرة تزامن الكلمات والآيات (-١٥٠٠ .. +١٥٠٠ م.ث)", ix + 112.0, cy + 10.0, (iw - 126.0).max(80.0), 24.0, FontRole::CairoSemiBold, 12.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+                ctx.gpu.draw_text(&ms_lbl, ix + 14.0, cy + 10.0, 92.0, 24.0, FontRole::CairoBold, 12.5, ctx.theme.gold, HAlign::Left, VAlign::Center, false, false);
                 let sync_norm = ((state.persisted.sync_offset_ms as f32 + 1500.0) / 3000.0).clamp(0.0, 1.0);
-                ctx.draw_slider(HitId::SettingsSyncOffsetSlider, ix + 18.0, cy + 44.0, iw - 36.0, sync_norm, None);
-                if iw < 360.0 {
-                    let nw = ((iw - 36.0) / 3.0).max(74.0);
-                    ctx.draw_pill(HitId::SettingsSyncOffsetNudge(-100), ix + iw - 12.0 - nw, cy + 68.0, nw, 26.0, "\u{2066}-١٠٠\u{2069} أسرع", false, false, 10.0, None);
-                    ctx.draw_pill(HitId::SettingsSyncOffsetReset, ix + iw - 12.0 - nw * 2.0 - 6.0, cy + 68.0, nw, 26.0, "إعادة ضبط", false, false, 10.0, None);
-                    ctx.draw_pill(HitId::SettingsSyncOffsetNudge(100), ix + iw - 12.0 - nw * 3.0 - 12.0, cy + 68.0, nw, 26.0, "\u{2066}+١٠٠\u{2069} أبطأ", false, false, 10.0, None);
-                } else {
-                    ctx.draw_pill(HitId::SettingsSyncOffsetNudge(-100), ix + iw - 118.0, cy + 68.0, 100.0, 26.0, "\u{2066}-١٠٠\u{2069} م.ث أسرع", false, false, 10.5, None);
-                    ctx.draw_pill(HitId::SettingsSyncOffsetReset, ix + iw - 210.0, cy + 68.0, 84.0, 26.0, "إعادة ضبط", false, false, 10.5, None);
-                    ctx.draw_pill(HitId::SettingsSyncOffsetNudge(100), ix + iw - 318.0, cy + 68.0, 100.0, 26.0, "\u{2066}+١٠٠\u{2069} م.ث أبطأ", false, false, 10.5, None);
-                }
+                ctx.draw_slider(HitId::SettingsSyncOffsetSlider, ix + 18.0, cy + 42.0, iw - 36.0, sync_norm, Some("اسحب للمعايرة بين -١٥٠٠ و +١٥٠٠ م.ث"));
+                let btn_y = cy + 68.0;
+                let gap = 6.0;
+                let bw_sm = ((iw - 24.0 - gap * 4.0) / 5.4).clamp(44.0, 68.0);
+                let bw_rst = (iw - 24.0 - gap * 4.0 - bw_sm * 4.0).clamp(84.0, 134.0);
+                let mut rx = ix + iw - 12.0;
+                rx -= bw_sm;
+                ctx.draw_pill(HitId::SettingsSyncOffsetNudge(-100), rx, btn_y, bw_sm, 26.0, "\u{2066}-١٠٠\u{2069}", false, false, 10.2, Some("تقديم ١٠٠ م.ث"));
+                rx -= bw_sm + gap;
+                ctx.draw_pill(HitId::SettingsSyncOffsetNudge(-25), rx, btn_y, bw_sm, 26.0, "\u{2066}-٢٥\u{2069}", false, false, 10.2, Some("تقديم ٢٥ م.ث"));
+                rx -= bw_rst + gap;
+                ctx.draw_pill(HitId::SettingsSyncOffsetReset, rx, btn_y, bw_rst, 26.0, "افتراضي (٧٥ م.ث)", state.persisted.sync_offset_ms == 75, false, 10.0, Some("استعادة ٧٥ م.ث"));
+                rx -= bw_sm + gap;
+                ctx.draw_pill(HitId::SettingsSyncOffsetNudge(25), rx, btn_y, bw_sm, 26.0, "\u{2066}+٢٥\u{2069}", false, false, 10.2, Some("تأخير ٢٥ م.ث"));
+                rx -= bw_sm + gap;
+                ctx.draw_pill(HitId::SettingsSyncOffsetNudge(100), rx.max(ix + 12.0), btn_y, bw_sm, 26.0, "\u{2066}+١٠٠\u{2069}", false, false, 10.2, Some("تأخير ١٠٠ م.ث"));
             }
-            cy += 114.0;
+            cy += 118.0;
 
             cy = sub_head(ctx, ix, cy, iw, "خيارات عرض التزامن", sy, sh);
             cy = switch_row(ctx, ix, cy, iw, sy, sh, "شريط الآية المتزامنة أسفل الرئيسية والقارئ", state.persisted.show_subtitle_ayah, HitId::SettingsSubtitleToggle);
@@ -442,7 +447,16 @@ pub fn draw_settings_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
                     ctx.draw_pill(HitId::SettingsResetDownloadDir, ix + 164.0, cy + 26.0, 72.0, 30.0, "الافتراضي", false, false, 11.0, None);
                 }
             }
-            cy += dl_card_h + 10.0;
+            cy += dl_card_h + 12.0;
+
+            cy = sub_head(ctx, ix, cy, iw, "فهرس القراء وإعادة الضبط", sy, sh);
+            if cy + 48.0 >= sy && cy <= sy + sh {
+                let rec_cnt_lbl = format!("فهرس القراء المتاح: {} قارئ ورواية", to_arabic_digits(&state.reciters.len().to_string()));
+                ctx.gpu.fill_rounded(ix, cy, iw, 44.0, 14.0, ctx.theme.pill_fill);
+                ctx.gpu.draw_text(&rec_cnt_lbl, ix + 174.0, cy, (iw - 190.0).max(80.0), 44.0, FontRole::CairoSemiBold, 11.8, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+                ctx.draw_pill(HitId::SettingsResetPositions, ix + 12.0, cy + 8.0, 152.0, 28.0, "إعادة ضبط مواضع الواجهة", false, false, 10.5, None);
+            }
+            cy += 56.0;
         }
         SettingsTab::SystemPerf => {
             // Low-RAM Hero Card
@@ -572,7 +586,7 @@ fn switch_row(ctx: &mut DrawCtx<'_>, x: f32, y: f32, w: f32, sy: f32, sh: f32, l
         ctx.gpu.draw_text(label, x + 68.0, y, w - 84.0, 38.0, FontRole::CairoRegular, 12.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
         ctx.draw_switch(hit, x + 12.0, y + 7.0, val, None);
     }
-    y + 44.0
+    y + 50.0
 }
 
 fn slider_row(ctx: &mut DrawCtx<'_>, x: f32, y: f32, w: f32, sy: f32, sh: f32, label: &str, norm: f32, val_text: &str, hit: HitId) -> f32 {
@@ -584,7 +598,7 @@ fn slider_row(ctx: &mut DrawCtx<'_>, x: f32, y: f32, w: f32, sy: f32, sh: f32, l
             ctx.gpu.draw_text(val_text, x + 14.0, y + 32.0, 52.0, 24.0, FontRole::CairoSemiBold, 11.5, ctx.theme.text_secondary, HAlign::Left, VAlign::Center, false, true);
             ctx.draw_slider(hit, x + 70.0, y + 34.0, (w - 86.0).max(80.0), norm, None);
         }
-        y + 70.0
+        y + 76.0
     } else {
         if y + 42.0 >= sy && y <= sy + sh {
             ctx.gpu.fill_rounded(x, y, w, 40.0, 12.0, ctx.theme.pill_fill);
@@ -593,6 +607,6 @@ fn slider_row(ctx: &mut DrawCtx<'_>, x: f32, y: f32, w: f32, sy: f32, sh: f32, l
             ctx.gpu.draw_text(val_text, x + 14.0, y, 52.0, 40.0, FontRole::CairoSemiBold, 11.5, ctx.theme.text_secondary, HAlign::Left, VAlign::Center, false, true);
             ctx.draw_slider(hit, x + 68.0, y + 10.0, 152.0, norm, None);
         }
-        y + 46.0
+        y + 52.0
     }
 }

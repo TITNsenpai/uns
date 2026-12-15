@@ -3,6 +3,7 @@ pub mod downloads;
 pub mod hifz;
 pub mod media_player;
 pub mod sync;
+pub mod vad;
 
 use std::sync::mpsc::Sender;
 use std::time::Duration;

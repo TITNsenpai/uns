@@ -56,7 +56,32 @@
     </svg>
 
     <div id="app-shell" class="app-shell">
-      <!-- Floating visionOS-style Vertical Glass Ornament Rail (Icons only, centered right in RTL) -->
+      <!-- Phone Compact Top App Bar (52px + safe-area, shown only on data-device-class="phone") -->
+      <header id="phone-topbar" class="glass-panel phone-topbar" aria-label="شريط التطبيق">
+        <div class="phone-topbar-start">
+          <span class="ornament-brand phone-brand-mark" aria-hidden="true">أُنس</span>
+          <span id="phone-view-title" class="phone-view-title">أُنس</span>
+        </div>
+        <div class="phone-topbar-end">
+          <button id="phone-search-btn" class="glass-icon-btn phone-top-btn" type="button" aria-label="بحث في السور والآيات">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+          </button>
+          <button id="phone-reciters-btn" class="glass-icon-btn phone-top-btn" type="button" aria-label="اختيار القارئ">
+            <img id="phone-topbar-avatar" class="reciter-avatar reciter-avatar--xs" src="assets/reciters/husary.jpg" alt="" />
+          </button>
+          <button id="phone-settings-btn" class="glass-icon-btn phone-top-btn" type="button" aria-label="الإعدادات">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Floating visionOS-style Vertical Glass Ornament Rail (Desktop icons / Tablet Rail / TV Leanback Rail) -->
       <nav
         class="glass-panel nav-ornament"
         data-liquid-lens
@@ -66,51 +91,67 @@
         <div class="ornament-brand" title="أُنس">أُنس</div>
 
         <button id="mode-home-btn" class="ornament-btn active" type="button" data-tooltip="الرئيسية والمختارات" aria-label="الرئيسية">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
           </svg>
+          <span class="ornament-label">الرئيسية</span>
         </button>
 
         <button id="mode-reader-btn" class="ornament-btn" type="button" data-tooltip="المصحف الشريف والقراءة الحرة" aria-label="المصحف">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
           </svg>
+          <span class="ornament-label">المصحف</span>
         </button>
 
         <button id="mode-mushaf3d-btn" class="ornament-btn" type="button" data-tooltip="المصحف العتيق ثلاثي الأبعاد (3D)" aria-label="المصحف 3D">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22Z" />
             <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5A2.5 2.5 0 0 1 22 22Z" />
             <path d="M6.5 7.5h2.5M6.5 11.5h2.5M15 7.5h2.5M15 11.5h2.5" />
           </svg>
+          <span class="ornament-label">المصحف <bdi>3D</bdi></span>
+        </button>
+
+        <button id="mode-tv-now-btn" class="ornament-btn tv-only-nav" type="button" data-tooltip="شاشة الاستماع الآن" aria-label="الاستماع الآن">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z" />
+            <path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3Z" />
+          </svg>
+          <span class="ornament-label">الاستماع الآن</span>
         </button>
 
         <button id="toggle-sidebar-btn" class="ornament-btn" type="button" data-tooltip="فهرس السور الـ ١١٤ والبحث" aria-label="السور والبحث">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
           </svg>
+          <span class="ornament-label">السور</span>
         </button>
 
         <button id="mode-khatma-btn" class="ornament-btn" type="button" data-tooltip="خطة الختمة اليومية" aria-label="الختمة">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="4" width="18" height="18" rx="3" />
             <path d="M16 2v4M8 2v4M3 10h18" />
           </svg>
+          <span class="ornament-label">الختمة</span>
         </button>
 
         <button id="mode-hifz-btn" class="ornament-btn" type="button" data-tooltip="مُدرّب الحفظ والمراجعة" aria-label="الحفظ">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 20h9" />
             <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
           </svg>
+          <span class="ornament-label">الحفظ</span>
         </button>
 
         <button id="mode-prayer-btn" class="ornament-btn" type="button" data-tooltip="مواعيد الصلوات — ساعة الأفق" aria-label="مواعيد الصلوات">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="9" />
             <polyline class="clock-hands" points="12 7 12 12 15.5 13.5" />
           </svg>
+          <span class="ornament-label">الصلاة</span>
         </button>
 
         <span class="ornament-sep" aria-hidden="true"></span>
@@ -122,11 +163,12 @@
           data-tooltip="المساعدة، دليل التثبيت والأسئلة الشائعة"
           aria-label="المساعدة والأسئلة الشائعة"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="9.5" />
             <path d="M9.4 9.4a2.8 2.8 0 0 1 5.3 1c0 1.8-2.7 2.4-2.7 4" />
             <circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none" />
           </svg>
+          <span class="ornament-label">مساعدة</span>
         </button>
 
         <button
@@ -136,10 +178,11 @@
           data-tooltip="الإعدادات والمظهر والخلفيات"
           aria-label="الإعدادات"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
           </svg>
+          <span class="ornament-label">الإعدادات</span>
         </button>
       </nav>
 
@@ -195,13 +238,42 @@
       </header>
 
       <div id="tv-quick-bar" class="tv-quick-bar" aria-label="شريط التحكم السريع لشاشات التلفاز">
-        <button id="tv-play-toggle-btn" class="glass-pill tv-action-btn" type="button">▶ تشغيل / إيقاف</button>
-        <button id="tv-radio-btn" class="glass-pill tv-action-btn" type="button">📻 إذاعة القاهرة</button>
-        <button id="tv-mushaf3d-btn" class="glass-pill tv-action-btn" type="button">📖 المصحف 3D</button>
-        <button id="tv-prev-surah-btn" class="glass-pill tv-action-btn" type="button">⏮ السورة السابقة</button>
-        <button id="tv-next-surah-btn" class="glass-pill tv-action-btn" type="button">⏭ السورة التالية</button>
-        <button id="tv-zen-btn" class="glass-pill tv-action-btn" type="button">⛶ عرض الشاشة الكاملة</button>
-        <button id="tv-help-btn" class="glass-pill tv-action-btn" type="button">؟ المساعدة والتثبيت</button>
+        <button id="tv-play-toggle-btn" class="glass-pill tv-action-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          <span>تشغيل / إيقاف</span>
+        </button>
+        <button id="tv-radio-btn" class="glass-pill tv-action-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true">
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/>
+          </svg>
+          <span>إذاعة القاهرة</span>
+        </button>
+        <button id="tv-mushaf3d-btn" class="glass-pill tv-action-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true">
+            <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22Z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5A2.5 2.5 0 0 1 22 22Z"/>
+          </svg>
+          <span>المصحف <bdi>3D</bdi></span>
+        </button>
+        <button id="tv-prev-surah-btn" class="glass-pill tv-action-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" transform="scale(-1,1) translate(-24,0)"/></svg>
+          <span>السورة السابقة</span>
+        </button>
+        <button id="tv-next-surah-btn" class="glass-pill tv-action-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+          <span>السورة التالية</span>
+        </button>
+        <button id="tv-zen-btn" class="glass-pill tv-action-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+          </svg>
+          <span>الشاشة الكاملة</span>
+        </button>
+        <button id="tv-help-btn" class="glass-pill tv-action-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.4a2.8 2.8 0 0 1 5.3 1c0 1.8-2.7 2.4-2.7 4"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none"/>
+          </svg>
+          <span>المساعدة</span>
+        </button>
       </div>
 
       <div class="workspace-row">
@@ -290,6 +362,84 @@
                   </button>
                 </div>
               </div>
+
+              <!-- Phone-only Compact Variants Strip + Continue Reading + Cairo Radio Cards -->
+              <div id="phone-home-actions" class="phone-home-actions" aria-label="اختصارات الموبايل">
+                <div id="phone-variant-strip" class="phone-variant-strip" aria-label="قراءات القارئ"></div>
+                <div class="phone-quick-cards">
+                  <button id="phone-continue-card" class="glass-panel phone-quick-card" type="button">
+                    <div class="phone-quick-card-copy">
+                      <span class="phone-quick-kicker">متابعة التلاوة</span>
+                      <strong id="phone-continue-title">سُورَةُ ٱلْفَاتِحَةِ</strong>
+                      <span id="phone-continue-sub" class="phone-quick-sub">محمود خليل الحصري</span>
+                    </div>
+                    <span class="phone-quick-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M8 5v14l11-7z"/></svg>
+                    </span>
+                  </button>
+                  <button id="phone-radio-card" class="glass-panel phone-quick-card" type="button">
+                    <div class="phone-quick-card-copy">
+                      <span class="phone-quick-kicker">بث مباشر</span>
+                      <strong>إذاعة القرآن الكريم</strong>
+                      <span class="phone-quick-sub">القاهرة — على الهواء</span>
+                    </div>
+                    <span class="phone-quick-icon phone-quick-icon--radio" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="18" height="18">
+                        <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/>
+                      </svg>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Android TV 10-Foot Leanback Horizontal Shelves (shown only on data-device-class="tv") -->
+            <div id="tv-home-shelves" class="tv-home-shelves" aria-label="رفوف شاشة التلفاز">
+              <section class="tv-hero-banner glass-panel" aria-label="متابعة التلاوة">
+                <div class="tv-hero-info">
+                  <img id="tv-hero-avatar" class="tv-hero-avatar" src="assets/reciters/husary.jpg" alt="" />
+                  <div class="tv-hero-copy">
+                    <span class="tv-shelf-kicker">استمع الآن</span>
+                    <h1 id="tv-hero-surah" class="tv-hero-surah">سُورَةُ ٱلْفَاتِحَةِ</h1>
+                    <p id="tv-hero-reciter" class="tv-hero-reciter">محمود خليل الحصري — حفص عن عاصم - مرتل</p>
+                  </div>
+                </div>
+                <div class="tv-hero-ctas">
+                  <button id="tv-hero-play-btn" class="glass-pill glass-pill--cta tv-hero-btn" type="button">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                    <span>استمع الآن</span>
+                  </button>
+                  <button id="tv-hero-stage-btn" class="glass-pill tv-hero-btn" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20" aria-hidden="true">
+                      <path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3Z"/>
+                    </svg>
+                    <span>شاشة التلاوة</span>
+                  </button>
+                  <button id="tv-hero-radio-btn" class="glass-pill tv-hero-btn" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20" aria-hidden="true">
+                      <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/>
+                    </svg>
+                    <span>إذاعة القاهرة</span>
+                  </button>
+                  <button id="tv-hero-all-reciters-btn" class="glass-pill tv-hero-btn" type="button">
+                    <span>كل القراء</span>
+                  </button>
+                </div>
+              </section>
+
+              <section class="tv-shelf-section" aria-label="كبار القراء">
+                <div class="tv-shelf-header">
+                  <h2 class="tv-shelf-title">القرّاء</h2>
+                </div>
+                <div id="tv-reciters-shelf" class="tv-shelf-row" role="list"></div>
+              </section>
+
+              <section class="tv-shelf-section" aria-label="سور مختارة والمفضلة">
+                <div class="tv-shelf-header">
+                  <h2 class="tv-shelf-title">السور المختارة والمفضلة</h2>
+                </div>
+                <div id="tv-surahs-shelf" class="tv-shelf-row tv-shelf-row--surahs" role="list"></div>
+              </section>
             </div>
           </section>
 
@@ -303,6 +453,17 @@
             </div>
 
             <div class="reader-tools">
+              <button
+                id="reader-index-toggle-btn"
+                class="glass-pill reader-index-toggle-btn"
+                type="button"
+                aria-label="فهرس السور"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true">
+                  <path d="M4 6h16M4 12h16M4 18h10" />
+                </svg>
+                <span>السور</span>
+              </button>
               <button
                 id="add-to-playlist-btn"
                 class="glass-pill"
@@ -390,7 +551,10 @@
         >
           <div class="m3d-toolbar">
             <div class="m3d-toolbar-group">
-              <button id="m3d-prev-btn" class="glass-pill" type="button">◀ السابق</button>
+              <button id="m3d-prev-btn" class="glass-pill" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                <span>السابق</span>
+              </button>
               <select id="m3d-surah-select" class="glass-select" aria-label="اختر السورة"></select>
               <select id="m3d-juz-select" class="glass-select" aria-label="اختر الجزء"></select>
               <input
@@ -402,7 +566,10 @@
                 value="1"
                 aria-label="رقم الصفحة"
               />
-              <button id="m3d-next-btn" class="glass-pill" type="button">التالي ▶</button>
+              <button id="m3d-next-btn" class="glass-pill" type="button">
+                <span>التالي</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
             </div>
             <div class="m3d-toolbar-group">
               <span id="m3d-page-meta" class="m3d-page-meta">سورة الفاتحة • الجزء ١ • ص ١ من ٦٠٤</span>
@@ -426,6 +593,20 @@
               </div>
               <div id="m3d-stack-left" class="m3d-stack"></div>
             </div>
+          </div>
+
+          <!-- Phone Compact Bottom Floating Page Pill (shown only on data-device-class="phone") -->
+          <div id="m3d-mobile-bar" class="m3d-mobile-bar">
+            <button id="m3d-mob-prev-btn" class="glass-icon-btn m3d-mob-nav" type="button" aria-label="الصفحة السابقة">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" width="18" height="18"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <button id="m3d-mob-jump-btn" class="glass-pill m3d-mob-pill" type="button">
+              <span id="m3d-mob-meta">صفحة ١ • سورة الفاتحة</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" width="14" height="14" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+            </button>
+            <button id="m3d-mob-next-btn" class="glass-icon-btn m3d-mob-nav" type="button" aria-label="الصفحة التالية">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" width="18" height="18"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
           </div>
         </section>
 
@@ -548,6 +729,65 @@
             </div>
 
             <div id="prayer-quick-strip" class="prayer-quick-strip" aria-label="جميع الصلوات"></div>
+          </div>
+        </section>
+
+        <!-- View 5: Android TV Dedicated Big-Screen Now Playing Stage -->
+        <section id="tv-now-playing-view" class="glass-panel tv-now-playing-view hidden" aria-label="شاشة الاستماع الآن للتلفاز">
+          <div class="tv-np-layout">
+            <aside class="tv-np-reciter-col">
+              <div class="tv-np-portrait-ring">
+                <img id="tv-np-avatar" class="tv-np-avatar" src="assets/reciters/husary.jpg" alt="" />
+              </div>
+              <div class="tv-np-meta">
+                <span id="tv-np-sync-pill" class="sync-pill hidden">تزامن كلمة بكلمة</span>
+                <h1 id="tv-np-surah" class="tv-np-surah">سُورَةُ ٱلْفَاتِحَةِ</h1>
+                <div id="tv-np-reciter" class="tv-np-reciter">محمود خليل الحصري</div>
+                <div id="tv-np-style" class="tv-np-style">حفص عن عاصم - مرتل</div>
+              </div>
+            </aside>
+
+            <div class="tv-np-stage-col">
+              <div class="tv-np-ayah-stage" aria-live="polite">
+                <div id="tv-np-ayah-prev" class="tv-np-ayah-context"></div>
+                <div id="tv-np-ayah-current" class="tv-np-ayah-current">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+                <div id="tv-np-ayah-next" class="tv-np-ayah-context"></div>
+              </div>
+
+              <div class="tv-np-progress-wrap">
+                <span id="tv-np-time-elapsed" class="time-label">0:00</span>
+                <div class="tv-np-progress-track">
+                  <div id="tv-np-progress-fill" class="tv-np-progress-fill"></div>
+                </div>
+                <span id="tv-np-time-remaining" class="time-label end">-0:00</span>
+              </div>
+
+              <div class="tv-np-transport-row">
+                <button id="tv-np-prev-btn" class="glass-pill tv-np-btn" type="button">السورة السابقة</button>
+                <button id="tv-np-back10-btn" class="glass-pill tv-np-btn" type="button">-١٠ ث</button>
+                <button id="tv-np-play-btn" class="glass-pill glass-pill--cta tv-np-btn tv-np-play-btn" type="button">تشغيل / إيقاف</button>
+                <button id="tv-np-fwd10-btn" class="glass-pill tv-np-btn" type="button">+١٠ ث</button>
+                <button id="tv-np-next-btn" class="glass-pill tv-np-btn" type="button">السورة التالية</button>
+              </div>
+
+              <div class="tv-np-stepped-row">
+                <button id="tv-np-repeat-btn" class="glass-pill tv-np-step-btn" type="button">التكرار: تلقائي</button>
+                <button id="tv-np-speed-btn" class="glass-pill tv-np-step-btn" type="button">السرعة: <bdi>1x</bdi></button>
+                <div class="tv-np-stepper" role="group" aria-label="معايرة التزامن">
+                  <button id="tv-np-sync-dec" class="glass-pill tv-np-step-btn" type="button">-٠.١ث</button>
+                  <span id="tv-np-sync-val" class="tv-np-step-val">+75ms</span>
+                  <button id="tv-np-sync-inc" class="glass-pill tv-np-step-btn" type="button">+٠.١ث</button>
+                </div>
+                <div class="tv-np-stepper" role="group" aria-label="مستوى الصوت">
+                  <button id="tv-np-vol-dec" class="glass-pill tv-np-step-btn" type="button">صوت -</button>
+                  <span id="tv-np-vol-val" class="tv-np-step-val">٨٥%</span>
+                  <button id="tv-np-vol-inc" class="glass-pill tv-np-step-btn" type="button">صوت +</button>
+                </div>
+                <button id="tv-np-sleep-btn" class="glass-pill tv-np-step-btn" type="button">مؤقت النوم</button>
+                <button id="tv-np-radio-btn" class="glass-pill tv-np-step-btn" type="button">إذاعة القاهرة</button>
+                <button id="tv-np-zen-btn" class="glass-pill tv-np-step-btn" type="button">شاشة كاملة</button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -867,6 +1107,15 @@
           <div id="fullscreen-ayah-text" class="fullscreen-ayah-text">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
         </div>
         <div class="fullscreen-exit-hint">اضغط F11 للخروج من وضع الشاشة الكاملة</div>
+      </div>
+
+      <!-- Android TV Bottom D-Pad Hint Legend (inside bottom safe zone) -->
+      <div id="tv-dpad-legend" class="tv-dpad-legend" aria-hidden="true">
+        <span>أزرار الأسهم للتنقل</span>
+        <span>•</span>
+        <span>موافق للتشغيل والاختيار</span>
+        <span>•</span>
+        <span>رجوع للخلف</span>
       </div>
     </div>
 
@@ -1301,13 +1550,236 @@
       <button id="close-ambient-lock-btn" class="glass-pill" type="button">فتح البرنامج والعودة للواجهة</button>
     </div>
 
-    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="التنقل السريع للموبايل والتابلت">
-      <button class="mob-nav-btn active" type="button" data-mob-view="home"><span>🏠</span><span>الرئيسية</span></button>
-      <button class="mob-nav-btn" type="button" data-mob-view="reader"><span>📖</span><span>المصحف</span></button>
-      <button class="mob-nav-btn" type="button" data-mob-view="mushaf3d"><span>📜</span><span>3D</span></button>
-      <button class="mob-nav-btn" type="button" data-mob-view="sidebar"><span>🔍</span><span>السور</span></button>
-      <button class="mob-nav-btn" type="button" data-mob-view="khatma"><span>📅</span><span>الختمة</span></button>
-      <button class="mob-nav-btn" type="button" data-mob-view="help"><span>؟</span><span>مساعدة</span></button>
+    <!-- Phone Docked Mini-Player (60px, shown only on data-device-class="phone" above bottom nav) -->
+    <div id="phone-mini-player" class="glass-panel phone-mini-player" aria-label="المشغل المصغر">
+      <div class="phone-mini-progress" aria-hidden="true">
+        <div id="phone-mini-progress-fill" class="phone-mini-progress-fill"></div>
+      </div>
+      <button id="phone-mini-open-btn" class="phone-mini-info" type="button" aria-label="فتح شاشة التلاوة الكاملة">
+        <img id="phone-mini-avatar" class="reciter-avatar reciter-avatar--xs" src="assets/reciters/husary.jpg" alt="" />
+        <div class="phone-mini-titles">
+          <span id="phone-mini-surah" class="phone-mini-surah">سُورَةُ ٱلْفَاتِحَةِ</span>
+          <span id="phone-mini-reciter" class="phone-mini-reciter">محمود خليل الحصري</span>
+        </div>
+      </button>
+      <div class="phone-mini-actions">
+        <button id="phone-mini-play-btn" class="phone-mini-ctrl phone-mini-ctrl--play" type="button" aria-label="تشغيل أو إيقاف">
+          <svg id="phone-mini-play-icon" viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="phone-mini-pause-icon" class="hidden" viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+        </button>
+        <button id="phone-mini-next-btn" class="phone-mini-ctrl" type="button" aria-label="السورة التالية">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Phone Full Now Playing Modal Sheet -->
+    <div id="phone-now-playing-sheet" class="modal-backdrop phone-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="التلاوة الآن">
+      <div class="glass-panel glass-panel--elevated phone-np-sheet">
+        <div class="phone-sheet-handle" aria-hidden="true"></div>
+        <div class="phone-np-head">
+          <button id="phone-np-close-btn" class="glass-icon-btn" type="button" aria-label="طي شاشة التلاوة">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" width="18" height="18"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="phone-np-head-center">
+            <span class="phone-np-kicker">التلاوة الآن</span>
+            <span id="phone-np-sync-pill" class="sync-pill hidden">تزامن كلمة بكلمة</span>
+          </div>
+          <button id="phone-np-fav-btn" class="glass-icon-btn" type="button" aria-label="تفضيل السورة">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="18" height="18">
+              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="phone-np-scroll">
+          <div class="phone-np-hero">
+            <img id="phone-np-avatar" class="phone-np-avatar" src="assets/reciters/husary.jpg" alt="" />
+            <div class="phone-np-titles">
+              <h2 id="phone-np-surah" class="phone-np-surah">سُورَةُ ٱلْفَاتِحَةِ</h2>
+              <button id="phone-np-reciter-btn" class="phone-np-reciter-btn" type="button">
+                <span id="phone-np-reciter">محمود خليل الحصري</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="14" height="14"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="phone-np-variants" class="phone-np-variants hidden"></div>
+
+          <div id="phone-np-ayah-box" class="phone-np-ayah-box" aria-live="polite">
+            بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+          </div>
+
+          <div class="phone-np-scrubber">
+            <input id="phone-np-seek" class="liquid-slider" type="range" min="0" max="100" value="0" step="0.1" aria-label="موضع التلاوة" />
+            <div class="phone-np-times">
+              <span id="phone-np-elapsed" class="time-label">0:00</span>
+              <span id="phone-np-remaining" class="time-label end">-0:00</span>
+            </div>
+          </div>
+
+          <div class="phone-np-transport">
+            <button id="phone-np-repeat" class="glass-icon-btn phone-np-ctrl" type="button" aria-label="وضع التكرار">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="19" height="19"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+            </button>
+            <button id="phone-np-prev" class="glass-icon-btn phone-np-ctrl" type="button" aria-label="السورة السابقة">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" transform="scale(-1,1) translate(-24,0)"/></svg>
+            </button>
+            <button id="phone-np-back10" class="glass-icon-btn phone-np-ctrl" type="button" aria-label="تأخير ١٠ ثوانٍ">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v5h5"/><text x="12" y="15.3" text-anchor="middle" fill="currentColor" stroke="none" font-size="7.4" font-weight="800">10</text></svg>
+            </button>
+            <button id="phone-np-play" class="play-btn-main phone-np-play-main" type="button" aria-label="تشغيل أو إيقاف">
+              <svg id="phone-np-play-icon" viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="phone-np-pause-icon" class="hidden" viewBox="0 0 24 24" fill="currentColor" width="24" height="24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            </button>
+            <button id="phone-np-fwd10" class="glass-icon-btn phone-np-ctrl" type="button" aria-label="تقديم ١٠ ثوانٍ">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/><text x="12" y="15.3" text-anchor="middle" fill="currentColor" stroke="none" font-size="7.4" font-weight="800">10</text></svg>
+            </button>
+            <button id="phone-np-next" class="glass-icon-btn phone-np-ctrl" type="button" aria-label="السورة التالية">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            </button>
+          </div>
+
+          <div class="phone-np-action-grid">
+            <button id="phone-act-sleep" class="phone-np-action-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+              <span>مؤقت النوم</span>
+            </button>
+            <button id="phone-act-ambient" class="phone-np-action-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+              <span>الطبيعة</span>
+            </button>
+            <button id="phone-act-speed" class="phone-np-action-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-2.5"/></svg>
+              <span id="phone-act-speed-label">السرعة <bdi>1x</bdi></span>
+            </button>
+            <button id="phone-act-sync" class="phone-np-action-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20"><path d="M4 12h16M12 4v16"/></svg>
+              <span>التزامن</span>
+            </button>
+            <button id="phone-act-radio" class="phone-np-action-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
+              <span>الإذاعة</span>
+            </button>
+            <button id="phone-act-download" class="phone-np-action-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
+              <span>التحميل</span>
+            </button>
+            <button id="phone-act-tafsir" class="phone-np-action-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              <span>التفسير</span>
+            </button>
+            <button id="phone-act-zen" class="phone-np-action-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="20" height="20"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+              <span>التركيز</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Phone "المزيد" (More) Modal Bottom Sheet -->
+    <div id="phone-more-sheet" class="modal-backdrop phone-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="المزيد من الأدوات">
+      <div class="glass-panel glass-panel--elevated phone-bottom-sheet">
+        <div class="phone-sheet-handle" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 class="modal-title">المزيد</h2>
+          <button id="close-phone-more-btn" class="glass-icon-btn" type="button" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="18" height="18"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="phone-more-grid">
+          <button class="phone-more-item" type="button" data-more-action="khatma">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            <span>خطة الختمة</span>
+          </button>
+          <button class="phone-more-item" type="button" data-more-action="hifz">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span>مُدرّب الحفظ</span>
+          </button>
+          <button class="phone-more-item" type="button" data-more-action="prayer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 13.5"/></svg>
+            <span>مواقيت الصلاة</span>
+          </button>
+          <button class="phone-more-item" type="button" data-more-action="downloads">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
+            <span>التحميلات</span>
+          </button>
+          <button class="phone-more-item" type="button" data-more-action="settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span>الإعدادات</span>
+          </button>
+          <button class="phone-more-item" type="button" data-more-action="help">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.4a2.8 2.8 0 0 1 5.3 1c0 1.8-2.7 2.4-2.7 4"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor" stroke="none"/></svg>
+            <span>المساعدة</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Phone 3D Mushaf Jump & Lighting Sheet -->
+    <div id="m3d-jump-sheet" class="modal-backdrop phone-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="الانتقال في المصحف">
+      <div class="glass-panel glass-panel--elevated phone-bottom-sheet">
+        <div class="phone-sheet-handle" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 class="modal-title">الانتقال وإضاءة الورق</h2>
+          <button id="close-m3d-jump-btn" class="glass-icon-btn" type="button" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="18" height="18"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="m3d-jump-controls">
+          <label class="m3d-jump-field">
+            <span>السورة</span>
+            <select id="m3d-mob-surah-select" class="glass-select"></select>
+          </label>
+          <label class="m3d-jump-field">
+            <span>الجزء</span>
+            <select id="m3d-mob-juz-select" class="glass-select"></select>
+          </label>
+          <label class="m3d-jump-field">
+            <span>رقم الصفحة (<bdi>1–604</bdi>)</span>
+            <div class="topbar-group">
+              <input id="m3d-mob-page-input" class="m3d-page-num" type="number" min="1" max="604" value="1" />
+              <button id="m3d-mob-go-btn" class="glass-pill glass-pill--cta" type="button">انتقال</button>
+            </div>
+          </label>
+          <button id="m3d-mob-light-btn" class="glass-pill" type="button">إضاءة الورق: نهاري دافئ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Phone 5-Tab SVG Bottom Navigation (64px + safe-area, zero emojis) -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="التنقل السريع للموبايل">
+      <button class="mob-nav-btn active" type="button" data-mob-view="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true">
+          <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
+        </svg>
+        <span>الرئيسية</span>
+      </button>
+      <button class="mob-nav-btn" type="button" data-mob-view="reader">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+        </svg>
+        <span>المصحف</span>
+      </button>
+      <button class="mob-nav-btn" type="button" data-mob-view="mushaf3d">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true">
+          <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22Z" /><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5A2.5 2.5 0 0 1 22 22Z" />
+        </svg>
+        <span>ثلاثي الأبعاد</span>
+      </button>
+      <button class="mob-nav-btn" type="button" data-mob-view="sidebar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+        </svg>
+        <span>السور</span>
+      </button>
+      <button class="mob-nav-btn" type="button" data-mob-view="more">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+        <span>المزيد</span>
+      </button>
     </nav>
 
     <!-- Help, Install Guide & FAQ Modal -->

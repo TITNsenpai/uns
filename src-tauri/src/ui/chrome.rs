@@ -40,14 +40,14 @@ pub fn draw_chrome_and_dock(
     }
 
     // 2. Top-Center Floating Glass Capsule (matches reference header bar)
-    let cap_w = 510.0f32.min((w - 190.0).max(340.0));
+    let cap_w = 510.0f32.min((w - 172.0).max(360.0));
     let cap_h = 38.0;
     let cap_x = (w - cap_w) * 0.5;
     let cap_y = 14.0;
     ctx.draw_panel_surface(cap_x, cap_y, cap_w, cap_h, 19.0, 16.0, 0.14, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if !ctx.pass_lenses_only {
         // Right side (RTL start): Reciter avatar + name
-        let rec_zone_w = (cap_w * 0.42).max(160.0);
+        let rec_zone_w = (cap_w * 0.40).clamp(156.0, 212.0);
         let rec_zone_x = cap_x + cap_w - rec_zone_w - 6.0;
         let av_cx = rec_zone_x + rec_zone_w - 18.0;
         ctx.gpu.draw_circle_avatar(profile.photo_rel, av_cx, cap_y + 19.0, 11.5, ctx.theme.border_subtle, 1.0);
@@ -72,7 +72,7 @@ pub fn draw_chrome_and_dock(
 
         // Quick Surah pins: 18, 36, 55 (magnetic pill spring!)
         let pins: [(u16, &str, &str); 3] = [(18, "١٨", "سورة الكهف"), (36, "٣٦", "سورة يس"), (55, "٥٥", "سورة الرحمن")];
-        let pins_right = rec_zone_x - 14.0;
+        let pins_right = rec_zone_x - 12.0;
         for (idx, (snum, s_ar, tip)) in pins.iter().enumerate() {
             let px = pins_right - (idx as f32 + 1.0) * 30.0;
             let py = cap_y + 6.0;
@@ -100,7 +100,7 @@ pub fn draw_chrome_and_dock(
         let np = &state.prayer_times.items[state.prayer_times.next_index];
         let cd = crate::data::prayer::format_countdown_ar(state.prayer_times.remaining_mins);
         let next_label = format!("{} • {}", np.label, cd);
-        let pr_w = (sep2_x - cap_x - 10.0).max(80.0);
+        let pr_w = (sep2_x - cap_x - 8.0).max(96.0);
         let (pr_tx, pr_ty, pr_sc, _) = ctx.eval_magnetic(&HitId::SwitchView(AppView::Prayer), cap_x + 4.0, cap_y, pr_w, cap_h, 3.0, 0.04);
         let clk_anim = ctx.current_icon_anim(&HitId::SwitchView(AppView::Prayer), state.view == AppView::Prayer);
         draw_icon_animated(ctx.gpu, IconKind::Clock, cap_x + 18.0 + pr_tx * 0.7, cap_y + 19.0 + pr_ty * 0.7, 13.5 * pr_sc, ctx.theme.text_secondary, clk_anim);
@@ -222,10 +222,6 @@ pub fn draw_chrome_and_dock(
             )
         });
         if let Some(sync) = eff_sub {
-            let sub_w = (w - 220.0).clamp(420.0, 820.0);
-            let sub_h = 40.0;
-            let sub_x = (w - sub_w) * 0.5;
-            let sub_y = h - 144.0;
             let ay_text = if sync.ayah_num == 0 {
                 "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ".to_string()
             } else if let Some(ay) = cur_surah.ayahs.iter().find(|a| a.n == sync.ayah_num) {
@@ -238,22 +234,66 @@ pub fn draw_chrome_and_dock(
                 String::new()
             };
             if !ay_text.is_empty() {
-                ctx.draw_panel_surface(sub_x, sub_y, sub_w, sub_h, 20.0, 14.0, 0.14, 1.0, [-1e4, -1e4, 1e4, 1e4]);
-                if !ctx.pass_lenses_only {
-                    ctx.gpu.draw_text(
+                let dock_y_top = h - 84.0 - 14.0;
+                let sub_max_w = (w - 140.0).clamp(400.0, 960.0);
+                let pad_x = 22.0;
+                let pad_y = 8.0;
+                let max_text_w = (sub_max_w - pad_x * 2.0).max(240.0);
+                let mut font_sz = 18.0f32;
+                let mut measured_w = 320.0f32;
+                let mut measured_h = 28.0f32;
+                let mut sub_layout = None;
+                for _ in 0..5 {
+                    let candidate = ctx.gpu.typo.create_layout(
                         &ay_text,
-                        sub_x + 18.0,
-                        sub_y,
-                        sub_w - 36.0,
-                        sub_h,
                         FontRole::AmiriQuran,
-                        18.0,
-                        ctx.theme.text_primary,
+                        font_sz,
                         HAlign::Center,
-                        VAlign::Center,
-                        false,
+                        VAlign::Top,
                         true,
+                        true,
+                        max_text_w,
+                        220.0,
                     );
+                    if let Some(l) = candidate {
+                        let (mw, mh) = TypographyEngine::measure_layout(&l);
+                        measured_w = mw;
+                        measured_h = mh;
+                        sub_layout = Some(l);
+                        if measured_h <= 64.0 || font_sz <= 13.5 {
+                            break;
+                        }
+                    }
+                    font_sz = (font_sz * 0.9).max(13.5);
+                }
+                let sub_w = (measured_w + pad_x * 2.0).clamp(320.0, sub_max_w);
+                let sub_h = (measured_h + pad_y * 2.0).clamp(40.0, 86.0);
+                let sub_x = (w - sub_w) * 0.5;
+                let sub_y = dock_y_top - sub_h - 10.0;
+                let sub_radius = (sub_h * 0.44).clamp(16.0, 22.0);
+                ctx.draw_panel_surface(sub_x, sub_y, sub_w, sub_h, sub_radius, 14.0, 0.14, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+                if !ctx.pass_lenses_only {
+                    let inner_h = (sub_h - pad_y * 2.0).max(20.0);
+                    let scroll_y = if measured_h > inner_h {
+                        -((measured_h - inner_h) * sync.ayah_progress.clamp(0.0, 1.0))
+                    } else {
+                        ((inner_h - measured_h) * 0.5).max(0.0)
+                    };
+                    let text_x = sub_x + (sub_w - max_text_w) * 0.5;
+                    let text_y = sub_y + pad_y + scroll_y;
+                    ctx.gpu.push_clip(sub_x + 12.0, sub_y + 4.0, sub_w - 24.0, sub_h - 8.0);
+                    if let (Some(layout), Some(brush)) = (&sub_layout, ctx.gpu.brush(ctx.theme.text_primary)) {
+                        unsafe {
+                            ctx.gpu.d2d_rt.DrawTextLayout(
+                                windows_numerics::Vector2 { X: text_x, Y: text_y },
+                                layout,
+                                &brush,
+                                windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT
+                                    | windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_NO_SNAP,
+                            );
+                        }
+                    }
+                    ctx.gpu.pop_clip();
                 }
             }
         }
@@ -332,9 +372,9 @@ pub fn draw_chrome_and_dock(
 
         // Zone C — Right Surah & Reciter Cluster
         let right_w = if compact_dock {
-            (dock_w * 0.27).clamp(160.0, 214.0)
+            (dock_w * 0.30).clamp(192.0, 236.0)
         } else {
-            244.0f32.min(dock_w * 0.30)
+            (dock_w * 0.30).clamp(256.0, 294.0)
         };
         let right_edge = dock_x + dock_w - 16.0;
         let right_start = right_edge - right_w;
@@ -401,23 +441,24 @@ pub fn draw_chrome_and_dock(
         );
         ctx.add_hit(HitId::TogglePopover(DockPopover::SurahPicker), info_x, dock_y + 11.0, info_w, 28.0, Some("اختيار سورة أخرى (قائمة عائمة)"), true);
 
-        let var_w = 80.0f32.min(info_w * 0.44);
+        let var_lbl = get_variant_short_label(&cur_rec);
+        let var_w = (var_lbl.chars().count() as f32 * 5.6 + 20.0).clamp(72.0, (info_w * 0.58).min(136.0));
         ctx.draw_pill(
             HitId::TogglePopover(DockPopover::ReciterStyles),
             info_x,
             dock_y + 43.0,
             var_w,
             22.0,
-            &get_variant_short_label(&cur_rec),
+            &var_lbl,
             state.active_popover == DockPopover::ReciterStyles,
             false,
             10.0,
             Some("تبديل نوع القراءة أو الرواية"),
         );
-        let rec_name_w = (info_w - var_w - 6.0).max(60.0);
+        let rec_name_w = (info_w - var_w - 8.0).max(60.0);
         ctx.gpu.draw_text(
             &cur_rec.name,
-            info_x + var_w + 6.0,
+            info_x + var_w + 8.0,
             dock_y + 42.0,
             rec_name_w,
             24.0,
@@ -429,7 +470,7 @@ pub fn draw_chrome_and_dock(
             false,
             true,
         );
-        ctx.add_hit(HitId::OpenRecitersModal, info_x + var_w + 6.0, dock_y + 42.0, rec_name_w, 24.0, Some("تغيير القارئ"), true);
+        ctx.add_hit(HitId::OpenRecitersModal, info_x + var_w + 8.0, dock_y + 42.0, rec_name_w, 24.0, Some("تغيير القارئ"), true);
 
         // Zone B — Center Transport & Seek Scrubber (strictly bounded between left_end + 10 and right_start - 10!)
         let center_x = left_end + 10.0;
@@ -977,24 +1018,41 @@ fn draw_zen_overlay(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f3
             state.zen_card_w = target_w;
             state.zen_card_h = target_h;
         } else {
-            state.zen_card_w += (target_w - state.zen_card_w) * 0.12;
-            state.zen_card_h += (target_h - state.zen_card_h) * 0.12;
+            let dw = target_w - state.zen_card_w;
+            let dh = target_h - state.zen_card_h;
+            state.zen_card_w = if dw.abs() < 0.35 { target_w } else { state.zen_card_w + dw * 0.12 };
+            state.zen_card_h = if dh.abs() < 0.35 { target_h } else { state.zen_card_h + dh * 0.12 };
         }
     }
 
     let cw = state.zen_card_w.max(280.0);
-    let ch = state.zen_card_h.max(112.0);
+    let ch = state.zen_card_h.max(112.0).min((h - 48.0).max(112.0));
     let (float_x, float_y) = if ctx.low_ram_mode {
         (0.0, 0.0)
     } else {
         (
-            (ctx.time_sec * 0.38).sin() * 5.0,
-            (ctx.time_sec * 0.62).cos() * 7.5,
+            (ctx.time_sec * 0.35).sin() * 3.0,
+            (ctx.time_sec * 0.52).cos() * 4.5,
         )
     };
     let cx = (w - cw) * 0.5 + float_x;
-    let cy = (h - ch) * 0.5 + float_y;
+    let cy = ((h - ch) * 0.5 + float_y).clamp(24.0, (h - ch - 24.0).max(24.0));
     let radius = (ch * 0.24).clamp(24.0, 34.0);
+
+    // Subtle breathing halo behind the Zen glass card when enabled
+    if state.persisted.breathing_focus_enabled && !ctx.pass_lenses_only {
+        let pulse = 0.5 + 0.5 * (ctx.time_sec * 0.85).sin();
+        let pad = 14.0 + pulse * 14.0;
+        ctx.gpu.stroke_rounded(
+            cx - pad * 0.5,
+            cy - pad * 0.5,
+            cw + pad,
+            ch + pad,
+            radius + pad * 0.35,
+            1.4,
+            [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.12 + pulse * 0.14],
+        );
+    }
 
     // Pure translucent Liquid Glass rectangle (no dark slab, no outer halo ring, no bottom dock)
     ctx.draw_panel_surface(cx, cy, cw, ch, radius, 26.0, 0.06, 1.0, [-1e4, -1e4, 1e4, 1e4]);
@@ -1030,7 +1088,7 @@ fn draw_zen_overlay(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f3
             true,
         );
 
-        let draw_text_w = (cw - pad_x * 2.0).max(180.0);
+        let draw_text_w = measure_w;
         let text_x = cx + (cw - draw_text_w) * 0.5;
         let text_area_top = meta_y + 26.0;
         let text_area_h = (ch - pad_y * 2.0 - 26.0).max(60.0);
@@ -1062,7 +1120,15 @@ fn draw_zen_overlay(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f3
                             wb.width + 8.0,
                             wb.height + 4.0,
                             8.0,
-                            [ctx.theme.gold[0], ctx.theme.gold[1], ctx.theme.gold[2], 0.34],
+                            [ctx.theme.gold[0], ctx.theme.gold[1], ctx.theme.gold[2], 0.30],
+                        );
+                        ctx.gpu.fill_rounded(
+                            text_x + wb.left - 1.0,
+                            text_y + wb.top + wb.height - 2.0,
+                            wb.width + 2.0,
+                            2.2,
+                            1.1,
+                            [ctx.theme.gold[0], ctx.theme.gold[1], ctx.theme.gold[2], 0.88],
                         );
                     }
                 }
@@ -1073,7 +1139,8 @@ fn draw_zen_overlay(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f3
                         windows_numerics::Vector2 { X: text_x, Y: text_y + 1.5 },
                         layout,
                         &shadow_b,
-                        windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                        windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT
+                            | windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_NO_SNAP,
                     );
                 }
             }
@@ -1083,31 +1150,12 @@ fn draw_zen_overlay(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f3
                         windows_numerics::Vector2 { X: text_x, Y: text_y },
                         layout,
                         &brush,
-                        windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                        windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT
+                            | windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_NO_SNAP,
                     );
                 }
             }
         }
         ctx.gpu.pop_clip();
-
-        // Only reveal a discreet top-left Exit pill when hovering that corner (Esc / F11 exit directly)
-        if ctx.pointer[0] > 0.0
-            && ctx.pointer[0] < 130.0
-            && ctx.pointer[1] > 0.0
-            && ctx.pointer[1] < 48.0
-        {
-            ctx.draw_pill(
-                HitId::ToggleZenMode,
-                16.0,
-                14.0,
-                76.0,
-                28.0,
-                "خروج",
-                false,
-                false,
-                11.0,
-                Some("Esc أو F11"),
-            );
-        }
     }
 }

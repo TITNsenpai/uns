@@ -28,7 +28,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
-pub const NOTCH_COLLAPSED_W: f32 = 256.0;
+pub const NOTCH_MINIMAL_W: f32 = 142.0;
+pub const NOTCH_MINIMAL_H: f32 = 24.0;
+pub const NOTCH_COLLAPSED_W: f32 = 268.0;
 pub const NOTCH_COLLAPSED_H: f32 = 34.0;
 pub const NOTCH_EXPANDED_W: f32 = 436.0;
 pub const NOTCH_EXPANDED_H: f32 = 242.0;
@@ -283,10 +285,11 @@ impl DynamicIslandWindow {
         }
         let tw = state.notch_w_spring.value.clamp(-0.04, 1.06);
         let th = state.notch_h_spring.value.clamp(-0.04, 1.06);
-        let base_w = if state.is_playing { 276.0 } else { NOTCH_COLLAPSED_W };
-        let base_h = if state.is_playing { 36.0 } else { NOTCH_COLLAPSED_H };
-        let cur_w = (base_w + (NOTCH_EXPANDED_W - base_w) * tw).clamp(210.0, NOTCH_FIXED_CANVAS_W - 12.0);
-        let cur_h = (base_h + (NOTCH_EXPANDED_H - base_h) * th).clamp(30.0, NOTCH_FIXED_CANVAS_H - 12.0);
+        let is_minimal = !state.is_playing && !state.notch_hover && !state.notch_expanded;
+        let base_w = if is_minimal { NOTCH_MINIMAL_W } else { NOTCH_COLLAPSED_W };
+        let base_h = if is_minimal { NOTCH_MINIMAL_H } else { NOTCH_COLLAPSED_H };
+        let cur_w = (base_w + (NOTCH_EXPANDED_W - base_w) * tw).clamp(NOTCH_MINIMAL_W, NOTCH_FIXED_CANVAS_W - 12.0);
+        let cur_h = (base_h + (NOTCH_EXPANDED_H - base_h) * th).clamp(NOTCH_MINIMAL_H, NOTCH_FIXED_CANVAS_H - 12.0);
 
         let draw_w_dip = if capture_out.is_some() {
             let cw = cur_w + 18.0;
@@ -474,88 +477,113 @@ fn draw_notch_content(
 
     ctx.gpu.push_clip(x + 2.0, y + 2.0, (pill_w - 4.0).max(40.0), (pill_h - 4.0).max(20.0));
 
-    // --- 1. Collapsed Compact Pill ---
+    // --- 1. Minimal (142x24) or Collapsed Compact Pill (268x34) ---
     if collapsed_alpha > 0.02 {
-        let rim_c = [1.0, 1.0, 1.0, 0.20 * collapsed_alpha];
-        ctx.gpu.draw_circle_avatar(prof.photo_rel, x + pill_w - 19.0, y + pill_h * 0.5, 10.5, rim_c, 0.9);
-
+        let minimal_pill = pill_w < 190.0;
         let bar_spec_col = fade([0.92, 0.78, 0.44, 0.95], collapsed_alpha);
-        if state.is_playing {
-            ctx.gpu.draw_text(
-                &surah_clean,
-                x + 88.0,
-                y,
-                pill_w - 124.0,
-                pill_h - 2.0,
-                FontRole::CairoSemiBold,
-                11.4,
-                fade(ctx.theme.text_primary, collapsed_alpha),
-                HAlign::Right,
-                VAlign::Center,
-                false,
-                true,
-            );
-            draw_spectrum_bars(
-                ctx,
-                x + 56.0,
-                y + pill_h * 0.5,
-                5,
-                2.4,
-                2.2,
-                13.0,
-                true,
-                ctx.low_ram_mode,
-                bar_spec_col,
-            );
-            let time_ar = if state.radio_active {
-                "مباشر".to_string()
-            } else {
-                to_arabic_digits(&format_mm_ss(state.position_secs))
-            };
-            ctx.gpu.draw_text(
-                &time_ar,
-                x + 12.0,
-                y,
-                40.0,
-                pill_h - 2.0,
-                FontRole::CairoSemiBold,
-                10.8,
-                fade(ctx.theme.text_secondary, collapsed_alpha),
-                HAlign::Left,
-                VAlign::Center,
-                false,
-                true,
-            );
-
-            // Micro bottom progress hairline when duration is known
-            if !state.radio_active && state.duration_secs > 1.0 {
-                let frac = (state.position_secs / state.duration_secs).clamp(0.0, 1.0) as f32;
-                let track_w = (pill_w * 0.56).min(168.0);
-                let track_x = x + (pill_w - track_w) * 0.5;
-                let track_y = y + pill_h - 4.0;
-                ctx.gpu.fill_rounded(track_x, track_y, track_w, 2.0, 1.0, [1.0, 1.0, 1.0, 0.10 * collapsed_alpha]);
-                if frac > 0.01 {
-                    ctx.gpu.fill_rounded(track_x, track_y, (track_w * frac).max(3.0), 2.0, 1.0, bar_spec_col);
-                }
-            }
-        } else {
+        if minimal_pill && !state.is_playing {
             let np = &state.prayer_times.items[state.prayer_times.next_index];
-            let idle_txt = format!("أُنس • {} بعد {}", np.label, format_countdown_ar(state.prayer_times.remaining_mins));
+            let min_txt = format!("أُنس • {}", np.label);
             ctx.gpu.draw_text(
-                &idle_txt,
-                x + 34.0,
+                &min_txt,
+                x + 22.0,
                 y,
-                pill_w - 70.0,
+                pill_w - 34.0,
                 pill_h,
                 FontRole::CairoSemiBold,
-                10.8,
+                10.2,
                 fade(ctx.theme.text_primary, collapsed_alpha),
-                HAlign::Right,
+                HAlign::Center,
                 VAlign::Center,
                 false,
                 true,
             );
-            ctx.gpu.fill_circle(x + 18.0, y + pill_h * 0.5, 3.0, fade([0.92, 0.78, 0.44, 0.85], collapsed_alpha));
+            ctx.gpu.fill_circle(x + 14.0, y + pill_h * 0.5, 2.6, bar_spec_col);
+        } else {
+            let rim_c = [1.0, 1.0, 1.0, 0.20 * collapsed_alpha];
+            ctx.gpu.draw_circle_avatar(prof.photo_rel, x + pill_w - 19.0, y + pill_h * 0.5, 10.5, rim_c, 0.9);
+            if state.is_playing {
+                let compact_ayah = state
+                    .active_sync
+                    .filter(|s| s.ayah_num > 0)
+                    .map(|s| format!("{} • آية {}", surah_clean, to_arabic_digits(&s.ayah_num.to_string())))
+                    .unwrap_or_else(|| surah_clean.clone());
+                ctx.gpu.draw_text(
+                    &compact_ayah,
+                    x + 86.0,
+                    y,
+                    pill_w - 122.0,
+                    pill_h - 2.0,
+                    FontRole::CairoSemiBold,
+                    11.0,
+                    fade(ctx.theme.text_primary, collapsed_alpha),
+                    HAlign::Right,
+                    VAlign::Center,
+                    false,
+                    true,
+                );
+                draw_spectrum_bars(
+                    ctx,
+                    x + 54.0,
+                    y + pill_h * 0.5,
+                    5,
+                    2.4,
+                    2.2,
+                    12.5,
+                    true,
+                    ctx.low_ram_mode,
+                    bar_spec_col,
+                );
+                let time_ar = if state.radio_active {
+                    "مباشر".to_string()
+                } else {
+                    to_arabic_digits(&format_mm_ss(state.position_secs))
+                };
+                ctx.gpu.draw_text(
+                    &time_ar,
+                    x + 10.0,
+                    y,
+                    40.0,
+                    pill_h - 2.0,
+                    FontRole::CairoSemiBold,
+                    10.6,
+                    fade(ctx.theme.text_secondary, collapsed_alpha),
+                    HAlign::Left,
+                    VAlign::Center,
+                    false,
+                    true,
+                );
+
+                // Micro bottom progress hairline when duration is known
+                if !state.radio_active && state.duration_secs > 1.0 {
+                    let frac = (state.position_secs / state.duration_secs).clamp(0.0, 1.0) as f32;
+                    let track_w = (pill_w * 0.56).min(168.0);
+                    let track_x = x + (pill_w - track_w) * 0.5;
+                    let track_y = y + pill_h - 4.0;
+                    ctx.gpu.fill_rounded(track_x, track_y, track_w, 2.0, 1.0, [1.0, 1.0, 1.0, 0.10 * collapsed_alpha]);
+                    if frac > 0.01 {
+                        ctx.gpu.fill_rounded(track_x, track_y, (track_w * frac).max(3.0), 2.0, 1.0, bar_spec_col);
+                    }
+                }
+            } else {
+                let np = &state.prayer_times.items[state.prayer_times.next_index];
+                let idle_txt = format!("أُنس • {} بعد {}", np.label, format_countdown_ar(state.prayer_times.remaining_mins));
+                ctx.gpu.draw_text(
+                    &idle_txt,
+                    x + 34.0,
+                    y,
+                    pill_w - 70.0,
+                    pill_h,
+                    FontRole::CairoSemiBold,
+                    10.8,
+                    fade(ctx.theme.text_primary, collapsed_alpha),
+                    HAlign::Right,
+                    VAlign::Center,
+                    false,
+                    true,
+                );
+                ctx.gpu.fill_circle(x + 18.0, y + pill_h * 0.5, 3.0, bar_spec_col);
+            }
         }
     }
 
@@ -675,7 +703,7 @@ fn draw_notch_content(
         match state.notch_page {
             0 => {
                 // Hero Metadata Row (y + 46..94)
-                let ayah_num = state.active_sync.map(|s| s.ayah_num.max(1)).unwrap_or(1);
+                let ayah_num = state.active_sync.map(|s| s.ayah_num).unwrap_or(1);
                 ctx.gpu.draw_circle_avatar(
                     prof.photo_rel,
                     px + pill_w - 38.0,
@@ -684,13 +712,20 @@ fn draw_notch_content(
                     fade([1.0, 1.0, 1.0, 0.22], expanded_alpha),
                     1.0,
                 );
-                let title_line = format!("{} • آية {}", surah_clean, to_arabic_digits(&ayah_num.to_string()));
+                let title_line = if ayah_num == 0 {
+                    format!("{} • البسملة", surah_clean)
+                } else {
+                    format!("{} • آية {}", surah_clean, to_arabic_digits(&ayah_num.to_string()))
+                };
                 let sub_line = format!("{} • {}", cur_rec.name, get_variant_short_label(cur_rec));
+                let sync_badge = crate::ui::sync_kind_badge(state.sync_engine.kind);
+                let sub_left = if sync_badge.is_some() { px + 162.0 } else { px + 58.0 };
+                let sub_w = (px + pill_w - 68.0 - sub_left).max(80.0);
                 ctx.gpu.draw_text(
                     &title_line,
-                    px + 74.0,
-                    y + 48.0,
-                    pill_w - 142.0,
+                    px + 58.0,
+                    y + 47.0,
+                    pill_w - 126.0,
                     22.0,
                     FontRole::CairoBold,
                     13.5,
@@ -702,18 +737,37 @@ fn draw_notch_content(
                 );
                 ctx.gpu.draw_text(
                     &sub_line,
-                    px + 74.0,
-                    y + 70.0,
-                    pill_w - 142.0,
+                    sub_left,
+                    y + 69.0,
+                    sub_w,
                     18.0,
                     FontRole::CairoRegular,
-                    10.8,
+                    10.6,
                     fade(ctx.theme.text_secondary, expanded_alpha),
                     HAlign::Right,
                     VAlign::Center,
                     false,
                     true,
                 );
+                if let Some(s_lbl) = sync_badge {
+                    let sbx = px + 56.0;
+                    let sby = y + 69.0;
+                    ctx.gpu.fill_rounded(sbx, sby, 98.0, 18.0, 9.0, fade([ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.18], expanded_alpha));
+                    ctx.gpu.draw_text(
+                        s_lbl,
+                        sbx + 4.0,
+                        sby,
+                        90.0,
+                        18.0,
+                        FontRole::CairoSemiBold,
+                        9.2,
+                        fade(ctx.theme.accent, expanded_alpha),
+                        HAlign::Center,
+                        VAlign::Center,
+                        false,
+                        true,
+                    );
+                }
                 draw_spectrum_bars(
                     ctx,
                     px + 18.0,
@@ -734,13 +788,21 @@ fn draw_notch_content(
                 let bh = 46.0;
                 ctx.gpu.fill_rounded(bx, by, bw, bh, 11.0, [1.0, 1.0, 1.0, 0.045 * expanded_alpha]);
                 ctx.gpu.stroke_rounded(bx, by, bw, bh, 11.0, 0.8, [1.0, 1.0, 1.0, 0.085 * expanded_alpha]);
-                let ay_clean = cur_surah
-                    .ayahs
-                    .iter()
-                    .find(|a| a.n == ayah_num)
-                    .map(|a| QuranDataset::format_ayah_text(cur_surah.n, a))
-                    .unwrap_or_else(|| "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ".into());
-                let ay_full = format!("{} ﴿{}﴾", ay_clean, to_arabic_digits(&ayah_num.to_string()));
+                let ay_clean = if ayah_num == 0 {
+                    "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ".into()
+                } else {
+                    cur_surah
+                        .ayahs
+                        .iter()
+                        .find(|a| a.n == ayah_num)
+                        .map(|a| QuranDataset::format_ayah_text(cur_surah.n, a))
+                        .unwrap_or_else(|| "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ".into())
+                };
+                let ay_full = if ayah_num == 0 {
+                    ay_clean.clone()
+                } else {
+                    format!("{} ﴿{}﴾", ay_clean, to_arabic_digits(&ayah_num.to_string()))
+                };
                 let mut ay_font_sz = 17.0f32;
                 let mut ay_overflows = false;
                 for candidate in [17.0f32, 15.5, 14.0] {
@@ -785,7 +847,15 @@ fn draw_notch_content(
                                     wb.width + 6.0,
                                     wb.height + 2.0,
                                     6.0,
-                                    fade([0.92, 0.78, 0.44, 0.28], expanded_alpha),
+                                    fade([0.92, 0.78, 0.44, 0.26], expanded_alpha),
+                                );
+                                ctx.gpu.fill_rounded(
+                                    bx + 10.0 + wb.left - 1.0,
+                                    by + 2.0 + wb.top + wb.height - 2.0,
+                                    wb.width + 2.0,
+                                    2.0,
+                                    1.0,
+                                    fade([0.92, 0.78, 0.44, 0.88], expanded_alpha),
                                 );
                             }
                         }
@@ -796,7 +866,8 @@ fn draw_notch_content(
                                 windows_numerics::Vector2 { X: bx + 10.0, Y: by + 2.0 },
                                 &layout,
                                 &brush,
-                                windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+                                windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT
+                                    | windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_NO_SNAP,
                             );
                         }
                     }

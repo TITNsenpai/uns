@@ -42,6 +42,7 @@ import {
   tokenizeAyahWords,
 } from "./quran_data.js";
 import { getReciterProfile } from "./reciter_bios.js";
+import * as recitersMod from "./reciters.js";
 import {
   getAllReciters,
   getReciterById,
@@ -64,7 +65,7 @@ import {
 } from "./state.js";
 import { ReactiveAudioVisualizer } from "./visualizer.js";
 import { Mushaf3DController } from "./mushaf3d.js";
-import { initTvAndMobileSupport } from "./tv_remote.js";
+import { detectDeviceClass, focusFirstInTvScope, initTvAndMobileSupport } from "./tv_remote.js";
 
 const invoke = window.__TAURI__?.core?.invoke;
 const SLEEP_OPTIONS = [0, 15, 30, 45, 60];
@@ -319,6 +320,97 @@ function cacheElements() {
     "prayer-quick-strip",
     "bio-coverflow-dots",
     "bio-coverflow-counter",
+    "phone-view-title",
+    "phone-topbar-avatar",
+    "phone-search-btn",
+    "phone-reciters-btn",
+    "phone-settings-btn",
+    "phone-variant-strip",
+    "phone-continue-card",
+    "phone-continue-title",
+    "phone-continue-sub",
+    "phone-radio-card",
+    "phone-mini-player",
+    "phone-mini-progress-fill",
+    "phone-mini-open-btn",
+    "phone-mini-avatar",
+    "phone-mini-surah",
+    "phone-mini-reciter",
+    "phone-mini-play-btn",
+    "phone-mini-play-icon",
+    "phone-mini-pause-icon",
+    "phone-mini-next-btn",
+    "phone-now-playing-sheet",
+    "phone-np-close-btn",
+    "phone-np-sync-pill",
+    "phone-np-fav-btn",
+    "phone-np-avatar",
+    "phone-np-surah",
+    "phone-np-reciter-btn",
+    "phone-np-reciter",
+    "phone-np-variants",
+    "phone-np-ayah-box",
+    "phone-np-seek",
+    "phone-np-elapsed",
+    "phone-np-remaining",
+    "phone-np-repeat",
+    "phone-np-prev",
+    "phone-np-back10",
+    "phone-np-play",
+    "phone-np-play-icon",
+    "phone-np-pause-icon",
+    "phone-np-fwd10",
+    "phone-np-next",
+    "phone-act-sleep",
+    "phone-act-ambient",
+    "phone-act-speed",
+    "phone-act-speed-label",
+    "phone-act-sync",
+    "phone-act-radio",
+    "phone-act-download",
+    "phone-act-tafsir",
+    "phone-act-zen",
+    "phone-more-sheet",
+    "close-phone-more-btn",
+    "reader-index-toggle-btn",
+    "mode-tv-now-btn",
+    "tv-hero-avatar",
+    "tv-hero-surah",
+    "tv-hero-reciter",
+    "tv-hero-play-btn",
+    "tv-hero-stage-btn",
+    "tv-hero-radio-btn",
+    "tv-hero-all-reciters-btn",
+    "tv-reciters-shelf",
+    "tv-surahs-shelf",
+    "tv-now-playing-view",
+    "tv-np-avatar",
+    "tv-np-sync-pill",
+    "tv-np-surah",
+    "tv-np-reciter",
+    "tv-np-style",
+    "tv-np-ayah-prev",
+    "tv-np-ayah-current",
+    "tv-np-ayah-next",
+    "tv-np-time-elapsed",
+    "tv-np-progress-fill",
+    "tv-np-time-remaining",
+    "tv-np-prev-btn",
+    "tv-np-back10-btn",
+    "tv-np-play-btn",
+    "tv-np-fwd10-btn",
+    "tv-np-next-btn",
+    "tv-np-repeat-btn",
+    "tv-np-speed-btn",
+    "tv-np-sync-dec",
+    "tv-np-sync-val",
+    "tv-np-sync-inc",
+    "tv-np-vol-dec",
+    "tv-np-vol-val",
+    "tv-np-vol-inc",
+    "tv-np-sleep-btn",
+    "tv-np-radio-btn",
+    "tv-np-zen-btn",
     "toast",
   ];
   for (const id of ids) {
@@ -343,94 +435,34 @@ const STAGE_TITLES = {
   khatma: "خطة الختمة اليومية",
   hifz: "مُدرّب الحفظ والمراجعة",
   prayer: "ساعة مواعيد الصلوات",
+  "tv-now": "الاستماع الآن",
+};
+
+const PHONE_VIEW_TITLES = {
+  home: "أُنس",
+  reader: "المصحف",
+  mushaf3d: "المصحف الشريف",
+  khatma: "خطة الختمة",
+  hifz: "مُدرّب الحفظ",
+  prayer: "مواقيت الصلاة",
 };
 
 let stickyFullscreenAyah = 1;
 let lastRenderedFsKey = "";
 let lastRenderedFsAyahKey = "";
+let activeWorkspaceMode = "home";
 
-function estimatePhoneticWeight(text = "") {
-  let weight = 0;
-  for (const ch of text) {
-    if (ch === " ") {
-      weight += 0.65;
-    } else if (/[\u064B-\u065F\u0670\uFEFF]/.test(ch)) {
-      weight += 0.12;
-    } else if (/[\u06D6-\u06ED]/.test(ch)) {
-      weight += 4.2;
-    } else if (/[اويىآٱٓ]/.test(ch)) {
-      weight += 1.75;
-    } else {
-      weight += 1.0;
-    }
-  }
-  return Math.max(14, weight + 10);
+function getPlayerEstimatedAyah(surah, posSecs) {
+  if (!surah?.ayahs?.length || !player?.getEstimatedPosition) return null;
+  return player.getEstimatedPosition(surah.ayahs, posSecs, surah.n);
 }
 
-function estimateAyahProgress(surah, currentSecs, durationSecs, reciter = null) {
-  if (!surah?.ayahs?.length || !durationSecs || durationSecs <= 0) return null;
-  const activeRec = reciter || getReciterById(getState().last_reciter_id);
-  const hasOpeningBismillah = surah.n !== 1 && surah.n !== 9 && durationSecs > 20;
-  const leadSecs = hasOpeningBismillah
-    ? activeRec?.readingType === "mujawwad" || activeRec?.readingType === "special"
-      ? Math.min(11.5, durationSecs * 0.14)
-      : Math.min(6.4, durationSecs * 0.11)
-    : 0;
-  const tailSecs = durationSecs > 28 ? Math.min(3.5, durationSecs * 0.04) : 0;
-  if (hasOpeningBismillah && currentSecs < leadSecs - 0.15) {
-    return { ayahNum: 0, startMs: 0, endMs: leadSecs * 1000 };
-  }
-  const usable = Math.max(1, durationSecs - leadSecs - tailSecs);
-  const ratio = Math.max(0, Math.min(0.9999, (currentSecs - leadSecs) / usable));
-  let totalWeight = 0;
-  const weights = surah.ayahs.map((a) => {
-    const w = estimatePhoneticWeight(formatAyahText(surah.n, a));
-    totalWeight += w;
-    return w;
-  });
-  let acc = 0;
-  const target = ratio * totalWeight;
-  for (let i = 0; i < surah.ayahs.length; i += 1) {
-    const w = weights[i];
-    if (acc + w >= target || i === surah.ayahs.length - 1) {
-      return {
-        ayahNum: surah.ayahs[i].n,
-        startMs: (leadSecs + (acc / totalWeight) * usable) * 1000,
-        endMs: (leadSecs + ((acc + w) / totalWeight) * usable) * 1000,
-      };
-    }
-    acc += w;
-  }
-  return { ayahNum: surah.ayahs[0].n, startMs: leadSecs * 1000, endMs: durationSecs * 1000 };
-}
-
-function estimateAyahByProgress(surah, currentSecs, durationSecs) {
-  return estimateAyahProgress(surah, currentSecs, durationSecs)?.ayahNum || 1;
-}
-
-function estimateWordInAyahRange(surah, ayahNum, currentMs, startMs, endMs) {
-  if (!surah || !ayahNum || !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
-    return null;
-  }
-  const ayahObj = surah.ayahs.find((a) => a.n === ayahNum);
-  if (!ayahObj) return null;
-  const tokens = tokenizeAyahWords(formatAyahText(surah.n, ayahObj)).filter((t) => t.wordIndex !== null);
-  if (tokens.length === 0) return null;
-  const span = endMs - startMs;
-  const ratio = Math.max(0, Math.min(0.9999, (currentMs - startMs) / span));
-  let totalW = 0;
-  const weights = tokens.map((t) => {
-    const w = Math.max(2, t.text.length);
-    totalW += w;
-    return w;
-  });
-  let acc = 0;
-  const target = ratio * totalW;
-  for (let i = 0; i < tokens.length; i += 1) {
-    acc += weights[i];
-    if (acc >= target) return tokens[i].wordIndex;
-  }
-  return tokens[tokens.length - 1].wordIndex;
+function getSyncModeLabel(mode) {
+  if (mode === "word") return "تزامن كلمة بكلمة";
+  if (mode === "ayah") return "تتبع الآيات";
+  if (mode === "vad") return "تتبع صوتي ذكي";
+  if (mode === "estimated") return "تتبع تقديري";
+  return "";
 }
 
 function resetSyncHighlightState() {
@@ -591,7 +623,7 @@ function setZenMode(active) {
     lastRenderedFsAyahKey = "";
     if (player && player.getSyncMode() === "none" && player.audio?.duration > 0 && !radio?.active) {
       const surah = getSurahByNumber(getState().last_surah);
-      const est = estimateAyahProgress(surah, player.audio.currentTime || 0, player.audio.duration);
+      const est = getPlayerEstimatedAyah(surah, player.audio.currentTime || 0);
       updateFullscreenAyahDisplay(est?.ayahNum || lastActiveAyah, null);
     } else {
       player?.emitSyncPosition?.();
@@ -614,9 +646,14 @@ function switchWorkspaceMode(mode) {
   if (els["app-shell"]?.classList.contains("zen-mode")) {
     setZenMode(false);
   }
+  activeWorkspaceMode = mode;
+  if (els["app-shell"]) {
+    els["app-shell"].dataset.activeView = mode;
+  }
   els["mode-home-btn"]?.classList.toggle("active", mode === "home");
   els["mode-reader-btn"]?.classList.toggle("active", mode === "reader");
   els["mode-mushaf3d-btn"]?.classList.toggle("active", mode === "mushaf3d");
+  els["mode-tv-now-btn"]?.classList.toggle("active", mode === "tv-now");
   els["mode-khatma-btn"]?.classList.toggle("active", mode === "khatma");
   els["mode-hifz-btn"]?.classList.toggle("active", mode === "hifz");
   els["mode-prayer-btn"]?.classList.toggle("active", mode === "prayer");
@@ -628,12 +665,26 @@ function switchWorkspaceMode(mode) {
   els["home-panel"]?.classList.toggle("hidden", mode !== "home");
   els["reader-panel"]?.classList.toggle("hidden", mode !== "reader");
   els["mushaf3d-panel"]?.classList.toggle("hidden", mode !== "mushaf3d");
+  els["tv-now-playing-view"]?.classList.toggle("hidden", mode !== "tv-now");
   els["khatma-panel"]?.classList.toggle("hidden", mode !== "khatma");
   els["hifz-panel"]?.classList.toggle("hidden", mode !== "hifz");
   els["prayer-panel"]?.classList.toggle("hidden", mode !== "prayer");
 
   if (els["stage-view-title"]) {
     els["stage-view-title"].textContent = STAGE_TITLES[mode] || "أُنس";
+  }
+  if (els["phone-view-title"]) {
+    if (mode === "reader") {
+      const sObj = getSurahByNumber(readerSurah || getState().last_surah);
+      els["phone-view-title"].textContent = sObj?.name || PHONE_VIEW_TITLES.reader;
+    } else {
+      els["phone-view-title"].textContent = PHONE_VIEW_TITLES[mode] || "أُنس";
+    }
+  }
+
+  // On Tablet portrait (<840px) or Phone, keep sidebar drawer closed when switching views
+  if (document.documentElement.dataset.deviceClass === "tablet" && window.innerWidth >= 840 && mode === "reader") {
+    renderSidebar();
   }
 
   if (mode === "home") renderHomePanel();
@@ -646,6 +697,10 @@ function switchWorkspaceMode(mode) {
   if (mode === "mushaf3d") {
     mushaf3d?.renderSpread?.();
     mushaf3d?.highlightActiveAyah?.(getState().last_surah, lastActiveAyah);
+  }
+  if (mode === "tv-now") {
+    renderTvNowPlaying();
+    focusFirstInTvScope();
   }
   if (mode === "khatma") renderKhatmaPanel();
   if (mode === "hifz") renderHifzPanel();
@@ -920,6 +975,59 @@ function paintBioCarouselAtIndex(wrap, distinct, activeIdx, travelDir = 0) {
   }
 }
 
+function renderPhoneSnapCarousel(wrap, distinct, targetIdx) {
+  const isPlayingNow = !player?.audio?.paused && !radio?.active;
+  const maxItems = Math.min(distinct.length, 24);
+  const subset = distinct.slice(0, maxItems);
+  const cur = distinct[targetIdx];
+  if (cur && !subset.some((r) => (r.reciterKey || r.name) === (cur.reciterKey || cur.name))) {
+    subset.unshift(cur);
+  }
+  const frag = document.createDocumentFragment();
+  subset.forEach((rec, i) => {
+    const key = rec.reciterKey || rec.name;
+    const isActive = key === (cur?.reciterKey || cur?.name);
+    const prof = getReciterProfile(rec);
+    const card = document.createElement("button");
+    card.type = "button";
+    card.dataset.reciterKey = key;
+    card.dataset.reciterId = rec.id;
+    card.className = `glass-panel bio-card phone-snap-card${isActive ? " is-active" : ""}`;
+    card.innerHTML = `
+      <div class="bio-card-portrait-ring">
+        <img class="reciter-avatar reciter-avatar--coverflow" src="${prof.avatarUrl}" alt="${rec.name}" loading="lazy" />
+      </div>
+      <div class="bio-card-titles">
+        <div class="bio-card-name">${rec.name}</div>
+        <div class="bio-card-role">${prof.title}</div>
+      </div>
+      <div class="bio-card-text">${prof.bio}</div>
+      <span class="bio-card-cta-pill">${isActive ? (isPlayingNow ? "يتلو الآن" : "استمع للقارئ") : "اختيار"}</span>
+    `;
+    const img = card.querySelector("img");
+    img?.addEventListener("error", () => { img.src = prof.fallbackAvatar; });
+    card.addEventListener("click", async () => {
+      if (rec.id !== getState().last_reciter_id) {
+        await selectReciter(rec.id);
+      } else if (player?.audio?.paused) {
+        await selectSurah(getState().last_surah, true);
+      }
+    });
+    frag.appendChild(card);
+  });
+  wrap.classList.add("is-phone-snap");
+  wrap.replaceChildren(frag);
+  const activeCard = wrap.querySelector(".phone-snap-card.is-active");
+  if (activeCard) {
+    requestAnimationFrame(() => {
+      activeCard.scrollIntoView?.({ inline: "center", block: "nearest", behavior: "instant" });
+    });
+  }
+  if (els["bio-coverflow-counter"]) {
+    els["bio-coverflow-counter"].textContent = `${toArabicDigits(targetIdx + 1)} / ${toArabicDigits(distinct.length)}`;
+  }
+}
+
 function renderReciterBioCarousel() {
   const wrap = els["reciter-bio-carousel"];
   if (!wrap) return;
@@ -930,6 +1038,22 @@ function renderReciterBioCarousel() {
   const curKey = cur?.reciterKey || cur?.name;
   let targetIdx = distinct.findIndex((r) => (r.reciterKey || r.name) === curKey);
   if (targetIdx < 0) targetIdx = 0;
+
+  if (document.documentElement.dataset.deviceClass === "phone") {
+    if (carouselGlideTimer) {
+      clearTimeout(carouselGlideTimer);
+      carouselGlideTimer = null;
+    }
+    carouselVisualIdx = targetIdx;
+    carouselTargetIdx = targetIdx;
+    renderPhoneSnapCarousel(wrap, distinct, targetIdx);
+    return;
+  }
+  if (wrap.classList.contains("is-phone-snap")) {
+    wrap.classList.remove("is-phone-snap");
+    wrap.replaceChildren();
+    carouselVisualIdx = null;
+  }
 
   if (carouselGlideTimer && carouselTargetIdx === targetIdx) {
     return;
@@ -1375,6 +1499,323 @@ function handleNotchAction(msg) {
   }
 }
 
+function renderPhoneHomeWidgets() {
+  if (document.documentElement.dataset.deviceClass !== "phone") return;
+  const state = getState();
+  const surah = getSurahByNumber(state.last_surah);
+  const reciter = getReciterById(state.last_reciter_id);
+  const prof = getReciterProfile(reciter);
+
+  if (els["phone-topbar-avatar"]) {
+    els["phone-topbar-avatar"].src = prof.avatarUrl;
+    els["phone-topbar-avatar"].onerror = () => { els["phone-topbar-avatar"].src = prof.fallbackAvatar; };
+  }
+  if (els["phone-continue-title"] && surah) {
+    els["phone-continue-title"].textContent = surah.name;
+  }
+  if (els["phone-continue-sub"] && reciter) {
+    els["phone-continue-sub"].textContent = `${reciter.name} • ${getVariantShortLabel(reciter)}`;
+  }
+
+  const strip = els["phone-variant-strip"];
+  if (strip && reciter) {
+    const variants = getReciterVariants(reciter.id);
+    if (variants.length > 1) {
+      strip.classList.remove("hidden");
+      const frag = document.createDocumentFragment();
+      for (const v of variants) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = `variant-chip${v.id === reciter.id ? " active" : ""}`;
+        chip.textContent = getVariantShortLabel(v);
+        chip.addEventListener("click", () => {
+          if (v.id !== getState().last_reciter_id) {
+            selectReciter(v.id, !player?.audio?.paused || Boolean(radio?.active));
+          }
+        });
+        frag.appendChild(chip);
+      }
+      strip.replaceChildren(frag);
+    } else {
+      strip.classList.add("hidden");
+      strip.replaceChildren();
+    }
+  }
+}
+
+function renderTvHomeShelves() {
+  if (document.documentElement.dataset.deviceClass !== "tv") return;
+  const state = getState();
+  const surah = getSurahByNumber(state.last_surah);
+  const reciter = getReciterById(state.last_reciter_id);
+  const prof = getReciterProfile(reciter);
+
+  if (els["tv-hero-avatar"]) {
+    els["tv-hero-avatar"].src = prof.avatarUrl;
+    els["tv-hero-avatar"].onerror = () => { els["tv-hero-avatar"].src = prof.fallbackAvatar; };
+  }
+  if (els["tv-hero-surah"] && surah) {
+    els["tv-hero-surah"].textContent = radio?.active ? "إذاعة القرآن الكريم — القاهرة" : surah.name;
+  }
+  if (els["tv-hero-reciter"] && reciter) {
+    els["tv-hero-reciter"].textContent = radio?.active
+      ? "بث مباشر على الهواء الآن"
+      : `${reciter.name} — ${reciter.readingTypeLabel || reciter.style}${reciter.eraLabel ? ` • ${reciter.eraLabel}` : ""}`;
+  }
+
+  const recShelf = els["tv-reciters-shelf"];
+  if (recShelf) {
+    const distinct = getDistinctCarouselReciters().slice(0, 18);
+    const curKey = reciter?.reciterKey || reciter?.name;
+    const frag = document.createDocumentFragment();
+    for (const r of distinct) {
+      const rp = getReciterProfile(r);
+      const active = (r.reciterKey || r.name) === curKey;
+      const card = document.createElement("button");
+      card.type = "button";
+      card.setAttribute("role", "listitem");
+      card.className = `glass-panel tv-shelf-card${active ? " active" : ""}`;
+      card.innerHTML = `
+        <div class="tv-shelf-avatar-wrap">
+          <img class="tv-shelf-avatar" src="${rp.avatarUrl}" alt="${r.name}" loading="lazy" />
+        </div>
+        <div class="tv-shelf-name">${r.name}</div>
+        <div class="tv-shelf-role">${rp.title}</div>
+      `;
+      const img = card.querySelector("img");
+      img?.addEventListener("error", () => { img.src = rp.fallbackAvatar; });
+      card.addEventListener("click", async () => {
+        await selectReciter(r.id, true);
+      });
+      frag.appendChild(card);
+    }
+    recShelf.replaceChildren(frag);
+  }
+
+  const surahShelf = els["tv-surahs-shelf"];
+  if (surahShelf) {
+    const quickNums = [1, 2, 18, 36, 55, 67, 78, ...(state.favorites || [])];
+    const uniqueNums = [...new Set(quickNums)].filter((n) => n >= 1 && n <= 114).slice(0, 14);
+    const frag = document.createDocumentFragment();
+    for (const n of uniqueNums) {
+      const sObj = getSurahByNumber(n);
+      if (!sObj) continue;
+      const card = document.createElement("button");
+      card.type = "button";
+      card.setAttribute("role", "listitem");
+      card.className = `glass-panel tv-surah-card${n === state.last_surah ? " active" : ""}`;
+      card.innerHTML = `
+        <span class="tv-surah-num">${toArabicDigits(n)}</span>
+        <span class="tv-surah-name">${sObj.name}</span>
+        <span class="tv-surah-meta">${formatRevelationType(sObj.type)} • ${toArabicDigits(sObj.ayahs.length)} آية</span>
+      `;
+      card.addEventListener("click", async () => {
+        await selectSurah(n, true);
+        switchWorkspaceMode("tv-now");
+      });
+      frag.appendChild(card);
+    }
+    surahShelf.replaceChildren(frag);
+  }
+}
+
+function renderTvNowPlaying() {
+  if (document.documentElement.dataset.deviceClass !== "tv") return;
+  const state = getState();
+  const surah = getSurahByNumber(state.last_surah);
+  const reciter = getReciterById(state.last_reciter_id);
+  const prof = getReciterProfile(reciter);
+
+  if (els["tv-np-avatar"]) {
+    els["tv-np-avatar"].src = prof.avatarUrl;
+    els["tv-np-avatar"].onerror = () => { els["tv-np-avatar"].src = prof.fallbackAvatar; };
+  }
+  if (els["tv-np-surah"] && surah) {
+    els["tv-np-surah"].textContent = radio?.active ? "إذاعة القرآن الكريم" : surah.name;
+  }
+  if (els["tv-np-reciter"] && reciter) {
+    els["tv-np-reciter"].textContent = radio?.active ? "القاهرة — بث مباشر" : reciter.name;
+  }
+  if (els["tv-np-style"] && reciter) {
+    els["tv-np-style"].textContent = radio?.active
+      ? "البث الإذاعي المباشر"
+      : `${reciter.readingTypeLabel || reciter.style}${reciter.eraLabel ? ` • ${reciter.eraLabel}` : ""}`;
+  }
+
+  const isPlaying = Boolean(radio?.active ? radio.isPlaying : !player?.audio?.paused);
+  if (els["tv-np-play-btn"]) {
+    els["tv-np-play-btn"].textContent = isPlaying ? "إيقاف مؤقت" : "تشغيل التلاوة";
+  }
+  const repMap = { auto_next: "التكرار: تلقائي", surah: "التكرار: السورة", none: "التكرار: متوقف" };
+  if (els["tv-np-repeat-btn"]) {
+    els["tv-np-repeat-btn"].textContent = repMap[state.repeat_mode] || "التكرار";
+  }
+  if (els["tv-np-speed-btn"]) {
+    els["tv-np-speed-btn"].innerHTML = `السرعة: <bdi>${state.speed || 1}x</bdi>`;
+  }
+  if (els["tv-np-sync-val"]) {
+    els["tv-np-sync-val"].textContent = formatSyncOffsetLabel(state.sync_offset_ms ?? 75);
+  }
+  if (els["tv-np-vol-val"]) {
+    els["tv-np-vol-val"].textContent = `${toArabicDigits(Math.round((state.volume ?? 0.85) * 100))}%`;
+  }
+  if (els["tv-np-radio-btn"]) {
+    els["tv-np-radio-btn"].classList.toggle("active", Boolean(radio?.active));
+  }
+
+  updateLiveAyahStages(lastActiveAyah, lastActiveWord);
+}
+
+function updateLiveAyahStages(ayahNum, wordNum) {
+  const state = getState();
+  const surah = getSurahByNumber(state.last_surah);
+  if (!surah?.ayahs?.length) return;
+
+  const renderWordsInto = (container, text, activeWordIdx, suffixNum) => {
+    if (!container) return;
+    const tokens = tokenizeAyahWords(text);
+    const frag = document.createDocumentFragment();
+    tokens.forEach((tok, idx) => {
+      const span = document.createElement("span");
+      if (tok.wordIndex !== null) {
+        span.className = `ayah-word${tok.wordIndex === activeWordIdx ? " is-active-word" : ""}`;
+        span.dataset.word = String(tok.wordIndex);
+      }
+      span.textContent = idx < tokens.length - 1 ? `${tok.text} ` : tok.text;
+      frag.appendChild(span);
+    });
+    if (suffixNum) {
+      const marker = document.createElement("span");
+      marker.className = "ayah-marker";
+      marker.textContent = ` ﴿${toArabicDigits(suffixNum)}﴾`;
+      frag.appendChild(marker);
+    }
+    container.replaceChildren(frag);
+  };
+
+  if (ayahNum === 0) {
+    if (els["phone-np-ayah-box"]) {
+      els["phone-np-ayah-box"].textContent = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+    }
+    if (els["tv-np-ayah-prev"]) els["tv-np-ayah-prev"].textContent = "";
+    if (els["tv-np-ayah-current"]) els["tv-np-ayah-current"].textContent = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+    if (els["tv-np-ayah-next"]) {
+      const firstAyah = surah.ayahs[0];
+      els["tv-np-ayah-next"].textContent = firstAyah ? `${formatAyahText(surah.n, firstAyah)} ﴿${toArabicDigits(firstAyah.n)}﴾` : "";
+    }
+    return;
+  }
+
+  const targetNum = ayahNum || 1;
+  const idx = surah.ayahs.findIndex((a) => a.n === targetNum);
+  const curAyah = idx >= 0 ? surah.ayahs[idx] : surah.ayahs[0];
+  if (!curAyah) return;
+  const formatted = formatAyahText(surah.n, curAyah);
+
+  if (els["phone-np-ayah-box"] && !els["phone-now-playing-sheet"]?.classList.contains("hidden")) {
+    renderWordsInto(els["phone-np-ayah-box"], formatted, wordNum, curAyah.n);
+  }
+  if (els["tv-np-ayah-current"] && !els["tv-now-playing-view"]?.classList.contains("hidden")) {
+    renderWordsInto(els["tv-np-ayah-current"], formatted, wordNum, curAyah.n);
+    const prevAyah = idx > 0 ? surah.ayahs[idx - 1] : null;
+    const nextAyah = idx >= 0 && idx + 1 < surah.ayahs.length ? surah.ayahs[idx + 1] : null;
+    if (els["tv-np-ayah-prev"]) {
+      els["tv-np-ayah-prev"].textContent = prevAyah ? `${formatAyahText(surah.n, prevAyah)} ﴿${toArabicDigits(prevAyah.n)}﴾` : "";
+    }
+    if (els["tv-np-ayah-next"]) {
+      els["tv-np-ayah-next"].textContent = nextAyah ? `${formatAyahText(surah.n, nextAyah)} ﴿${toArabicDigits(nextAyah.n)}﴾` : "";
+    }
+  }
+}
+
+function updatePhonePlayerSync() {
+  const state = getState();
+  const reciter = getReciterById(state.last_reciter_id);
+  const prof = getReciterProfile(reciter);
+  const surah = getSurahByNumber(state.last_surah);
+  const isPlaying = Boolean(radio?.active ? radio.isPlaying : !player?.audio?.paused);
+
+  if (els["phone-mini-avatar"]) {
+    els["phone-mini-avatar"].src = prof.avatarUrl;
+    els["phone-mini-avatar"].onerror = () => { els["phone-mini-avatar"].src = prof.fallbackAvatar; };
+  }
+  if (els["phone-np-avatar"]) {
+    els["phone-np-avatar"].src = prof.avatarUrl;
+    els["phone-np-avatar"].onerror = () => { els["phone-np-avatar"].src = prof.fallbackAvatar; };
+  }
+
+  if (radio?.active) {
+    if (els["phone-mini-surah"]) els["phone-mini-surah"].textContent = "إذاعة القرآن الكريم — القاهرة";
+    if (els["phone-mini-reciter"]) els["phone-mini-reciter"].textContent = radio.isPlaying ? "بث مباشر" : "جاري الاتصال...";
+    if (els["phone-np-surah"]) els["phone-np-surah"].textContent = "إذاعة القرآن الكريم — القاهرة";
+    if (els["phone-np-reciter"]) els["phone-np-reciter"].textContent = "بث مباشر على الهواء";
+  } else {
+    if (els["phone-mini-surah"] && surah) els["phone-mini-surah"].textContent = surah.name;
+    if (els["phone-mini-reciter"] && reciter) els["phone-mini-reciter"].textContent = reciter.name;
+    if (els["phone-np-surah"] && surah) els["phone-np-surah"].textContent = surah.name;
+    if (els["phone-np-reciter"] && reciter) els["phone-np-reciter"].textContent = `${reciter.name} • ${getVariantShortLabel(reciter)}`;
+  }
+
+  els["phone-mini-play-icon"]?.classList.toggle("hidden", isPlaying);
+  els["phone-mini-pause-icon"]?.classList.toggle("hidden", !isPlaying);
+  els["phone-np-play-icon"]?.classList.toggle("hidden", isPlaying);
+  els["phone-np-pause-icon"]?.classList.toggle("hidden", !isPlaying);
+
+  if (els["phone-np-fav-btn"] && surah) {
+    els["phone-np-fav-btn"].classList.toggle("active", state.favorites.includes(surah.n));
+  }
+  if (els["phone-np-repeat"]) {
+    els["phone-np-repeat"].classList.toggle("active", state.repeat_mode !== "none");
+  }
+  if (els["phone-act-speed-label"]) {
+    els["phone-act-speed-label"].innerHTML = `السرعة <bdi>${state.speed || 1}x</bdi>`;
+  }
+  els["phone-act-radio"]?.classList.toggle("active", Boolean(radio?.active));
+
+  const npVariants = els["phone-np-variants"];
+  if (npVariants && reciter && !radio?.active) {
+    const variants = getReciterVariants(reciter.id);
+    if (variants.length > 1) {
+      npVariants.classList.remove("hidden");
+      const frag = document.createDocumentFragment();
+      for (const v of variants) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = `variant-chip${v.id === reciter.id ? " active" : ""}`;
+        chip.textContent = getVariantShortLabel(v);
+        chip.addEventListener("click", () => {
+          if (v.id !== getState().last_reciter_id) {
+            selectReciter(v.id, !player?.audio?.paused);
+          }
+        });
+        frag.appendChild(chip);
+      }
+      npVariants.replaceChildren(frag);
+    } else {
+      npVariants.classList.add("hidden");
+      npVariants.replaceChildren();
+    }
+  }
+}
+
+function openPhoneNowPlaying() {
+  updatePhonePlayerSync();
+  els["phone-now-playing-sheet"]?.classList.remove("hidden");
+  updateLiveAyahStages(lastActiveAyah, lastActiveWord);
+}
+
+function closePhoneNowPlaying() {
+  els["phone-now-playing-sheet"]?.classList.add("hidden");
+}
+
+function openPhoneMoreSheet() {
+  els["phone-more-sheet"]?.classList.remove("hidden");
+}
+
+function closePhoneMoreSheet() {
+  els["phone-more-sheet"]?.classList.add("hidden");
+}
+
 function renderHomePanel() {
   const state = getState();
   const surah = getSurahByNumber(state.last_surah);
@@ -1388,6 +1829,8 @@ function renderHomePanel() {
   }
 
   renderReciterBioCarousel();
+  renderPhoneHomeWidgets();
+  renderTvHomeShelves();
   updateFridayBanner();
   if (!getWebGLGlassEngine()?.gl) {
     initLiquidGlassEngine();
@@ -1842,6 +2285,7 @@ function highlightSyncedAyah(ayahNum, wordNum, forceScroll = false, segMaxWord =
 
   updateReaderReturnButton();
   mushaf3d?.highlightActiveAyah?.(playingSurah, ayahNum);
+  updateLiveAyahStages(ayahNum, mappedWord);
 
   if (els["app-shell"]?.classList.contains("zen-mode")) {
     updateFullscreenAyahDisplay(ayahNum, mappedWord);
@@ -1850,16 +2294,15 @@ function highlightSyncedAyah(ayahNum, wordNum, forceScroll = false, segMaxWord =
 }
 
 function updateSyncStatusPill(mode) {
-  const pill = els["sync-status-pill"];
-  if (!pill) return;
-  if (mode === "word") {
-    pill.textContent = "تزامن كلمة بكلمة";
-    pill.classList.remove("hidden");
-  } else if (mode === "ayah") {
-    pill.textContent = "تتبع الآيات";
-    pill.classList.remove("hidden");
-  } else {
-    pill.classList.add("hidden");
+  const label = getSyncModeLabel(mode);
+  const pills = [els["sync-status-pill"], els["phone-np-sync-pill"], els["tv-np-sync-pill"]].filter(Boolean);
+  for (const pill of pills) {
+    if (label) {
+      pill.textContent = label;
+      pill.classList.remove("hidden");
+    } else {
+      pill.classList.add("hidden");
+    }
   }
 }
 
@@ -1924,6 +2367,9 @@ function renderPlayerMetadata() {
     els["time-remaining"].textContent = "القاهرة";
     els["seek-slider"].value = "100";
     els["player-card"].classList.add("is-radio-mode");
+    updatePhonePlayerSync();
+    renderTvNowPlaying();
+    renderTvHomeShelves();
     return;
   }
 
@@ -1943,6 +2389,8 @@ function renderPlayerMetadata() {
 
   renderReciterStylesBar(reciter);
   renderHomePanel();
+  updatePhonePlayerSync();
+  renderTvNowPlaying();
   updateCacheButtonState();
   updateRepeatButtonState();
   publishNotchSync(true);
@@ -2851,7 +3299,8 @@ function bindUIEvents() {
     if (open) renderSidebar();
   });
 
-  document.querySelector(".main-workspace")?.addEventListener("click", () => {
+  document.querySelector(".main-workspace")?.addEventListener("click", (e) => {
+    if (e.target?.closest?.("#reader-index-toggle-btn")) return;
     if (els["app-shell"].classList.contains("drawer-open")) {
       els["app-shell"].classList.remove("drawer-open");
       els["toggle-sidebar-btn"].classList.remove("active");
@@ -2865,10 +3314,164 @@ function bindUIEvents() {
   els["mode-home-btn"]?.addEventListener("click", () => switchWorkspaceMode("home"));
   els["mode-reader-btn"].addEventListener("click", () => switchWorkspaceMode("reader"));
   els["mode-mushaf3d-btn"]?.addEventListener("click", () => switchWorkspaceMode("mushaf3d"));
+  els["mode-tv-now-btn"]?.addEventListener("click", () => switchWorkspaceMode("tv-now"));
   els["mode-khatma-btn"].addEventListener("click", () => switchWorkspaceMode("khatma"));
   els["mode-hifz-btn"].addEventListener("click", () => switchWorkspaceMode("hifz"));
   els["mode-prayer-btn"]?.addEventListener("click", () => switchWorkspaceMode("prayer"));
   els["prayer-next-pill"]?.addEventListener("click", () => switchWorkspaceMode("prayer"));
+  els["reader-index-toggle-btn"]?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    els["toggle-sidebar-btn"]?.click();
+  });
+
+  // Phone Top Bar, Home Cards, Mini-Player, Now Playing Sheet & More Sheet
+  els["phone-search-btn"]?.addEventListener("click", () => els["toggle-sidebar-btn"]?.click());
+  els["phone-reciters-btn"]?.addEventListener("click", () => els["open-reciters-btn"]?.click());
+  els["phone-settings-btn"]?.addEventListener("click", () => els["open-settings-btn"]?.click());
+  els["phone-continue-card"]?.addEventListener("click", () => {
+    if (player?.audio?.paused) selectSurah(getState().last_surah, true);
+    switchWorkspaceMode("reader");
+  });
+  els["phone-radio-card"]?.addEventListener("click", () => els["radio-toggle-btn"]?.click());
+  els["phone-mini-open-btn"]?.addEventListener("click", () => openPhoneNowPlaying());
+  els["phone-mini-play-btn"]?.addEventListener("click", () => els["play-pause-btn"]?.click());
+  els["phone-mini-next-btn"]?.addEventListener("click", () => els["next-surah-btn"]?.click());
+  els["phone-np-close-btn"]?.addEventListener("click", () => closePhoneNowPlaying());
+  els["phone-now-playing-sheet"]?.addEventListener("click", (e) => {
+    if (e.target === els["phone-now-playing-sheet"]) closePhoneNowPlaying();
+  });
+  els["phone-np-reciter-btn"]?.addEventListener("click", () => {
+    closePhoneNowPlaying();
+    els["open-reciters-btn"]?.click();
+  });
+  els["phone-np-fav-btn"]?.addEventListener("click", () => els["reader-fav-btn"]?.click());
+  els["phone-np-repeat"]?.addEventListener("click", () => els["repeat-btn"]?.click());
+  els["phone-np-prev"]?.addEventListener("click", () => els["prev-surah-btn"]?.click());
+  els["phone-np-back10"]?.addEventListener("click", () => els["seek-back-btn"]?.click());
+  els["phone-np-play"]?.addEventListener("click", () => els["play-pause-btn"]?.click());
+  els["phone-np-fwd10"]?.addEventListener("click", () => els["seek-fwd-btn"]?.click());
+  els["phone-np-next"]?.addEventListener("click", () => els["next-surah-btn"]?.click());
+  els["phone-np-seek"]?.addEventListener("input", () => { if (player) player.isSeeking = true; });
+  els["phone-np-seek"]?.addEventListener("change", (e) => {
+    if (!player) return;
+    player.seekToPercent(Number(e.target.value));
+    player.isSeeking = false;
+  });
+  els["phone-act-sleep"]?.addEventListener("click", () => {
+    closePhoneNowPlaying();
+    openDockPopover("sleep");
+  });
+  els["phone-act-ambient"]?.addEventListener("click", () => {
+    closePhoneNowPlaying();
+    openDockPopover("ambient");
+  });
+  els["phone-act-speed"]?.addEventListener("click", () => {
+    els["speed-btn"]?.click();
+    updatePhonePlayerSync();
+  });
+  els["phone-act-sync"]?.addEventListener("click", async () => {
+    closePhoneNowPlaying();
+    await renderSettingsModal();
+    els["settings-modal"]?.classList.remove("hidden");
+    setTimeout(() => {
+      els["setting-sync-offset-slider"]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
+  });
+  els["phone-act-radio"]?.addEventListener("click", () => els["radio-toggle-btn"]?.click());
+  els["phone-act-download"]?.addEventListener("click", () => {
+    closePhoneNowPlaying();
+    openDockPopover("download");
+  });
+  els["phone-act-tafsir"]?.addEventListener("click", () => {
+    closePhoneNowPlaying();
+    const s = getSurahByNumber(getState().last_surah);
+    const a = s?.ayahs?.find((x) => x.n === (lastActiveAyah || 1)) || s?.ayahs?.[0];
+    if (s && a) openTafsirForAyah(s.n, a);
+  });
+  els["phone-act-zen"]?.addEventListener("click", () => {
+    closePhoneNowPlaying();
+    setZenMode(true);
+  });
+
+  els["close-phone-more-btn"]?.addEventListener("click", () => closePhoneMoreSheet());
+  els["phone-more-sheet"]?.addEventListener("click", (e) => {
+    if (e.target === els["phone-more-sheet"]) closePhoneMoreSheet();
+  });
+  document.querySelectorAll("[data-more-action]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const act = btn.dataset.moreAction;
+      closePhoneMoreSheet();
+      if (act === "khatma" || act === "hifz" || act === "prayer") {
+        switchWorkspaceMode(act);
+      } else if (act === "downloads") {
+        openDockPopover("download");
+      } else if (act === "settings") {
+        els["open-settings-btn"]?.click();
+      } else if (act === "help") {
+        openHelpModal("about");
+      }
+    });
+  });
+
+  // Android TV Hero & Big-Screen Now Playing Stage
+  els["tv-hero-play-btn"]?.addEventListener("click", () => {
+    if (radio?.active) {
+      radio.stop();
+      renderPlayerMetadata();
+    } else if (player?.audio?.paused) {
+      player.togglePlayPause();
+    }
+    switchWorkspaceMode("tv-now");
+  });
+  els["tv-hero-stage-btn"]?.addEventListener("click", () => switchWorkspaceMode("tv-now"));
+  els["tv-hero-radio-btn"]?.addEventListener("click", () => {
+    els["radio-toggle-btn"]?.click();
+    switchWorkspaceMode("tv-now");
+  });
+  els["tv-hero-all-reciters-btn"]?.addEventListener("click", () => els["open-reciters-btn"]?.click());
+
+  els["tv-np-prev-btn"]?.addEventListener("click", () => els["prev-surah-btn"]?.click());
+  els["tv-np-back10-btn"]?.addEventListener("click", () => els["seek-back-btn"]?.click());
+  els["tv-np-play-btn"]?.addEventListener("click", () => els["play-pause-btn"]?.click());
+  els["tv-np-fwd10-btn"]?.addEventListener("click", () => els["seek-fwd-btn"]?.click());
+  els["tv-np-next-btn"]?.addEventListener("click", () => els["next-surah-btn"]?.click());
+  els["tv-np-repeat-btn"]?.addEventListener("click", () => {
+    els["repeat-btn"]?.click();
+    renderTvNowPlaying();
+  });
+  els["tv-np-speed-btn"]?.addEventListener("click", () => {
+    els["speed-btn"]?.click();
+    renderTvNowPlaying();
+  });
+  els["tv-np-sync-dec"]?.addEventListener("click", () => {
+    const clean = applySyncOffsetMs((getState().sync_offset_ms ?? 75) - 100, true);
+    renderTvNowPlaying();
+    showToast(`توقيت التزامن: ${formatSyncOffsetLabel(clean)}`);
+  });
+  els["tv-np-sync-inc"]?.addEventListener("click", () => {
+    const clean = applySyncOffsetMs((getState().sync_offset_ms ?? 75) + 100, true);
+    renderTvNowPlaying();
+    showToast(`توقيت التزامن: ${formatSyncOffsetLabel(clean)}`);
+  });
+  const stepTvVolume = (delta) => {
+    const nextVol = Math.max(0, Math.min(1, Number(((getState().volume ?? 0.85) + delta).toFixed(2))));
+    player?.setVolume(nextVol);
+    radio?.setVolume(nextVol);
+    if (els["volume-slider"]) {
+      els["volume-slider"].value = String(nextVol);
+      syncSliderFill(els["volume-slider"]);
+    }
+    updateState({ volume: nextVol }, true);
+    renderTvNowPlaying();
+  };
+  els["tv-np-vol-dec"]?.addEventListener("click", () => stepTvVolume(-0.1));
+  els["tv-np-vol-inc"]?.addEventListener("click", () => stepTvVolume(0.1));
+  els["tv-np-sleep-btn"]?.addEventListener("click", () => openDockPopover("sleep"));
+  els["tv-np-radio-btn"]?.addEventListener("click", () => {
+    els["radio-toggle-btn"]?.click();
+    renderTvNowPlaying();
+  });
+  els["tv-np-zen-btn"]?.addEventListener("click", () => setZenMode(true));
   els["prayer-city-select"]?.addEventListener("change", (e) => {
     updateState({ prayer_city: e.target.value }, true);
     selectedPrayerIndex = null;
@@ -3608,18 +4211,63 @@ function bindUIEvents() {
       return;
     }
     if (e.key === "Escape") {
-      setAmbientLockOpen(false);
-      closeRecitersModal();
-      closeSettingsModal();
-      els["tafsir-modal"].classList.add("hidden");
-      els["playlist-modal"].classList.add("hidden");
-      closeAllDockPopovers();
-      if (els["app-shell"]?.classList.contains("drawer-open")) {
-        els["app-shell"].classList.remove("drawer-open");
-        els["toggle-sidebar-btn"]?.classList.remove("active");
+      e.preventDefault();
+      e.stopPropagation();
+      if (!els["ambient-lock-screen"]?.classList.contains("hidden")) {
+        setAmbientLockOpen(false);
+        return;
+      }
+      if (!els["tafsir-modal"]?.classList.contains("hidden")) {
+        els["tafsir-modal"].classList.add("hidden");
+        return;
+      }
+      if (!els["playlist-modal"]?.classList.contains("hidden")) {
+        els["playlist-modal"].classList.add("hidden");
+        return;
+      }
+      if (!els["help-modal"]?.classList.contains("hidden")) {
+        closeHelpModal();
+        return;
+      }
+      if (!els["settings-modal"]?.classList.contains("hidden")) {
+        closeSettingsModal();
+        return;
+      }
+      if (!els["reciter-modal"]?.classList.contains("hidden")) {
+        closeRecitersModal();
+        return;
+      }
+      const jumpSheet = document.getElementById("m3d-jump-sheet");
+      if (jumpSheet && !jumpSheet.classList.contains("hidden")) {
+        jumpSheet.classList.add("hidden");
+        return;
+      }
+      if (!els["phone-more-sheet"]?.classList.contains("hidden")) {
+        closePhoneMoreSheet();
+        return;
+      }
+      if (!els["phone-now-playing-sheet"]?.classList.contains("hidden")) {
+        closePhoneNowPlaying();
+        return;
+      }
+      if (activeDockPopover) {
+        closeAllDockPopovers();
+        return;
       }
       if (els["app-shell"]?.classList.contains("zen-mode")) {
         setZenMode(false);
+        return;
+      }
+      if (els["app-shell"]?.classList.contains("drawer-open")) {
+        els["app-shell"].classList.remove("drawer-open");
+        els["toggle-sidebar-btn"]?.classList.remove("active");
+        return;
+      }
+      if (
+        document.documentElement.dataset.deviceClass === "tv" &&
+        els["home-panel"]?.classList.contains("hidden")
+      ) {
+        switchWorkspaceMode("home");
       }
       return;
     }
@@ -3710,7 +4358,12 @@ async function bootstrap() {
 
   surahs = await loadQuranData();
   readerSurah = state.last_surah || 1;
-  await loadFullRecitersCatalog();
+  if (typeof recitersMod.normalizeLegacyReciterId === "function") {
+    const migratedReciterId = recitersMod.normalizeLegacyReciterId(state.last_reciter_id);
+    if (migratedReciterId && migratedReciterId !== state.last_reciter_id) {
+      updateState({ last_reciter_id: migratedReciterId }, true);
+    }
+  }
   visualizer = new ReactiveAudioVisualizer(els["audio-visualizer-canvas"], els["player-card"]);
 
   radio = new CairoQuranRadio({
@@ -3772,6 +4425,8 @@ async function bootstrap() {
       els["audio-visualizer"].classList.toggle("is-playing", playing);
       document.body.classList.toggle("is-playing", playing);
       visualizer?.setPlaying(playing, player.audio);
+      updatePhonePlayerSync();
+      renderTvNowPlaying();
       if (!els["home-panel"]?.classList.contains("hidden")) {
         renderReciterBioCarousel();
       }
@@ -3779,7 +4434,7 @@ async function bootstrap() {
     onSyncFrame: (current, duration) => {
       if (player.getSyncMode() === "none" && duration > 0 && !radio?.active) {
         const surah = getSurahByNumber(getState().last_surah);
-        const est = estimateAyahProgress(surah, current, duration);
+        const est = getPlayerEstimatedAyah(surah, current);
         if (est && est.ayahNum !== lastActiveAyah) {
           highlightSyncedAyah(est.ayahNum, null, false);
         }
@@ -3796,12 +4451,26 @@ async function bootstrap() {
       if (els["ayah-progress-strip-fill"]) {
         els["ayah-progress-strip-fill"].style.width = `${duration > 0 ? pct.toFixed(2) : 0}%`;
       }
+      if (els["phone-mini-progress-fill"]) {
+        els["phone-mini-progress-fill"].style.width = `${duration > 0 ? pct.toFixed(2) : 0}%`;
+      }
+      if (els["phone-np-seek"] && !player.isSeeking) {
+        els["phone-np-seek"].value = duration > 0 ? String(pct) : "0";
+        syncSliderFill(els["phone-np-seek"]);
+      }
+      if (els["phone-np-elapsed"]) els["phone-np-elapsed"].textContent = elapsedStr;
+      if (els["phone-np-remaining"]) els["phone-np-remaining"].textContent = `-${formatTime(remaining)}`;
+      if (els["tv-np-progress-fill"]) {
+        els["tv-np-progress-fill"].style.width = `${duration > 0 ? pct.toFixed(2) : 0}%`;
+      }
+      if (els["tv-np-time-elapsed"]) els["tv-np-time-elapsed"].textContent = elapsedStr;
+      if (els["tv-np-time-remaining"]) els["tv-np-time-remaining"].textContent = `-${formatTime(remaining)}`;
       if (Math.floor(current) % 5 === 0) {
         updateState({ last_position_secs: current });
       }
       if (player.getSyncMode() === "none" && duration > 0 && !radio?.active) {
         const surah = getSurahByNumber(getState().last_surah);
-        const est = estimateAyahProgress(surah, current, duration);
+        const est = getPlayerEstimatedAyah(surah, current);
         if (est) {
           if (est.ayahNum !== lastActiveAyah) {
             highlightSyncedAyah(est.ayahNum, null, false);
@@ -3895,6 +4564,12 @@ async function bootstrap() {
     switchView: (view) => switchWorkspaceMode(view),
     toggleSidebar: () => els["toggle-sidebar-btn"]?.click(),
     openHelp: () => openHelpModal("about"),
+    openMoreSheet: () => openPhoneMoreSheet(),
+    onDeviceClassChange: () => {
+      renderHomePanel();
+      updatePhonePlayerSync();
+      mushaf3d?.renderSpread?.();
+    },
     togglePlayPause: () => {
       if (radio?.active) {
         radio.stop();
@@ -3911,6 +4586,18 @@ async function bootstrap() {
     },
     toggleZen: () => setZenMode(!els["app-shell"]?.classList.contains("zen-mode")),
     handleBack: () => {
+      if (!els["ambient-lock-screen"]?.classList.contains("hidden")) {
+        setAmbientLockOpen(false);
+        return true;
+      }
+      if (!els["tafsir-modal"]?.classList.contains("hidden")) {
+        els["tafsir-modal"].classList.add("hidden");
+        return true;
+      }
+      if (!els["playlist-modal"]?.classList.contains("hidden")) {
+        els["playlist-modal"].classList.add("hidden");
+        return true;
+      }
       if (!els["help-modal"]?.classList.contains("hidden")) {
         closeHelpModal();
         return true;
@@ -3923,12 +4610,30 @@ async function bootstrap() {
         closeRecitersModal();
         return true;
       }
+      const jumpSheet = document.getElementById("m3d-jump-sheet");
+      if (jumpSheet && !jumpSheet.classList.contains("hidden")) {
+        jumpSheet.classList.add("hidden");
+        return true;
+      }
+      if (!els["phone-more-sheet"]?.classList.contains("hidden")) {
+        closePhoneMoreSheet();
+        return true;
+      }
+      if (!els["phone-now-playing-sheet"]?.classList.contains("hidden")) {
+        closePhoneNowPlaying();
+        return true;
+      }
+      if (activeDockPopover) {
+        closeAllDockPopovers();
+        return true;
+      }
       if (els["app-shell"]?.classList.contains("zen-mode")) {
         setZenMode(false);
         return true;
       }
       if (els["app-shell"]?.classList.contains("drawer-open")) {
         els["app-shell"].classList.remove("drawer-open");
+        els["toggle-sidebar-btn"]?.classList.remove("active");
         return true;
       }
       if (els["home-panel"]?.classList.contains("hidden")) {
@@ -3947,16 +4652,6 @@ async function bootstrap() {
   const initialView = urlParams.get("view");
   const openHelpQuery = urlParams.get("help");
   const helpTabQuery = urlParams.get("tab") || "about";
-  if (initialView || openHelpQuery === "1") {
-    setTimeout(() => {
-      if (initialView && ["home", "reader", "mushaf3d", "khatma", "hifz", "prayer"].includes(initialView)) {
-        switchWorkspaceMode(initialView);
-      }
-      if (openHelpQuery === "1") {
-        openHelpModal(helpTabQuery);
-      }
-    }, 80);
-  }
   applySyncOffsetMs(state.sync_offset_ms ?? 75, false);
   window.__TAURI__?.event?.listen?.("smtc-media-command", (ev) => {
     const cmd = ev?.payload;
@@ -3980,9 +4675,6 @@ async function bootstrap() {
   syncSliderFill(els["volume-slider"]);
   syncSliderFill(els["seek-slider"]);
 
-  const reciter = getReciterById(state.last_reciter_id);
-  await player.loadTrack(reciter, state.last_surah, false, state.last_position_secs || 0);
-
   bindUIEvents();
   sfx.setEnabled(state.sfx_enabled !== false);
   sfx.setVolume(state.sfx_volume ?? 0.85);
@@ -4005,7 +4697,27 @@ async function bootstrap() {
   updateNotchAutohideSwitchUI(state.notch_autohide !== false);
   setInterval(updateTopbarPrayerPill, 30000);
   publishNotchSync(true);
-  switchWorkspaceMode("home");
+
+  const startView =
+    initialView && ["home", "reader", "mushaf3d", "khatma", "hifz", "prayer", "tv-now"].includes(initialView)
+      ? initialView
+      : "home";
+  switchWorkspaceMode(startView);
+  if (openHelpQuery === "1") {
+    openHelpModal(helpTabQuery);
+  }
+
+  // Hydrate full remote reciter catalog & active track without blocking UI interaction
+  await loadFullRecitersCatalog();
+  if (typeof recitersMod.normalizeLegacyReciterId === "function") {
+    const postCatalogId = recitersMod.normalizeLegacyReciterId(getState().last_reciter_id);
+    if (postCatalogId && postCatalogId !== getState().last_reciter_id) {
+      updateState({ last_reciter_id: postCatalogId }, true);
+    }
+  }
+  const reciter = getReciterById(getState().last_reciter_id);
+  renderPlayerMetadata();
+  await player.loadTrack(reciter, getState().last_surah, false, getState().last_position_secs || 0);
 }
 
 document.addEventListener("DOMContentLoaded", () => {

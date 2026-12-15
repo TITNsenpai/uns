@@ -2,7 +2,7 @@
   position: fixed;
   top: 78px;
   bottom: 112px;
-  right: 88px;
+  inset-inline-start: 88px;
   width: 306px;
   z-index: 35;
   display: flex;

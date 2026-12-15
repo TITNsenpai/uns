@@ -1,19 +1,177 @@
 /**
- * Audio playback controller combining:
- * - Quran.com v4 word-by-word & ayah-by-ayah millisecond sync
- * - mp3quran.net ayah timing fallback (for Hifz & 244 reciters)
- * - Offline Rust MP3 cache priority
- * - Speed control, ±10s seek, download management, and sleep timer
+ * Audio playback controller implementing the 4-tier Ayah-to-audio sync pipeline
+ * and Master-Audio-to-Timing Pairing Invariant:
+ * - Tier 1: Quran.com v4 word-by-word & ayah-by-ayah millisecond sync
+ * - Tier 2: mp3quran.net frame-accurate ayah timings
+ * - Tier 3A: Acoustic 40ms RMS silence-aware VAD alignment (post-canplaythrough)
+ * - Tier 3B: Zero-latency Tajweed/Madd phonetic estimator + Bismillah intro
+ * - Offline cache pairing (`uns_audio_master_v1`), speed control, ±10s seek, downloads, sleep timer
  */
 
 import { buildSurahAudioUrl, buildSurahFallbackUrls, resolveQaSurahsForReciter } from "./reciters.js";
+import { analyzeAudioUrlVad, buildEstimatedTimings, estimatePhoneticWeight } from "./sync_vad.js";
 
-const tauriCore = window.__TAURI__?.core;
-const tauriEvent = window.__TAURI__?.event;
+const tauriCore = typeof window !== "undefined" ? window.__TAURI__?.core : undefined;
+const tauriEvent = typeof window !== "undefined" ? window.__TAURI__?.event : undefined;
+const AUDIO_MASTER_STORAGE_KEY = "uns_audio_master_v1";
+
+function createStubAudio() {
+  return {
+    preload: "auto",
+    src: "",
+    paused: true,
+    ended: false,
+    currentTime: 0,
+    duration: NaN,
+    volume: 0.85,
+    muted: false,
+    playbackRate: 1.0,
+    readyState: 0,
+    addEventListener() {},
+    removeEventListener() {},
+    removeAttribute() {},
+    load() {},
+    pause() {
+      this.paused = true;
+    },
+    play() {
+      this.paused = false;
+      return Promise.resolve();
+    },
+  };
+}
+
+function normalizeAudioMasterUrl(rawUrl) {
+  if (!rawUrl) return null;
+  const s = String(rawUrl).trim();
+  if (!s) return null;
+  return s.startsWith("http") ? s : `https://verses.quran.com/${s.replace(/^\/+/, "")}`;
+}
+
+export function parseWordSyncTimestamps(audioFile) {
+  if (!audioFile || !Array.isArray(audioFile.timestamps)) return [];
+  const items = [];
+  for (let idx = 0; idx < audioFile.timestamps.length; idx += 1) {
+    const item = audioFile.timestamps[idx];
+    if (!item || typeof item !== "object") continue;
+    const verseParts = String(item.verse_key || "").split(":");
+    const parsedAyah = Number(verseParts[1]);
+    const ayahNum = Number.isInteger(parsedAyah) && parsedAyah > 0 ? parsedAyah : idx + 1;
+    const rawFrom = Number(item.timestamp_from);
+    const rawTo = Number(item.timestamp_to);
+    const timestamp_from = Number.isFinite(rawFrom) && rawFrom >= 0 ? rawFrom : 0;
+    // Never trust `duration` (live API can emit negative durations); derive span from timestamp_to.
+    const timestamp_to = Number.isFinite(rawTo) && rawTo > timestamp_from ? rawTo : timestamp_from + 50;
+
+    const cleanSegments = [];
+    if (Array.isArray(item.segments)) {
+      for (const seg of item.segments) {
+        if (!Array.isArray(seg) || seg.length < 3) continue;
+        const wIdx = Number(seg[0]);
+        const sMs = Number(seg[1]);
+        const eMs = Number(seg[2]);
+        if (!Number.isFinite(wIdx) || wIdx <= 0) continue;
+        if (!Number.isFinite(sMs) || !Number.isFinite(eMs) || eMs <= sMs) continue;
+        cleanSegments.push([wIdx, sMs, eMs]);
+      }
+      cleanSegments.sort((a, b) => a[1] - b[1]);
+    }
+
+    items.push({
+      ...item,
+      ayahNum,
+      timestamp_from,
+      timestamp_to,
+      segments: cleanSegments,
+    });
+  }
+  items.sort((a, b) => a.timestamp_from - b.timestamp_from);
+  return items;
+}
+
+export function validateWordSyncMatchesSurah(items, expectedAyahCount = 0) {
+  if (!Array.isArray(items) || items.length === 0) return false;
+  if (expectedAyahCount > 0 && items.length < Math.max(1, Math.floor(expectedAyahCount / 2))) {
+    return false;
+  }
+  const firstStart = Number(items[0]?.timestamp_from);
+  const lastEnd = Number(items[items.length - 1]?.timestamp_to);
+  if (!Number.isFinite(firstStart) || !Number.isFinite(lastEnd)) return false;
+  if (lastEnd <= firstStart || lastEnd <= 1000) return false;
+
+  let prevStart = -1;
+  for (const item of items) {
+    const s = Number(item.timestamp_from);
+    const e = Number(item.timestamp_to);
+    if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s || s < prevStart) {
+      return false;
+    }
+    prevStart = s;
+  }
+  return true;
+}
+
+export function parseMp3QuranTimings(data) {
+  if (!Array.isArray(data) || data.length === 0) return [];
+  const list = [];
+  for (const raw of data) {
+    const ayah = Number(raw?.ayah);
+    if (!Number.isFinite(ayah) || ayah < 0) continue;
+    const start_time = Math.max(0, Number(raw.start_time) || 0);
+    const end_time = Number(raw.end_time) || 0;
+    list.push({ ayah, start_time, end_time });
+  }
+  list.sort((a, b) => a.start_time - b.start_time || a.ayah - b.ayah);
+  for (let i = 0; i < list.length; i += 1) {
+    if (list[i].end_time <= list[i].start_time) {
+      const nextStart = i + 1 < list.length ? list[i + 1].start_time : list[i].start_time + 1000;
+      list[i].end_time = Math.max(list[i].start_time + 200, nextStart);
+    }
+  }
+  return list;
+}
+
+function readAudioMasterMap() {
+  if (typeof localStorage === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(AUDIO_MASTER_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeAudioMasterEntry(reciterId, surahNumber, entry) {
+  if (typeof localStorage === "undefined" || !reciterId) return;
+  try {
+    const map = readAudioMasterMap();
+    map[`${reciterId}:${surahNumber}`] = {
+      ...entry,
+      updatedAt: Date.now(),
+    };
+    localStorage.setItem(AUDIO_MASTER_STORAGE_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+function getAudioMasterEntry(reciterId, surahNumber) {
+  if (!reciterId) return null;
+  const map = readAudioMasterMap();
+  return map[`${reciterId}:${surahNumber}`] || null;
+}
+
+function deleteAudioMasterEntry(reciterId, surahNumber) {
+  if (typeof localStorage === "undefined" || !reciterId) return;
+  try {
+    const map = readAudioMasterMap();
+    delete map[`${reciterId}:${surahNumber}`];
+    localStorage.setItem(AUDIO_MASTER_STORAGE_KEY, JSON.stringify(map));
+  } catch {}
+}
 
 export class QuranAudioPlayer {
-  constructor(callbacks) {
-    this.audio = new Audio();
+  constructor(callbacks = {}) {
+    this.audio = typeof Audio !== "undefined" ? new Audio() : createStubAudio();
     this.audio.preload = "auto";
     this.callbacks = callbacks;
     if (typeof window !== "undefined") window.__unsPlayer = this;
@@ -23,15 +181,22 @@ export class QuranAudioPlayer {
     this.cachedSet = new Set();
     this.downloads = new Map();
 
-    // Sync state: wordSegments (Quran.com) or ayahTimings (mp3quran.net)
+    // Sync state
     this.wordSegments = [];
     this.ayahTimings = [];
+    this.mp3QuranTimings = [];
+    this.qcCandidate = null;
+    this.syncMode = "none";
     this.isEstimatedSync = false;
     this.activeSyncUrl = null;
     this.usingSyncStreamUrl = false;
+    this.activeMaster = { source: "generic", audioUrl: "", syncMode: "none" };
     this.syncRafId = null;
     this.syncOffsetMs = 75;
     this.surahAyahsProvider = null;
+
+    this.vadAbortController = null;
+    this.vadAttemptedForGen = -1;
 
     this.isSeeking = false;
     this.lastMutedVolume = 0.85;
@@ -58,6 +223,7 @@ export class QuranAudioPlayer {
   }
 
   bindAudioEvents() {
+    if (!this.audio?.addEventListener) return;
     this.audio.addEventListener("loadstart", () => {
       this.callbacks.onLoadingStateChange?.(true);
     });
@@ -70,6 +236,9 @@ export class QuranAudioPlayer {
     });
     this.audio.addEventListener("canplay", () => {
       this.callbacks.onLoadingStateChange?.(false);
+    });
+    this.audio.addEventListener("canplaythrough", () => {
+      this.maybeTriggerVadAnalysis(this.loadGeneration);
     });
     this.audio.addEventListener("play", () => {
       this.audio.playbackRate = this.playbackRate;
@@ -100,8 +269,26 @@ export class QuranAudioPlayer {
     this.audio.addEventListener("loadedmetadata", () => {
       this.audio.playbackRate = this.playbackRate;
       this.callbacks.onLoadingStateChange?.(false);
-      if (this.isEstimatedSync && Number.isFinite(this.audio.duration) && this.audio.duration > 1.5) {
-        this.applyEstimatedFallback(this.currentSurah, this.audio.duration);
+      const dur = this.audio.duration;
+      if (Number.isFinite(dur) && dur > 1.5) {
+        if (this.syncMode === "ayah" && this.ayahTimings.length > 0) {
+          const timingTotalMs = Number(this.ayahTimings[this.ayahTimings.length - 1]?.end_time) || 0;
+          const totalDurationMs = dur * 1000;
+          if (
+            timingTotalMs > 1000 &&
+            Math.abs(totalDurationMs - timingTotalMs) > Math.max(4000, timingTotalMs * 0.08)
+          ) {
+            console.warn(
+              `Disqualifying Tier 2 ayah timings due to duration mismatch (audio=${Math.round(totalDurationMs)}ms vs timing=${Math.round(timingTotalMs)}ms)`
+            );
+            this.ayahTimings = [];
+            this.applyEstimatedFallback(this.currentSurah, dur);
+            this.callbacks.onSyncMetadataLoaded?.(this.getSyncMode());
+            this.maybeTriggerVadAnalysis(this.loadGeneration);
+          }
+        } else if (this.syncMode === "estimated") {
+          this.applyEstimatedFallback(this.currentSurah, dur);
+        }
       }
       this.callbacks.onTimeUpdate?.(this.audio.currentTime, this.audio.duration || 0);
       this.emitSyncPosition();
@@ -130,6 +317,23 @@ export class QuranAudioPlayer {
 
   stallRecoveriesReset() {
     this.stallRecoveryCount = 0;
+  }
+
+  abortVad() {
+    if (this.vadAbortController) {
+      try {
+        this.vadAbortController.abort();
+      } catch {}
+      this.vadAbortController = null;
+    }
+  }
+
+  stop() {
+    this.loadGeneration += 1;
+    this.abortVad();
+    this.stopSyncLoop();
+    this.stopWatchdog();
+    this.audio.pause();
   }
 
   startWatchdog() {
@@ -169,7 +373,6 @@ export class QuranAudioPlayer {
     const resumeAt = this.audio.currentTime || 0;
     this.lastProgressAt = Date.now();
 
-    // Try next mirror immediately on second retry if alternate mirrors exist
     if (this.stallRecoveryCount >= 2 && this.candidateIndex + 1 < this.candidateUrls.length) {
       this.tryNextFallbackMirror(`stall:${reason}`, resumeAt);
       return;
@@ -204,11 +407,28 @@ export class QuranAudioPlayer {
     this.lastProgressAt = Date.now();
     this.callbacks.onLoadingStateChange?.(true);
     this.audio.removeAttribute("crossOrigin");
-    this.usingSyncStreamUrl = nextUrl === this.activeSyncUrl;
-    if (!this.usingSyncStreamUrl && this.wordSegments.length > 0) {
-      this.wordSegments = [];
+    this.abortVad();
+    this.vadAttemptedForGen = -1;
+
+    // Master-Audio-to-Timing Pairing Invariant on mirror fallback
+    const matchesQcMaster = Boolean(this.activeSyncUrl && nextUrl === this.activeSyncUrl && this.wordSegments.length > 0);
+    this.usingSyncStreamUrl = matchesQcMaster;
+    if (!matchesQcMaster) {
+      if (this.wordSegments.length > 0) {
+        this.wordSegments = [];
+      }
+      if (this.mp3QuranTimings.length > 0) {
+        this.ayahTimings = this.mp3QuranTimings;
+        this.isEstimatedSync = false;
+        this.syncMode = "ayah";
+        this.activeMaster = { source: "mp3quran", audioUrl: nextUrl, syncMode: "ayah" };
+      } else {
+        this.applyEstimatedFallback(this.currentSurah, Number.isFinite(this.audio.duration) ? this.audio.duration : 0);
+        this.activeMaster = { source: "generic", audioUrl: nextUrl, syncMode: this.syncMode };
+      }
       this.callbacks.onSyncMetadataLoaded?.(this.getSyncMode());
     }
+
     this.audio.src = nextUrl;
     this.audio.load();
     if (seekSec > 0.5) {
@@ -251,7 +471,7 @@ export class QuranAudioPlayer {
   }
 
   startSyncLoop() {
-    if (this.syncRafId) return;
+    if (this.syncRafId || typeof requestAnimationFrame === "undefined") return;
     let lastFrameNotify = 0;
     const tick = (now) => {
       this.emitSyncPosition();
@@ -270,7 +490,7 @@ export class QuranAudioPlayer {
   }
 
   stopSyncLoop() {
-    if (this.syncRafId) {
+    if (this.syncRafId && typeof cancelAnimationFrame !== "undefined") {
       cancelAnimationFrame(this.syncRafId);
       this.syncRafId = null;
     }
@@ -280,43 +500,110 @@ export class QuranAudioPlayer {
     this.surahAyahsProvider = fn;
   }
 
+  estimateTotalDurationMs(ayahs) {
+    if (!Array.isArray(ayahs) || ayahs.length === 0) return 0;
+    let totalWeight = 0;
+    for (const a of ayahs) {
+      totalWeight += estimatePhoneticWeight(a?.t || "");
+    }
+    return Math.max(18000, totalWeight * 165 + ayahs.length * 650);
+  }
+
   applyEstimatedFallback(surahNumber, durationSecs = 0) {
     const ayahs = this.surahAyahsProvider?.(surahNumber);
-    if (!Array.isArray(ayahs) || ayahs.length === 0) return false;
-    const totalChars = ayahs.reduce((sum, a) => sum + Math.max(8, String(a.t || "").length), 0);
-    const estDur = durationSecs > 2
-      ? durationSecs
-      : Math.max(18, totalChars * 0.13 + ayahs.length * 0.95);
-    const totalMs = estDur * 1000;
-    const hasBismillah = surahNumber !== 1 && surahNumber !== 9 && estDur > 12;
-    const introMs = hasBismillah ? Math.max(2400, Math.min(4400, totalMs * 0.08)) : 0;
-    const availMs = Math.max(1000, totalMs - introMs);
-    const weights = ayahs.map((a) => String(a.t || "").replace(/\s+/g, "").length + 10);
-    const wSum = weights.reduce((a, b) => a + b, 0) || 1;
-    const out = [];
-    if (hasBismillah) {
-      out.push({ ayah: 0, start_time: 0, end_time: introMs });
+    if (!Array.isArray(ayahs) || ayahs.length === 0) {
+      this.ayahTimings = [];
+      this.isEstimatedSync = false;
+      this.syncMode = this.wordSegments.length > 0 ? "word" : "none";
+      return false;
     }
-    let cursor = introMs;
-    ayahs.forEach((a, i) => {
-      const span = availMs * (weights[i] / wSum);
-      const next = i + 1 === ayahs.length ? totalMs : cursor + span;
-      out.push({ ayah: a.n, start_time: cursor, end_time: next });
-      cursor = next;
-    });
+    const totalMs =
+      Number.isFinite(durationSecs) && durationSecs > 1.5
+        ? durationSecs * 1000
+        : this.estimateTotalDurationMs(ayahs);
+    const out = buildEstimatedTimings(ayahs, totalMs, surahNumber);
     this.ayahTimings = out;
-    this.isEstimatedSync = true;
-    return true;
+    this.isEstimatedSync = out.length > 0;
+    this.syncMode = out.length > 0 ? "estimated" : "none";
+    return out.length > 0;
+  }
+
+  /**
+   * Frozen B<->D contract helper for UI/Zen/Mini-player fallback estimation.
+   */
+  getEstimatedPosition(ayahs, posSecs = 0, surah = this.currentSurah) {
+    if (!Array.isArray(ayahs) || ayahs.length === 0) return null;
+    const durSecs = Number.isFinite(this.audio?.duration) && this.audio.duration > 1.5 ? this.audio.duration : 0;
+    const totalMs = durSecs > 0 ? durSecs * 1000 : this.estimateTotalDurationMs(ayahs);
+    const timings =
+      this.syncMode === "estimated" && this.ayahTimings.length >= ayahs.length
+        ? this.ayahTimings
+        : buildEstimatedTimings(ayahs, totalMs, surah);
+    if (!timings.length) return null;
+
+    const ms = Math.max(0, (Number(posSecs) || 0) * 1000 + this.syncOffsetMs);
+    const hit = findTimingAtMs(timings, ms, surah);
+    if (!hit) return null;
+    return {
+      ayahNum: Number(hit.ayah),
+      startMs: Number(hit.start_time) || 0,
+      endMs: Number(hit.end_time) || 0,
+    };
+  }
+
+  async maybeTriggerVadAnalysis(gen) {
+    if (gen !== this.loadGeneration) return;
+    if (this.vadAttemptedForGen === gen) return;
+    if (this.syncMode !== "estimated" && this.syncMode !== "none") return;
+
+    const ayahs = this.surahAyahsProvider?.(this.currentSurah);
+    if (!Array.isArray(ayahs) || ayahs.length === 0) return;
+
+    const audioUrl = this.audio?.src;
+    if (!audioUrl || !audioUrl.startsWith("http")) return;
+
+    this.vadAttemptedForGen = gen;
+    this.abortVad();
+    const controller = new AbortController();
+    this.vadAbortController = controller;
+
+    const cacheKey = `${this.currentReciter?.id || "rec"}:${this.currentSurah}:${audioUrl}`;
+    const result = await analyzeAudioUrlVad({
+      url: audioUrl,
+      cacheKey,
+      ayahs,
+      surah: this.currentSurah,
+      signal: controller.signal,
+    });
+
+    if (!result || controller.signal.aborted || gen !== this.loadGeneration) return;
+    if (this.syncMode !== "estimated" && this.syncMode !== "none") return;
+
+    this.ayahTimings = result.timings;
+    this.isEstimatedSync = false;
+    this.syncMode = "vad";
+    this.activeMaster = { ...this.activeMaster, syncMode: "vad" };
+    this.callbacks.onSyncMetadataLoaded?.("vad");
+    this.emitSyncPosition();
   }
 
   emitSyncPosition() {
     if (this.wordSegments.length === 0 && this.ayahTimings.length === 0) {
+      const prevMode = this.syncMode;
       this.applyEstimatedFallback(this.currentSurah, Number.isFinite(this.audio.duration) ? this.audio.duration : 0);
       if (this.ayahTimings.length === 0) return;
+      if (prevMode === "none" && this.syncMode !== "none") {
+        this.callbacks.onSyncMetadataLoaded?.(this.getSyncMode());
+      }
     }
-    // Scale timestamps proportionally if active audio master differs noticeably in total duration
+
+    // Scale timestamps proportionally ONLY for Tier 1 (word) & Tier 2 (ayah); never scale VAD/Estimated!
     let posSecs = this.audio.currentTime || 0;
-    if (!this.isEstimatedSync && Number.isFinite(this.audio.duration) && this.audio.duration > 15) {
+    if (
+      (this.syncMode === "word" || this.syncMode === "ayah") &&
+      Number.isFinite(this.audio.duration) &&
+      this.audio.duration > 15
+    ) {
       const refMs = this.wordSegments.length > 0
         ? (this.wordSegments[this.wordSegments.length - 1]?.timestamp_to || 0)
         : (this.ayahTimings[this.ayahTimings.length - 1]?.end_time || 0);
@@ -328,7 +615,8 @@ export class QuranAudioPlayer {
         }
       }
     }
-    // User-calibratable offset (default +75ms lookahead) compensates audio output latency or early/late tracks
+
+    // Exact additive user-calibratable offset (clamped -1500..1500, default +75ms)
     const ms = Math.max(0, posSecs * 1000 + this.syncOffsetMs);
     const hasOpeningBismillah = this.currentSurah !== 1 && this.currentSurah !== 9;
     let activeAyah = null;
@@ -337,7 +625,11 @@ export class QuranAudioPlayer {
 
     if (this.wordSegments.length > 0) {
       let matched = null;
-      if (hasOpeningBismillah && this.wordSegments[0].timestamp_from > 1800 && ms < this.wordSegments[0].timestamp_from - 200) {
+      if (
+        hasOpeningBismillah &&
+        this.wordSegments[0].timestamp_from > 1800 &&
+        ms < this.wordSegments[0].timestamp_from - 200
+      ) {
         this.callbacks.onSyncUpdate?.(0, null, 0);
         return;
       }
@@ -380,31 +672,13 @@ export class QuranAudioPlayer {
         }
       }
     } else if (this.ayahTimings.length > 0) {
-      const explicitZero = this.ayahTimings.find((t) => Number(t.ayah) === 0);
-      const positiveTimings = this.ayahTimings.filter((t) => Number(t.ayah) > 0);
-      const firstPos = positiveTimings[0];
-      if (
-        hasOpeningBismillah &&
-        ((explicitZero && ms >= Number(explicitZero.start_time) && ms < Number(explicitZero.end_time)) ||
-          (firstPos && Number(firstPos.start_time) > 1800 && ms < Number(firstPos.start_time) - 200))
-      ) {
-        this.callbacks.onSyncUpdate?.(0, null, 0);
-        return;
-      }
-      const hit = positiveTimings.find(
-        (t) => ms >= Number(t.start_time) && ms <= Number(t.end_time)
-      );
+      const hit = findTimingAtMs(this.ayahTimings, ms, this.currentSurah);
       if (hit) {
-        activeAyah = Number(hit.ayah);
-      } else if (firstPos && ms < Number(firstPos.start_time)) {
-        activeAyah = Number(firstPos.ayah);
-      } else {
-        for (let i = positiveTimings.length - 1; i >= 0; i -= 1) {
-          if (ms >= Number(positiveTimings[i].start_time)) {
-            activeAyah = Number(positiveTimings[i].ayah);
-            break;
-          }
+        if (Number(hit.ayah) === 0) {
+          this.callbacks.onSyncUpdate?.(0, null, 0);
+          return;
         }
+        activeAyah = Number(hit.ayah);
       }
     }
 
@@ -415,7 +689,12 @@ export class QuranAudioPlayer {
 
   getSyncMode() {
     if (this.wordSegments.length > 0) return "word";
-    if (this.ayahTimings.length > 0) return "ayah";
+    if (this.syncMode === "vad" || this.syncMode === "estimated" || this.syncMode === "ayah") {
+      return this.syncMode;
+    }
+    if (this.ayahTimings.length > 0) {
+      return this.isEstimatedSync ? "estimated" : "ayah";
+    }
     return "none";
   }
 
@@ -459,8 +738,9 @@ export class QuranAudioPlayer {
     return win ? win.startMs : null;
   }
 
-  setVolume(volume) {
-    const clamped = Math.max(0, Math.min(1, volume));
+  setVolume(vol) {
+    const clamped = Math.max(0, Math.min(1, Number(vol) || 0));
+    this.baseVolume = clamped;
     this.audio.volume = clamped;
     if (clamped > 0) this.lastMutedVolume = clamped;
   }
@@ -475,7 +755,9 @@ export class QuranAudioPlayer {
       this.lastMutedVolume = this.audio.volume;
       this.audio.volume = 0;
     } else {
-      this.audio.volume = this.lastMutedVolume || 0.85;
+      const next = this.lastMutedVolume || 0.85;
+      this.baseVolume = next;
+      this.audio.volume = next;
     }
     return this.audio.volume;
   }
@@ -498,72 +780,100 @@ export class QuranAudioPlayer {
     return this.cachedSet.has(surahNumber);
   }
 
+  async fetchQuranComSync(reciter, surahNumber) {
+    if (!reciter?.quranComId) return null;
+    try {
+      let raw = "";
+      if (tauriCore?.invoke) {
+        raw = await tauriCore.invoke("fetch_surah_sync_data", {
+          quranReciterId: reciter.quranComId,
+          reciterId: reciter.id,
+          surah: surahNumber,
+        });
+      } else if (typeof fetch === "function") {
+        const resp = await fetch(
+          `https://api.quran.com/api/v4/chapter_recitations/${reciter.quranComId}/${surahNumber}?segments=true`
+        );
+        raw = resp.ok ? await resp.text() : "";
+      }
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const audioFile = parsed?.audio_file;
+      const audioUrl = normalizeAudioMasterUrl(audioFile?.audio_url);
+      if (!audioUrl) return null;
+
+      const wordSegments = parseWordSyncTimestamps(audioFile);
+      const expectedCount = this.surahAyahsProvider?.(surahNumber)?.length || 0;
+      if (!validateWordSyncMatchesSurah(wordSegments, expectedCount)) {
+        return null;
+      }
+      return { audioUrl, wordSegments };
+    } catch (err) {
+      console.warn("Word sync fetch failed:", err);
+      return null;
+    }
+  }
+
+  async fetchMp3QuranTimings(reciter, surahNumber) {
+    if (!reciter?.timingId) return [];
+    try {
+      let data = null;
+      if (tauriCore?.invoke) {
+        data = await tauriCore.invoke("fetch_ayah_timings", {
+          timingId: reciter.timingId,
+          surah: surahNumber,
+        });
+      } else if (typeof fetch === "function") {
+        const resp = await fetch(
+          `https://www.mp3quran.net/api/v3/ayat_timing?surah=${surahNumber}&read=${reciter.timingId}`
+        );
+        data = resp.ok ? await resp.json() : null;
+      }
+      return parseMp3QuranTimings(data);
+    } catch (err) {
+      console.warn("Could not load ayah timings:", err);
+      return [];
+    }
+  }
+
   async loadSyncMetadata(reciter, surahNumber) {
     this.wordSegments = [];
     this.ayahTimings = [];
+    this.mp3QuranTimings = [];
+    this.qcCandidate = null;
+    this.syncMode = "none";
     this.isEstimatedSync = false;
     this.activeSyncUrl = null;
     this.usingSyncStreamUrl = false;
 
-    if (reciter.quranComId) {
-      try {
-        const raw = tauriCore?.invoke
-          ? await tauriCore.invoke("fetch_surah_sync_data", {
-              quranReciterId: reciter.quranComId,
-              reciterId: reciter.id,
-              surah: surahNumber,
-            })
-          : await fetch(`https://api.quran.com/api/v4/chapter_recitations/${reciter.quranComId}/${surahNumber}?segments=true`).then((r) => (r.ok ? r.text() : ""));
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const audioFile = parsed?.audio_file;
-          if (audioFile?.audio_url && Array.isArray(audioFile?.timestamps)) {
-            this.activeSyncUrl = String(audioFile.audio_url).startsWith("http")
-              ? audioFile.audio_url
-              : `https://verses.quran.com/${String(audioFile.audio_url).replace(/^\/+/, "")}`;
-            this.wordSegments = audioFile.timestamps
-              .map((item, idx) => ({
-                ...item,
-                ayahNum: Number(String(item.verse_key || "").split(":")[1]) || idx + 1,
-                timestamp_from: Number(item.timestamp_from) || 0,
-                timestamp_to: Number(item.timestamp_to) || 0,
-              }))
-              .sort((a, b) => a.timestamp_from - b.timestamp_from);
-            this.callbacks.onSyncMetadataLoaded?.("word");
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn("Word sync fetch failed, checking mp3quran timings:", err);
-      }
-    }
+    // Fetch Tier 1 (Quran.com) AND Tier 2 (MP3Quran ayat_timing) concurrently whenever available.
+    const [qcResult, mp3Timings] = await Promise.all([
+      this.fetchQuranComSync(reciter, surahNumber),
+      this.fetchMp3QuranTimings(reciter, surahNumber),
+    ]);
 
-    if (reciter.timingId) {
-      try {
-        const data = tauriCore?.invoke
-          ? await tauriCore.invoke("fetch_ayah_timings", {
-              timingId: reciter.timingId,
-              surah: surahNumber,
-            })
-          : await fetch(`https://www.mp3quran.net/api/v3/ayat_timing?surah=${surahNumber}&read=${reciter.timingId}`).then((r) => (r.ok ? r.json() : null));
-        if (Array.isArray(data) && data.length > 0) {
-          this.ayahTimings = data
-            .filter((t) => Number(t.ayah) >= 0)
-            .sort((a, b) => Number(a.start_time) - Number(b.start_time));
-          this.callbacks.onSyncMetadataLoaded?.("ayah");
-          return;
-        }
-      } catch (err) {
-        console.warn("Could not load ayah timings:", err);
-      }
-    }
+    this.qcCandidate = qcResult;
+    this.mp3QuranTimings = mp3Timings;
 
+    if (qcResult) {
+      this.activeSyncUrl = qcResult.audioUrl;
+      this.wordSegments = qcResult.wordSegments;
+      this.syncMode = "word";
+      return;
+    }
+    if (mp3Timings.length > 0) {
+      this.ayahTimings = mp3Timings;
+      this.syncMode = "ayah";
+      return;
+    }
     this.applyEstimatedFallback(surahNumber, Number.isFinite(this.audio.duration) ? this.audio.duration : 0);
-    this.callbacks.onSyncMetadataLoaded?.(this.ayahTimings.length > 0 ? "ayah" : "none");
   }
 
   async loadTrack(reciter, surahNumber, autoplay = false, seekToSecs = 0) {
     const gen = ++this.loadGeneration;
+    this.abortVad();
+    this.vadAttemptedForGen = -1;
+
     const reciterChanged = this.currentReciter?.id !== reciter.id;
     this.currentReciter = reciter;
     this.currentSurah = surahNumber;
@@ -591,6 +901,7 @@ export class QuranAudioPlayer {
     this.candidateIndex = 0;
 
     let sourceUrl = this.candidateUrls[0];
+    let cachedMaster = null;
     if (tauriCore?.invoke && tauriCore?.convertFileSrc) {
       try {
         const cachedPath = await tauriCore.invoke("get_cached_audio_path", {
@@ -601,6 +912,17 @@ export class QuranAudioPlayer {
         if (cachedPath) {
           sourceUrl = tauriCore.convertFileSrc(cachedPath);
           this.candidateUrls.unshift(sourceUrl);
+          cachedMaster = getAudioMasterEntry(reciter.id, surahNumber);
+          try {
+            const rustMaster = await tauriCore.invoke("get_cached_audio_master", {
+              reciterId: reciter.id,
+              surah: surahNumber,
+            });
+            if (rustMaster && typeof rustMaster === "object") {
+              cachedMaster = rustMaster;
+            }
+          } catch {}
+          if (gen !== this.loadGeneration) return;
         }
       } catch (err) {
         console.warn("Cache lookup failed, falling back to stream:", err);
@@ -608,49 +930,66 @@ export class QuranAudioPlayer {
     }
 
     const isCachedLocal = sourceUrl.startsWith("asset:") || sourceUrl.includes("asset.localhost");
-    this.usingSyncStreamUrl = (sourceUrl === this.activeSyncUrl || isCachedLocal) && this.wordSegments.length > 0;
-    if (!this.usingSyncStreamUrl && this.wordSegments.length > 0) {
-      this.wordSegments = [];
-      if (reciter.timingId && this.ayahTimings.length === 0 && tauriCore?.invoke) {
-        try {
-          const data = await tauriCore.invoke("fetch_ayah_timings", {
-            timingId: reciter.timingId,
-            surah: surahNumber,
-          });
-          if (Array.isArray(data) && data.length > 0) {
-            this.ayahTimings = data
-              .filter((t) => Number(t.ayah) >= 0)
-              .sort((a, b) => Number(a.start_time) - Number(b.start_time));
-          }
-        } catch {}
+
+    // Enforce Master-Audio-to-Timing Pairing Invariant
+    let allowWordSync = false;
+    if (isCachedLocal) {
+      if (cachedMaster?.source === "mp3quran") {
+        allowWordSync = false;
+      } else if (cachedMaster?.source === "quran_com") {
+        allowWordSync = this.wordSegments.length > 0;
+      } else {
+        // Legacy cache without master metadata: allow word segments only tentatively and verify duration.
+        allowWordSync = this.wordSegments.length > 0;
       }
-      this.callbacks.onSyncMetadataLoaded?.(this.getSyncMode());
-    } else if (isCachedLocal && this.wordSegments.length > 0) {
-      const expectedEndSec = (this.wordSegments[this.wordSegments.length - 1]?.timestamp_to || 0) / 1000;
-      const checkCachedSync = async () => {
-        if (gen !== this.loadGeneration || !Number.isFinite(this.audio.duration) || expectedEndSec <= 1) return;
-        if (Math.abs(this.audio.duration - expectedEndSec) > 3.0) {
-          this.wordSegments = [];
-          this.usingSyncStreamUrl = false;
-          if (reciter.timingId && this.ayahTimings.length === 0 && tauriCore?.invoke) {
-            try {
-              const data = await tauriCore.invoke("fetch_ayah_timings", {
-                timingId: reciter.timingId,
-                surah: surahNumber,
-              });
-              if (Array.isArray(data) && data.length > 0) {
-                this.ayahTimings = data
-                  .filter((t) => Number(t.ayah) >= 0)
-                  .sort((a, b) => Number(a.start_time) - Number(b.start_time));
-              }
-            } catch {}
-          }
-          this.callbacks.onSyncMetadataLoaded?.(this.getSyncMode());
-          this.emitSyncPosition();
-        }
-      };
-      this.audio.addEventListener("loadedmetadata", checkCachedSync, { once: true });
+    } else {
+      allowWordSync = Boolean(this.activeSyncUrl && sourceUrl === this.activeSyncUrl && this.wordSegments.length > 0);
     }
+
+    this.usingSyncStreamUrl = allowWordSync;
+    if (!allowWordSync) {
+      this.wordSegments = [];
+      if (this.mp3QuranTimings.length > 0) {
+        this.ayahTimings = this.mp3QuranTimings;
+        this.isEstimatedSync = false;
+        this.syncMode = "ayah";
+        this.activeMaster = { source: "mp3quran", audioUrl: sourceUrl, syncMode: "ayah" };
+      } else {
+        const knownDur =
+          this.audio.src === sourceUrl && Number.isFinite(this.audio.duration) && this.audio.duration > 1.5
+            ? this.audio.duration
+            : 0;
+        this.applyEstimatedFallback(surahNumber, knownDur);
+        this.activeMaster = { source: "generic", audioUrl: sourceUrl, syncMode: this.getSyncMode() };
+      }
+    } else {
+      this.syncMode = "word";
+      this.activeMaster = { source: "quran_com", audioUrl: sourceUrl, syncMode: "word" };
+      if (isCachedLocal && !cachedMaster?.source) {
+        const expectedEndSec = (this.wordSegments[this.wordSegments.length - 1]?.timestamp_to || 0) / 1000;
+        const checkCachedSync = () => {
+          if (gen !== this.loadGeneration || !Number.isFinite(this.audio.duration) || expectedEndSec <= 1) return;
+          if (Math.abs(this.audio.duration - expectedEndSec) > 3.0) {
+            this.wordSegments = [];
+            this.usingSyncStreamUrl = false;
+            if (this.mp3QuranTimings.length > 0) {
+              this.ayahTimings = this.mp3QuranTimings;
+              this.isEstimatedSync = false;
+              this.syncMode = "ayah";
+              this.activeMaster = { source: "mp3quran", audioUrl: sourceUrl, syncMode: "ayah" };
+            } else {
+              this.applyEstimatedFallback(surahNumber, this.audio.duration);
+              this.activeMaster = { source: "generic", audioUrl: sourceUrl, syncMode: this.getSyncMode() };
+            }
+            this.callbacks.onSyncMetadataLoaded?.(this.getSyncMode());
+            this.emitSyncPosition();
+          }
+        };
+        this.audio.addEventListener("loadedmetadata", checkCachedSync, { once: true });
+      }
+    }
+
+    this.callbacks.onSyncMetadataLoaded?.(this.getSyncMode());
 
     if (this.sleepFadeIntervalId) {
       clearInterval(this.sleepFadeIntervalId);
@@ -670,6 +1009,8 @@ export class QuranAudioPlayer {
       this.lastProgressAt = Date.now();
       this.audio.src = sourceUrl;
       this.audio.load();
+    } else if (this.audio.readyState >= 4) {
+      this.maybeTriggerVadAnalysis(gen);
     }
 
     if (seekToSecs > 0) {
@@ -704,12 +1045,6 @@ export class QuranAudioPlayer {
     } else {
       this.callbacks.onPlayStateChange?.(!this.audio.paused);
     }
-  }
-
-  setVolume(vol) {
-    const clamped = Math.max(0, Math.min(1, Number(vol) || 0));
-    this.baseVolume = clamped;
-    this.audio.volume = clamped;
   }
 
   fadeOutAndStop(onDone) {
@@ -802,9 +1137,20 @@ export class QuranAudioPlayer {
     }
     const reciterId = reciter.id;
     const key = `${reciterId}:${surah}`;
-    const url =
-      (this.currentReciter?.id === reciterId && this.currentSurah === surah && this.activeSyncUrl) ||
-      buildSurahAudioUrl(reciter, surah);
+
+    let masterSource = reciter.timingId ? "mp3quran" : "generic";
+    let url = buildSurahAudioUrl(reciter, surah);
+    if (this.currentReciter?.id === reciterId && this.currentSurah === surah && this.activeSyncUrl) {
+      url = this.activeSyncUrl;
+      masterSource = "quran_com";
+    } else if (reciter.quranComId) {
+      const qc = await this.fetchQuranComSync(reciter, surah);
+      if (qc?.audioUrl) {
+        url = qc.audioUrl;
+        masterSource = "quran_com";
+      }
+    }
+
     const prev = this.downloads.get(key) || { reciterId, surah, progress: 0, downloadedBytes: 0, totalBytes: 0 };
     this.downloads.set(key, { ...prev, status: "downloading" });
     this.callbacks.onDownloadProgress?.(reciterId, surah, prev.progress || 0, {
@@ -815,6 +1161,7 @@ export class QuranAudioPlayer {
 
     try {
       await tauriCore.invoke("download_surah_audio", { reciterId, surah, url });
+      writeAudioMasterEntry(reciterId, surah, { source: masterSource, audio_url: url });
       this.downloads.delete(key);
       if (this.currentReciter?.id === reciterId) this.cachedSet.add(surah);
       return { status: "completed" };
@@ -857,6 +1204,7 @@ export class QuranAudioPlayer {
   async deleteCachedSurah(reciterId, surah) {
     if (!tauriCore?.invoke) return;
     await tauriCore.invoke("delete_cached_surah", { reciterId, surah });
+    deleteAudioMasterEntry(reciterId, surah);
     if (this.currentReciter?.id === reciterId) this.cachedSet.delete(surah);
   }
 
@@ -924,6 +1272,43 @@ export class QuranAudioPlayer {
       });
     }, minutes * 60 * 1000);
   }
+}
+
+function findTimingAtMs(timings, ms, surah) {
+  if (!Array.isArray(timings) || timings.length === 0) return null;
+  const hasOpeningBismillah = surah !== 1 && surah !== 9;
+  const explicitZero = timings.find((t) => Number(t.ayah) === 0);
+  const positiveTimings = timings.filter((t) => Number(t.ayah) > 0);
+  const firstPos = positiveTimings[0];
+
+  if (hasOpeningBismillah) {
+    if (explicitZero && ms >= Number(explicitZero.start_time) && ms < Number(explicitZero.end_time)) {
+      return explicitZero;
+    }
+    if (firstPos && Number(firstPos.start_time) > 1800 && ms < Number(firstPos.start_time) - 200) {
+      return { ayah: 0, start_time: 0, end_time: Number(firstPos.start_time) };
+    }
+  }
+
+  if (!positiveTimings.length) return explicitZero || null;
+  if (ms < Number(positiveTimings[0].start_time)) return positiveTimings[0];
+
+  let lo = 0;
+  let hi = positiveTimings.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const item = positiveTimings[mid];
+    const s = Number(item.start_time);
+    const e = Number(item.end_time);
+    if (ms < s) {
+      hi = mid - 1;
+    } else if (ms > e) {
+      lo = mid + 1;
+    } else {
+      return item;
+    }
+  }
+  return hi >= 0 ? positiveTimings[hi] : positiveTimings[0];
 }
 
 export function formatTime(seconds) {
