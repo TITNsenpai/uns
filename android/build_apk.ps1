@@ -118,8 +118,7 @@ if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
 
 $UnalignedApk = Join-Path $BuildOut "unaligned.apk"
 $Manifest = Join-Path $AndroidDir "AndroidManifest.xml"
-$AssetsRoot = Join-Path $BuildOut "assets"
-& $Aapt2 link -o $UnalignedApk -I $AndroidJar --manifest $Manifest --java $GenDir -A $AssetsRoot $CompiledResZip --auto-add-overlay
+& $Aapt2 link -o $UnalignedApk -I $AndroidJar --manifest $Manifest --java $GenDir $CompiledResZip --auto-add-overlay
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
 
 # 4) Compile MainActivity + R.java
@@ -132,17 +131,26 @@ $ClassFiles = @(Get-ChildItem -Path $ObjDir -Recurse -Filter "*.class" | ForEach
 & $D8 --min-api 24 --lib $AndroidJar --output $DexDir @ClassFiles
 if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
 
-# 6) Insert classes.dex into unaligned.apk
-$JarExe = Join-Path $JdkBin "jar.exe"
-if (Test-Path $JarExe) {
-    & $JarExe -uf $UnalignedApk -C $DexDir classes.dex
-    if ($LASTEXITCODE -ne 0) { throw "jar -uf failed" }
-} else {
-    Add-Type -AssemblyName System.IO.Compression
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $DexPath = Join-Path $DexDir "classes.dex"
-    $ZipArchive = [System.IO.Compression.ZipFile]::Open($UnalignedApk, [System.IO.Compression.ZipArchiveMode]::Update)
+# 6) Insert classes.dex & assets/www/* with strict POSIX forward-slash ZIP paths
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$DexPath = Join-Path $DexDir "classes.dex"
+$NoCompressExts = @(".mp3", ".wav", ".ogg", ".jpg", ".jpeg", ".png", ".webp")
+$ZipArchive = [System.IO.Compression.ZipFile]::Open($UnalignedApk, [System.IO.Compression.ZipArchiveMode]::Update)
+try {
     [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($ZipArchive, $DexPath, "classes.dex", [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    Get-ChildItem -Path $AssetsWww -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($AssetsWww.Length).TrimStart('\') -replace '\\', '/'
+        $entryName = "assets/www/$rel"
+        $ext = [System.IO.Path]::GetExtension($_.Name).ToLowerInvariant()
+        $level = if ($NoCompressExts -contains $ext) {
+            [System.IO.Compression.CompressionLevel]::NoCompression
+        } else {
+            [System.IO.Compression.CompressionLevel]::Optimal
+        }
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($ZipArchive, $_.FullName, $entryName, $level) | Out-Null
+    }
+} finally {
     $ZipArchive.Dispose()
 }
 
@@ -171,5 +179,26 @@ if ($LASTEXITCODE -ne 0) { throw "apksigner failed" }
 if ($LASTEXITCODE -ne 0) { throw "apksigner verify failed" }
 
 & $Aapt2 dump badging $OutApk | Select-Object -First 20
+
+# 8) Verify strict POSIX forward-slash ZIP entries and critical web assets
+$JarExe = Join-Path $JdkBin "jar.exe"
+if (-not (Test-Path $JarExe)) { throw "Missing jar.exe for APK verification: $JarExe" }
+$apkEntries = @(& $JarExe tf $OutApk)
+if ($LASTEXITCODE -ne 0) { throw "jar tf failed on $OutApk" }
+$badEntries = @($apkEntries | Where-Object { $_ -like '*\*' })
+if ($badEntries.Count -gt 0) {
+    throw ("APK contains Windows backslash entries (first 5): " + (($badEntries | Select-Object -First 5) -join ", "))
+}
+foreach ($reqEntry in @(
+    "assets/www/index.html",
+    "assets/www/js/main.js",
+    "assets/www/data/quran.json",
+    "assets/www/assets/ambient/rain.mp3"
+)) {
+    if ($apkEntries -notcontains $reqEntry) {
+        throw "Required asset missing from APK ZIP entries: $reqEntry"
+    }
+}
+
 $apkInfo = Get-Item $OutApk
 Write-Host ("BUILT APK SUCCESSFULLY: {0} ({1:N2} MB)" -f $apkInfo.FullName, ($apkInfo.Length / 1MB))

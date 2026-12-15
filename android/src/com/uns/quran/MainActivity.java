@@ -3,6 +3,8 @@ package com.uns.quran;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.UiModeManager;
+import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -17,8 +19,11 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -71,10 +76,29 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request != null ? request.getUrl() : null;
+                if (uri == null) return false;
+                String scheme = uri.getScheme();
+                String host = uri.getHost();
+                if (("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                        && (host == null || !VIRTUAL_HOST.equalsIgnoreCase(host))) {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                        startActivity(intent);
+                        return true;
+                    } catch (Exception ignored) {
+                        return false;
+                    }
+                }
+                return false;
+            }
+
+            @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
+                Uri uri = request != null ? request.getUrl() : null;
                 if (uri != null && VIRTUAL_HOST.equalsIgnoreCase(uri.getHost())) {
-                    return serveLocalAsset(uri.getPath());
+                    return serveLocalAsset(request);
                 }
                 return super.shouldInterceptRequest(view, request);
             }
@@ -101,23 +125,164 @@ public class MainActivity extends Activity {
         webView.loadUrl("https://" + VIRTUAL_HOST + "/index.html?platform=" + platformQuery);
     }
 
-    private WebResourceResponse serveLocalAsset(String rawPath) {
+    private WebResourceResponse serveLocalAsset(WebResourceRequest request) {
+        Uri uri = request.getUrl();
+        String rawPath = uri != null ? uri.getPath() : null;
         String rel = (rawPath == null || rawPath.isEmpty() || "/".equals(rawPath))
                 ? "index.html"
                 : rawPath.replaceFirst("^/+", "");
-        if (rel.contains("..")) {
-            return null;
+        if (rel.isEmpty()) {
+            rel = "index.html";
         }
+        if (rel.contains("..") || rel.contains("\\")) {
+            return makeErrorResponse(403, "Forbidden");
+        }
+
+        String mime = guessMime(rel);
+        String encoding = isBinaryMime(mime) ? null : "utf-8";
+        String lowerRel = rel.toLowerCase(Locale.US);
+        boolean isAppShellFile = lowerRel.endsWith(".html")
+                || lowerRel.endsWith(".htm")
+                || lowerRel.endsWith(".js")
+                || lowerRel.endsWith(".mjs")
+                || lowerRel.endsWith(".css")
+                || lowerRel.endsWith(".json");
+        String cacheControl = isAppShellFile ? "no-cache" : "public, max-age=86400";
+
+        String rangeHeader = null;
+        Map<String, String> reqHeaders = request.getRequestHeaders();
+        if (reqHeaders != null) {
+            for (Map.Entry<String, String> entry : reqHeaders.entrySet()) {
+                if ("range".equalsIgnoreCase(entry.getKey())) {
+                    rangeHeader = entry.getValue();
+                    break;
+                }
+            }
+        }
+
+        if (rangeHeader != null && rangeHeader.toLowerCase(Locale.US).startsWith("bytes=")) {
+            AssetFileDescriptor afd = null;
+            boolean handedToStream = false;
+            try {
+                afd = getAssets().openFd("www/" + rel);
+                long total = afd.getLength();
+                if (total > 0) {
+                    String spec = rangeHeader.substring("bytes=".length()).trim();
+                    int comma = spec.indexOf(',');
+                    if (comma >= 0) {
+                        spec = spec.substring(0, comma).trim();
+                    }
+                    int dash = spec.indexOf('-');
+                    if (dash >= 0) {
+                        String startPart = spec.substring(0, dash).trim();
+                        String endPart = spec.substring(dash + 1).trim();
+                        long start;
+                        long end;
+                        if (startPart.isEmpty()) {
+                            long suffix = Long.parseLong(endPart);
+                            start = Math.max(0L, total - suffix);
+                            end = total - 1L;
+                        } else {
+                            start = Long.parseLong(startPart);
+                            end = endPart.isEmpty() ? (total - 1L) : Math.min(Long.parseLong(endPart), total - 1L);
+                        }
+                        if (start < 0L || end < start || start >= total) {
+                            Map<String, String> errHeaders = new HashMap<>();
+                            errHeaders.put("Access-Control-Allow-Origin", "*");
+                            errHeaders.put("Content-Range", "bytes */" + total);
+                            return new WebResourceResponse(
+                                    "text/plain",
+                                    "utf-8",
+                                    416,
+                                    "Range Not Satisfiable",
+                                    errHeaders,
+                                    new ByteArrayInputStream(new byte[0])
+                            );
+                        }
+                        long len = (end - start) + 1L;
+                        InputStream is = afd.createInputStream();
+                        handedToStream = true;
+                        long remaining = start;
+                        while (remaining > 0L) {
+                            long skipped = is.skip(remaining);
+                            if (skipped <= 0L) {
+                                if (is.read() == -1) break;
+                                remaining--;
+                            } else {
+                                remaining -= skipped;
+                            }
+                        }
+                        Map<String, String> headers = new HashMap<>();
+                        headers.put("Access-Control-Allow-Origin", "*");
+                        headers.put("Accept-Ranges", "bytes");
+                        headers.put("Cache-Control", cacheControl);
+                        headers.put("Content-Length", String.valueOf(len));
+                        headers.put("Content-Range", "bytes " + start + "-" + end + "/" + total);
+                        return new WebResourceResponse(mime, encoding, 206, "Partial Content", headers, new BoundedInputStream(is, len));
+                    }
+                }
+            } catch (IOException | NumberFormatException ignored) {
+                // Fall through to full 200 OK stream if asset is compressed or Range header is non-standard
+            } finally {
+                if (afd != null && !handedToStream) {
+                    try {
+                        afd.close();
+                    } catch (IOException ignored) {
+                    }
+                }
+            }
+        }
+
         try {
             InputStream stream = getAssets().open("www/" + rel);
-            String mime = guessMime(rel);
-            String encoding = isBinaryMime(mime) ? null : "utf-8";
             Map<String, String> headers = new HashMap<>();
             headers.put("Access-Control-Allow-Origin", "*");
-            headers.put("Cache-Control", "public, max-age=86400");
+            headers.put("Accept-Ranges", "bytes");
+            headers.put("Cache-Control", cacheControl);
             return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
         } catch (IOException e) {
-            return null;
+            return makeErrorResponse(404, "Not Found");
+        }
+    }
+
+    private static WebResourceResponse makeErrorResponse(int statusCode, String reason) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Access-Control-Allow-Origin", "*");
+        headers.put("Cache-Control", "no-store");
+        byte[] body = (statusCode + " " + reason).getBytes(StandardCharsets.UTF_8);
+        return new WebResourceResponse(
+                "text/plain",
+                "utf-8",
+                statusCode,
+                reason,
+                headers,
+                new ByteArrayInputStream(body)
+        );
+    }
+
+    private static final class BoundedInputStream extends FilterInputStream {
+        private long remaining;
+
+        BoundedInputStream(InputStream in, long maxBytes) {
+            super(in);
+            this.remaining = Math.max(0L, maxBytes);
+        }
+
+        @Override
+        public int read() throws IOException {
+            if (remaining <= 0L) return -1;
+            int b = super.read();
+            if (b >= 0) remaining--;
+            return b;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            if (remaining <= 0L) return -1;
+            int toRead = (int) Math.min(len, remaining);
+            int n = super.read(b, off, toRead);
+            if (n > 0) remaining -= n;
+            return n;
         }
     }
 

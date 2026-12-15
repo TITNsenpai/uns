@@ -4644,8 +4644,20 @@ async function bootstrap() {
     },
   });
 
-  if ("serviceWorker" in navigator && !window.__TAURI__) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  const isAndroidWebViewHost =
+    window.location.hostname === "uns.local" ||
+    window.__UNS_ANDROID_APP__ === true ||
+    window.__UNS_ANDROID_TV__ === true;
+
+  if ("serviceWorker" in navigator) {
+    if (isAndroidWebViewHost) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .catch(() => {});
+    } else if (!window.__TAURI__) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
   }
 
   const urlParams = new URLSearchParams(window.location.search);
