@@ -2,10 +2,8 @@ package com.uns.quran;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.UiModeManager;
 import android.content.Intent;
 import android.content.res.AssetFileDescriptor;
-import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -32,10 +30,19 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
+/**
+ * Dedicated Android Activity shared across isolated flavor APKs:
+ *   - com.uns.quran.mobile (BuildTarget.TARGET = "mobile")
+ *   - com.uns.quran.tablet (BuildTarget.TARGET = "tablet")
+ *   - com.uns.quran.tv     (BuildTarget.TARGET = "tv")
+ * Target identity is compiled in via generated BuildTarget.java — ZERO runtime guessing.
+ */
 public class MainActivity extends Activity {
     private static final String VIRTUAL_HOST = "uns.local";
     private WebView webView;
-    private boolean isTv = false;
+    private final boolean isTv = BuildTarget.IS_TV;
+    private final String targetName = BuildTarget.TARGET;
+    private final String deviceClass = BuildTarget.DEVICE_CLASS;
     private int safeTopDp = 0;
     private int safeBottomDp = 0;
     private int safeLeftDp = 0;
@@ -45,15 +52,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        UiModeManager uiModeManager = (UiModeManager) getSystemService(UI_MODE_SERVICE);
-        if (uiModeManager != null) {
-            isTv = uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
-        }
-        if (!isTv && getPackageManager() != null) {
-            isTv = getPackageManager().hasSystemFeature("android.software.leanback")
-                    && !getPackageManager().hasSystemFeature("android.hardware.touchscreen");
-        }
 
         if (isTv) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -68,6 +66,7 @@ public class MainActivity extends Activity {
         webView.setBackgroundColor(Color.parseColor("#08111C"));
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
             webView.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
@@ -157,23 +156,22 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 injectSafeAreaCss();
-                if (isTv) {
-                    view.evaluateJavascript(
-                        "window.__UNS_ANDROID_TV__ = true; document.documentElement.dataset.platform = 'tv'; document.documentElement.dataset.deviceClass = 'tv'; window.__unsRefreshDeviceClass && window.__unsRefreshDeviceClass();",
-                        null
-                    );
-                } else {
-                    view.evaluateJavascript(
-                        "window.__UNS_ANDROID_APP__ = true; window.__unsRefreshDeviceClass && window.__unsRefreshDeviceClass();",
-                        null
-                    );
-                }
+                String js = String.format(
+                    Locale.US,
+                    "(function(){window.__UNS_TARGET__='%s';window.__UNS_ANDROID_APP__=%s;window.__UNS_ANDROID_TV__=%s;var d=document.documentElement;d.dataset.appTarget='%s';d.dataset.deviceClass='%s';d.dataset.platform='%s';d.classList.add('is-android-photo-only');if(window.__unsRefreshDeviceClass)window.__unsRefreshDeviceClass();})();",
+                    targetName,
+                    isTv ? "false" : "true",
+                    isTv ? "true" : "false",
+                    targetName,
+                    deviceClass,
+                    targetName
+                );
+                view.evaluateJavascript(js, null);
             }
         });
 
         setContentView(webView);
-        String platformQuery = isTv ? "tv" : "android";
-        webView.loadUrl("https://" + VIRTUAL_HOST + "/index.html?platform=" + platformQuery);
+        webView.loadUrl("https://" + VIRTUAL_HOST + "/index.html?platform=" + targetName);
     }
 
     private WebResourceResponse serveLocalAsset(WebResourceRequest request) {
@@ -220,9 +218,7 @@ public class MainActivity extends Activity {
                 if (total > 0) {
                     String spec = rangeHeader.substring("bytes=".length()).trim();
                     int comma = spec.indexOf(',');
-                    if (comma >= 0) {
-                        spec = spec.substring(0, comma).trim();
-                    }
+                    if (comma >= 0) spec = spec.substring(0, comma).trim();
                     int dash = spec.indexOf('-');
                     if (dash >= 0) {
                         String startPart = spec.substring(0, dash).trim();
@@ -242,11 +238,7 @@ public class MainActivity extends Activity {
                             errHeaders.put("Access-Control-Allow-Origin", "*");
                             errHeaders.put("Content-Range", "bytes */" + total);
                             return new WebResourceResponse(
-                                    "text/plain",
-                                    "utf-8",
-                                    416,
-                                    "Range Not Satisfiable",
-                                    errHeaders,
+                                    "text/plain", "utf-8", 416, "Range Not Satisfiable", errHeaders,
                                     new ByteArrayInputStream(new byte[0])
                             );
                         }
@@ -273,13 +265,10 @@ public class MainActivity extends Activity {
                     }
                 }
             } catch (IOException | NumberFormatException ignored) {
-                // Fall through to full 200 OK stream if asset is compressed or Range header is non-standard
+                // Fall through to full 200 OK stream
             } finally {
                 if (afd != null && !handedToStream) {
-                    try {
-                        afd.close();
-                    } catch (IOException ignored) {
-                    }
+                    try { afd.close(); } catch (IOException ignored) {}
                 }
             }
         }
@@ -301,14 +290,7 @@ public class MainActivity extends Activity {
         headers.put("Access-Control-Allow-Origin", "*");
         headers.put("Cache-Control", "no-store");
         byte[] body = (statusCode + " " + reason).getBytes(StandardCharsets.UTF_8);
-        return new WebResourceResponse(
-                "text/plain",
-                "utf-8",
-                statusCode,
-                reason,
-                headers,
-                new ByteArrayInputStream(body)
-        );
+        return new WebResourceResponse("text/plain", "utf-8", statusCode, reason, headers, new ByteArrayInputStream(body));
     }
 
     private static final class BoundedInputStream extends FilterInputStream {
@@ -444,7 +426,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        // Do NOT call webView.onPause() so Quran recitation continues cleanly when switching apps or locking screen.
+        // Do NOT call webView.onPause() so Quran recitation continues when switching apps or locking screen.
         super.onPause();
     }
 

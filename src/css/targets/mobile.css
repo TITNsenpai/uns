@@ -1,0 +1,1407 @@
+/* ==========================================================================
+   أُنس | Uns — DEDICATED ANDROID MOBILE STYLESHEET (com.uns.quran.mobile)
+   Isolated target build: ZERO tablet/TV/desktop CSS conflicts.
+   Supports Portrait (360–480dp) AND Phone Landscape (height <= 540px).
+   ========================================================================== */
+
+:root {
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--android-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--android-safe-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--android-safe-right, 0px));
+  --mob-nav-h: 64px;
+  --mob-mini-h: 62px;
+}
+
+/* Hide ALL non-mobile shells cleanly */
+.nav-ornament,
+.topbar,
+.tv-quick-bar,
+.tv-home-shelves,
+.tv-now-playing-view,
+.tv-dpad-legend,
+.tv-only-nav,
+#ayah-subtitle-bar,
+.coverflow-controls-bar,
+.mindful-tag-pill,
+.reader-index-toggle-btn,
+.windows-only-setting,
+.touch-hide-setting,
+.m3d-toolbar,
+.zen-sync-toolbar {
+  display: none !important;
+}
+
+/* Android no-video APK: hide misleading video-only options */
+html.is-android-photo-only #bg-media-filters,
+html.is-android-photo-only .settings-row:has(#bg-media-filters),
+html.is-android-photo-only .bg-card-badge {
+  display: none !important;
+}
+
+/* Typography hygiene for Arabic Uthmani & UI */
+.home-hero-title,
+.home-hero-sub,
+.reader-surah-title,
+.ayahs-flow,
+.phone-view-title,
+.m3d-leaf-body,
+.bio-card-name,
+.bio-card-role,
+.bio-card-text {
+  letter-spacing: 0 !important;
+}
+
+input,
+select,
+textarea {
+  font-size: max(16px, 1rem) !important;
+}
+
+/* Keep floating dock popovers functional while hiding the desktop dock bar */
+#player-card {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: none;
+  z-index: 65;
+}
+
+#player-card::before,
+#player-card::after,
+#player-card .ayah-progress-strip,
+#player-card .audio-visualizer-canvas,
+#player-card .player-dock-grid {
+  display: none !important;
+}
+
+#player-card .dock-popover {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(var(--mob-nav-h) + var(--safe-bottom) + 12px);
+  width: auto !important;
+  max-height: 70dvh;
+  overflow-y: auto;
+  pointer-events: auto;
+  z-index: 80;
+  background: rgba(8, 16, 30, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* Subtle dark veil over vivid backgrounds for calm mobile readability */
+.bg-stage-scrim {
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(6, 12, 24, 0.28) 0%, rgba(4, 9, 18, 0.62) 100%),
+    linear-gradient(180deg, rgba(4, 9, 18, 0.56) 0%, rgba(4, 9, 18, 0.34) 40%, rgba(4, 9, 18, 0.72) 100%);
+}
+
+/* Root Phone Shell */
+.app-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  padding: 0 0 calc(var(--mob-nav-h) + var(--mob-mini-h) + 14px + var(--safe-bottom)) 0;
+  overflow-x: hidden;
+}
+
+/* Crisp Compact Top Bar */
+.phone-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: calc(54px + var(--safe-top));
+  padding: var(--safe-top) 14px 4px;
+  border-radius: 0 0 22px 22px;
+  background: rgba(7, 14, 26, 0.86);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+  z-index: 30;
+}
+
+.phone-topbar-start,
+.phone-topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.phone-brand-mark {
+  width: 34px;
+  height: 34px;
+  font-size: 0.86rem;
+  flex-shrink: 0;
+  background: rgba(231, 200, 115, 0.18);
+  border-color: rgba(231, 200, 115, 0.45);
+  color: var(--accent-gold, #f3d589);
+}
+
+.phone-view-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone-top-btn {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  min-height: 42px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.workspace-row {
+  padding-inline-start: 0 !important;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.main-workspace {
+  padding: 6px 14px 12px;
+  min-width: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.main-workspace::-webkit-scrollbar,
+.home-panel::-webkit-scrollbar,
+.feature-panel::-webkit-scrollbar,
+.reader-panel::-webkit-scrollbar,
+.sidebar-panel::-webkit-scrollbar,
+.settings-scroll::-webkit-scrollbar,
+.reciter-grid::-webkit-scrollbar,
+.modal-list::-webkit-scrollbar,
+.filter-row::-webkit-scrollbar,
+.era-filter-row::-webkit-scrollbar,
+.reciter-filter-toolbar::-webkit-scrollbar,
+.current-variants-strip::-webkit-scrollbar,
+.bg-category-filters::-webkit-scrollbar,
+.phone-variant-strip::-webkit-scrollbar,
+.help-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============ Home Screen ============ */
+.home-panel {
+  padding: 4px 0 12px;
+  overflow-x: hidden;
+  width: 100%;
+}
+
+.home-centered-stage {
+  margin-block: 0;
+  gap: 12px;
+  width: 100%;
+}
+
+.home-hero-header--centered {
+  gap: 4px;
+  padding-inline: 6px;
+}
+
+.home-hero-title {
+  width: 100%;
+  text-align: center;
+  font-size: clamp(1.7rem, 6.8vw, 2.15rem);
+  line-height: 1.32;
+  color: #ffffff;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+}
+
+.home-hero-sub {
+  width: 100%;
+  text-align: center;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: rgba(241, 245, 249, 0.88);
+  white-space: normal;
+  text-wrap: balance;
+  max-width: 96%;
+  margin-inline: auto;
+}
+
+/* Centered RTL Snap Reciter Carousel */
+.bio-coverflow-wrap {
+  width: 100%;
+  gap: 8px;
+}
+
+.reciter-bio-carousel.is-phone-snap {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  margin-inline: 0;
+  height: auto;
+  padding: 8px 10% 10px;
+  scroll-padding-inline: 10%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  perspective: none;
+  transform-style: flat;
+}
+
+.bio-card.phone-snap-card {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  flex: 0 0 80%;
+  width: 80%;
+  max-width: 300px;
+  height: auto;
+  min-height: 212px;
+  padding: 18px 16px 16px;
+  gap: 8px;
+  border-radius: 22px;
+  scroll-snap-align: center;
+  transform: none !important;
+  opacity: 0.58;
+  background: rgba(8, 16, 30, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: opacity 200ms ease, border-color 200ms ease, background 200ms ease;
+}
+
+.bio-card.phone-snap-card.is-active {
+  opacity: 1;
+  background: rgba(10, 20, 38, 0.90);
+  border-color: rgba(231, 200, 115, 0.58);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+.bio-card.phone-snap-card .bio-card-portrait-ring {
+  width: 72px;
+  height: 72px;
+}
+
+.bio-card.phone-snap-card .bio-card-cta {
+  min-height: 40px;
+  padding: 8px 20px;
+  font-size: 0.86rem;
+}
+
+.phone-home-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.phone-variant-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.phone-variant-strip .glass-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 36px;
+}
+
+.phone-quick-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.phone-quick-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: rgba(9, 18, 34, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  text-align: start;
+}
+
+.phone-quick-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.phone-quick-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent-gold, #f3d589);
+}
+
+.phone-quick-card strong {
+  font-size: 0.98rem;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone-quick-sub {
+  font-size: 0.76rem;
+  color: rgba(226, 232, 240, 0.78);
+}
+
+.phone-quick-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--cta-surface);
+  color: var(--cta-ink);
+  flex-shrink: 0;
+}
+
+.phone-quick-icon--radio {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+/* ============ Reader (High-Contrast Dark Frosted Scrim) ============ */
+.reader-panel {
+  padding: 14px 14px 16px;
+  border-radius: 22px;
+  background: rgba(7, 14, 26, 0.82) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.reader-header {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.reader-surah-info {
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+
+.reader-surah-title {
+  font-size: 1.55rem;
+}
+
+.reader-tools {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.reader-tools::-webkit-scrollbar {
+  display: none;
+}
+
+.reader-tools .glass-pill,
+.reader-tools .glass-icon-btn {
+  flex-shrink: 0;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.mushaf-container {
+  padding: 10px 4px 20px;
+}
+
+.ayahs-flow {
+  font-size: clamp(22px, 5.6vw, 27px);
+  line-height: 2.2;
+  color: #fdfbf7;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+}
+
+.reader-nav-footer {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.reader-nav-footer .brand-subtitle {
+  display: none;
+}
+
+/* ============ 3D Vintage Mushaf (Single-Leaf Phone Book) ============ */
+.mushaf3d-panel {
+  height: 100%;
+  padding: 4px 0 6px;
+  gap: 8px;
+  border-radius: 20px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.m3d-stage {
+  padding: 0 2px;
+}
+
+.m3d-book {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  padding: 8px 9px;
+  transform: none;
+  border-radius: 16px;
+}
+
+.m3d-spread {
+  grid-template-columns: 1fr;
+}
+
+.m3d-leaf--left,
+.m3d-spine {
+  display: none;
+}
+
+.m3d-flip-sheet {
+  right: 0;
+  width: 100%;
+  transform-origin: right center;
+}
+
+.m3d-leaf {
+  padding: 8px;
+}
+
+.m3d-frame {
+  padding: 10px 12px 8px;
+}
+
+.m3d-leaf-body {
+  font-size: clamp(19px, 4.9vw, 23px);
+  line-height: 2.1;
+}
+
+/* Warm antique gold highlight instead of flat cyan rectangle */
+.m3d-ayah.is-playing-ayah {
+  background: rgba(212, 169, 90, 0.24) !important;
+  box-shadow: 0 0 0 1.5px rgba(212, 169, 90, 0.58) !important;
+  border-radius: 8px;
+}
+
+.mushaf3d-panel[data-m3d-light="lantern"] .m3d-ayah.is-playing-ayah {
+  background: rgba(231, 200, 115, 0.22) !important;
+  box-shadow: 0 0 0 1.5px rgba(231, 200, 115, 0.55) !important;
+}
+
+.m3d-mobile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 2px;
+  flex-shrink: 0;
+}
+
+.m3d-mob-nav {
+  width: 44px;
+  height: 44px;
+  background: rgba(9, 18, 34, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.m3d-mob-pill {
+  flex: 1;
+  min-height: 44px;
+  justify-content: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+  background: rgba(9, 18, 34, 0.88);
+  border: 1px solid rgba(231, 200, 115, 0.35);
+}
+
+/* ============ Features (Khatma, Hifz, Prayer) ============ */
+.feature-panel {
+  padding: 16px 14px 24px;
+  gap: 12px;
+  border-radius: 22px;
+  background: rgba(7, 14, 26, 0.84) !important;
+}
+
+.feature-grid,
+.wird-list {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+#khatma-panel .reader-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+#khatma-panel .reader-tools .glass-select,
+#khatma-panel .khatma-custom-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+#khatma-mode-select,
+#khatma-start-btn {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.prayer-wheel-stage {
+  height: 276px;
+}
+
+.prayer-wheel-ring {
+  top: -18px;
+  transform: scale(0.68) rotate(var(--wheel-deg, 0deg));
+}
+
+.prayer-wheel-node.active .prayer-wheel-node-name,
+.prayer-wheel-node.active .prayer-wheel-node-time,
+.prayer-wheel-node.is-next .prayer-wheel-node-btn::after {
+  opacity: 0;
+  display: none;
+}
+
+.prayer-wheel-center {
+  padding: 0 16px 20px;
+  gap: 5px;
+}
+
+.prayer-wheel-center::before {
+  display: none;
+}
+
+.prayer-wheel-label {
+  font-size: 1.45rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.prayer-wheel-time {
+  font-family: var(--font-ui);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  direction: rtl;
+  font-variant-numeric: normal;
+}
+
+/* ============ Surah Drawer Overlay ============ */
+.sidebar-panel {
+  width: calc(100vw - 24px) !important;
+  inset-inline-start: 12px !important;
+  top: calc(60px + var(--safe-top));
+  bottom: calc(var(--mob-nav-h) + var(--mob-mini-h) + 18px + var(--safe-bottom));
+  background: rgba(8, 16, 30, 0.96) !important;
+  border-radius: 22px;
+  z-index: 52;
+}
+
+/* ============ Docked Mini-Player ============ */
+.phone-mini-player {
+  position: fixed;
+  inset-inline: 10px;
+  bottom: calc(var(--mob-nav-h) + 6px + var(--safe-bottom));
+  height: var(--mob-mini-h);
+  z-index: 46;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  background: rgba(8, 16, 30, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.phone-mini-progress {
+  position: absolute;
+  top: 0;
+  inset-inline: 14px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.phone-mini-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent-gold, #f3d589);
+  transition: width 220ms linear;
+}
+
+.phone-mini-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  text-align: start;
+}
+
+.phone-mini-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.phone-mini-surah {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone-mini-reciter {
+  font-size: 0.74rem;
+  color: rgba(226, 232, 240, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone-mini-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.phone-mini-ctrl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #ffffff;
+}
+
+.phone-mini-ctrl--play {
+  background: var(--cta-surface);
+  color: var(--cta-ink);
+}
+
+/* ============ 5-Tab Bottom Navigation Bar ============ */
+.mobile-bottom-nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 48;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  min-height: calc(var(--mob-nav-h) + var(--safe-bottom));
+  padding: 6px 8px calc(6px + var(--safe-bottom));
+  border-radius: 22px 22px 0 0;
+  background: rgba(6, 12, 24, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.mob-nav-btn {
+  min-height: 48px;
+  min-width: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.72);
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 2px;
+  white-space: nowrap;
+}
+
+.mob-nav-btn.active {
+  background: rgba(231, 200, 115, 0.16);
+  color: var(--accent-gold, #f3d589);
+}
+
+/* ============ Native Bottom Sheets & Modals ============ */
+.modal-backdrop {
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  z-index: 95;
+  background: rgba(2, 6, 14, 0.62);
+}
+
+.modal-sheet,
+.modal-sheet--wide,
+.modal-sheet--settings,
+.help-modal-sheet,
+.phone-np-sheet,
+.phone-bottom-sheet {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  border-radius: 26px 26px 0 0;
+  padding: 14px 14px calc(20px + var(--safe-bottom));
+  background: rgba(9, 17, 31, 0.97) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-sheet,
+.modal-sheet--wide,
+.modal-sheet--settings,
+.help-modal-sheet,
+.phone-np-sheet {
+  height: min(92dvh, 100dvh);
+  max-height: 94dvh;
+}
+
+.phone-bottom-sheet {
+  max-height: 82dvh;
+}
+
+.phone-sheet-backdrop {
+  align-items: flex-end;
+  padding: 0;
+  z-index: 75;
+}
+
+.phone-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.34);
+  margin: 0 auto 2px;
+  flex-shrink: 0;
+}
+
+.modal-sheet .modal-header {
+  flex-shrink: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.modal-sheet .glass-icon-btn {
+  min-width: 42px;
+  min-height: 42px;
+}
+
+/* Settings Sheet */
+.settings-section {
+  padding: 14px 12px;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 18px;
+}
+
+.settings-section-head {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.settings-section-head > .glass-pill {
+  align-self: stretch;
+  justify-content: center;
+  min-height: 42px;
+  border-radius: 12px;
+}
+
+.settings-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.settings-row.settings-row--switch:has(.ios-switch):not(:has(.bg-media-filters)):not(:has(.settings-mini-select)) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-control {
+  width: 100%;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.liquid-slider--setting {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.bg-media-filters,
+.bg-category-filters,
+.settings-section .filter-row,
+.help-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  padding-bottom: 2px;
+  width: 100%;
+  scrollbar-width: none;
+}
+
+.bg-media-filters .glass-pill,
+.bg-category-filters .glass-pill,
+.settings-section .filter-row .glass-pill,
+.help-tabs .glass-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 6px 12px;
+}
+
+.modal-sheet--settings .modal-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bg-card {
+  min-height: 94px;
+  border-radius: 14px;
+}
+
+.bg-card-label {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.theme-swatches-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Reciters Modal */
+#reciter-modal .filter-row,
+#reciter-modal .era-filter-row,
+#reciter-modal .reciter-filter-toolbar,
+#reciter-modal .current-variants-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  gap: 6px;
+  padding-bottom: 2px;
+  flex-shrink: 0;
+  width: 100%;
+  scrollbar-width: none;
+}
+
+#reciter-modal .glass-pill,
+#reciter-modal .glass-select {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+
+#reciter-list {
+  flex: 1 1 auto;
+  min-height: 260px;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+/* Now Playing Sheet */
+.phone-np-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.phone-np-head-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.phone-np-kicker {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.phone-np-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.phone-np-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.phone-np-avatar {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(231, 200, 115, 0.5);
+}
+
+.phone-np-surah {
+  font-family: var(--font-quran);
+  font-size: 1.65rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.phone-np-reciter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.phone-np-variants {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.phone-np-ayah-box {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: var(--font-quran);
+  font-size: 1.28rem;
+  line-height: 2.05;
+  text-align: center;
+  min-height: 86px;
+  max-height: 165px;
+  overflow-y: auto;
+}
+
+.phone-np-ayah-box .ayah-word.is-active-word {
+  background: transparent;
+  color: var(--accent-gold, #f3d589);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-gold, #f3d589);
+  text-underline-offset: 8px;
+  text-decoration-thickness: 2px;
+}
+
+.phone-np-scrubber {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.phone-np-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.phone-np-transport {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.phone-np-ctrl {
+  width: 46px;
+  height: 46px;
+}
+
+.phone-np-play-main {
+  width: 60px;
+  height: 60px;
+}
+
+.phone-np-action-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.phone-np-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 60px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.phone-np-action-btn.active {
+  background: rgba(231, 200, 115, 0.18);
+  border-color: rgba(231, 200, 115, 0.52);
+}
+
+.phone-more-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.phone-more-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: start;
+}
+
+.m3d-jump-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m3d-jump-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Update Banner */
+.update-banner {
+  position: fixed;
+  top: calc(60px + var(--safe-top));
+  inset-inline: 10px;
+  z-index: 82;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(235, 200, 110, 0.45);
+  background: rgba(10, 20, 36, 0.94);
+}
+
+.update-banner-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-gold, #fcd34d);
+  flex-shrink: 0;
+}
+
+.update-banner-text {
+  flex: 1;
+  font-size: 0.82rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#update-banner-notes-btn {
+  display: none;
+}
+
+/* Support cards */
+.help-modal-sheet {
+  gap: 10px;
+}
+
+.help-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.help-card {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.help-card h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  color: var(--accent-gold, #f3d589);
+}
+
+.help-card p,
+.help-card li {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.72;
+}
+
+.help-card ul,
+.help-card ol {
+  margin: 4px 0 0;
+  padding-inline-start: 20px;
+}
+
+.support-intro {
+  border-color: rgba(231, 200, 115, 0.30);
+  background: rgba(231, 200, 115, 0.07);
+}
+
+.support-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.support-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.support-row-head strong {
+  color: var(--accent-gold, #fcd34d);
+  font-size: 0.94rem;
+}
+
+.support-network {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.support-addr-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.support-addr {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(4, 10, 18, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  direction: ltr;
+  text-align: left;
+  word-break: break-all;
+  user-select: text;
+}
+
+.support-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+}
+
+/* ============ Phone Landscape Safety (NEVER flips to tablet!) ============ */
+@media (orientation: landscape) and (max-height: 540px) {
+  :root {
+    --mob-nav-h: 48px;
+    --mob-mini-h: 48px;
+  }
+
+  .app-shell {
+    gap: 2px;
+    padding-bottom: calc(var(--mob-nav-h) + var(--mob-mini-h) + 6px + var(--safe-bottom));
+  }
+
+  .phone-topbar {
+    min-height: calc(40px + var(--safe-top));
+    padding: var(--safe-top) 14px 2px;
+  }
+
+  .home-panel {
+    padding: 2px 0 4px;
+  }
+
+  .home-centered-stage {
+    display: grid;
+    grid-template-columns: minmax(280px, 1.15fr) minmax(240px, 0.85fr);
+    grid-template-rows: auto 1fr;
+    align-items: center;
+    gap: 6px 14px;
+  }
+
+  .home-hero-header--centered {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .home-hero-title {
+    width: auto;
+    font-size: 1.28rem;
+  }
+
+  .home-hero-sub {
+    width: auto;
+    max-width: none;
+    font-size: 0.74rem;
+  }
+
+  .reciter-bio-carousel.is-phone-snap {
+    width: 100%;
+    margin-inline: 0;
+    padding: 2px 8px;
+    scroll-padding-inline: 8px;
+  }
+
+  .bio-card.phone-snap-card {
+    flex: 0 0 92%;
+    width: 92%;
+    max-width: none;
+    min-height: 112px;
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    align-items: center;
+    text-align: start;
+    gap: 12px;
+  }
+
+  .bio-card.phone-snap-card .bio-card-portrait-ring {
+    width: 58px;
+    height: 58px;
+  }
+
+  .bio-card.phone-snap-card .bio-card-titles {
+    text-align: start;
+    min-width: 0;
+  }
+
+  .bio-card.phone-snap-card .bio-card-text {
+    display: none;
+  }
+
+  .bio-card.phone-snap-card .bio-card-cta-pill {
+    min-height: 36px;
+    padding: 8px 14px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .phone-home-actions {
+    gap: 6px;
+  }
+
+  .phone-variant-strip {
+    display: none;
+  }
+
+  .phone-quick-cards {
+    gap: 6px;
+  }
+
+  .phone-quick-card {
+    min-height: 50px;
+    padding: 6px 12px;
+    border-radius: 14px;
+  }
+
+  .phone-quick-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .phone-mini-player {
+    border-radius: 14px;
+  }
+
+  .mob-nav-btn {
+    flex-direction: row;
+    min-height: 38px;
+    font-size: 11px;
+    gap: 6px;
+  }
+}

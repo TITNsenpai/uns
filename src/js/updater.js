@@ -4,7 +4,7 @@
  * HTTPS URLs belonging to https://github.com/TITNsenpai/uns/.
  */
 
-export const APP_VERSION = "2.3.0";
+export const APP_VERSION = "2.4.0";
 export const GITHUB_RELEASES_API =
   "https://api.github.com/repos/TITNsenpai/uns/releases/latest";
 export const GITHUB_RELEASES_PAGE =
@@ -61,21 +61,31 @@ export function selectPlatformDownloadUrl(release, platform = "web") {
     : GITHUB_RELEASES_PAGE;
   const assets = Array.isArray(release?.assets) ? release.assets : [];
 
-  if (platform === "android" || platform === "tv") {
-    const apk = assets.find(
+  const findAsset = (expectedName) =>
+    assets.find(
       (a) =>
         typeof a?.name === "string" &&
-        a.name.toLowerCase() === "uns-android-tv.apk" &&
+        a.name.toLowerCase() === expectedName &&
         isTrustedReleaseUrl(a.browser_download_url)
     );
+
+  if (platform === "mobile") {
+    const apk = findAsset("uns-android-mobile.apk") || findAsset("uns-android-tv.apk");
     if (apk) return apk.browser_download_url;
+  } else if (platform === "tablet") {
+    const apk = findAsset("uns-android-tablet.apk") || findAsset("uns-android-mobile.apk");
+    if (apk) return apk.browser_download_url;
+  } else if (platform === "tv") {
+    const apk = findAsset("uns-android-tv.apk");
+    if (apk) return apk.browser_download_url;
+  } else if (platform === "android") {
+    const apk = findAsset("uns-android-mobile.apk") || findAsset("uns-android-tv.apk");
+    if (apk) return apk.browser_download_url;
+  } else if (platform === "linux") {
+    const appImage = findAsset("uns-linux-x86_64.appimage") || findAsset("uns-linux-amd64.deb");
+    if (appImage) return appImage.browser_download_url;
   } else if (platform === "windows") {
-    const setup = assets.find(
-      (a) =>
-        typeof a?.name === "string" &&
-        a.name.toLowerCase() === "uns-setup-windows-x64.exe" &&
-        isTrustedReleaseUrl(a.browser_download_url)
-    );
+    const setup = findAsset("uns-setup-windows-x64.exe");
     if (setup) return setup.browser_download_url;
   }
   return safeReleaseUrl;

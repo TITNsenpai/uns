@@ -233,7 +233,7 @@
     /* Download Cards */
     .dl-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px;
     }
     .glass-card {
@@ -429,7 +429,7 @@
   <nav class="top-nav" aria-label="التنقل الرئيسي">
     <div class="brand">
       <img src="./assets/icon.png" alt="شعار أُنس" />
-      <span>أُنس | Uns (v2.3.0)</span>
+      <span>أُنس | Uns (v2.4.0)</span>
     </div>
     <div class="nav-links">
       <a href="#downloads">التحميل المباشر</a>
@@ -443,12 +443,12 @@
 
   <main class="container">
     <header class="hero">
-      <span class="hero-badge">إصدار v2.3.0 • مجاني ١٠٠٪ • بلا إعلانات • بلا تتبع</span>
+      <span class="hero-badge">إصدار v2.4.0 • نسخ منفصلة لكل منصة • مجاني ١٠٠٪ • بلا إعلانات</span>
       <h1>رفيق القرآن الهادئ — <span>أُنس</span></h1>
       <p>
         المصحف الشريف كاملًا بالرسم العثماني دون اتصال، تلاوات خاشعة لعشرات القراء مع التتبع كلمةً بكلمة،
-        وضع المصحف العتيق ثلاثي الأبعاد (3D)، مُدرّب الحفظ، خطة الختمة، مواقيت الصلاة، و١٢ صوت طبيعة حقيقيًا — الآن على
-        <strong>Windows</strong>، <strong>النسخة المحمولة Portable</strong>، <strong>Android للموبايل والتابلت</strong>، وشاشات <strong>Android TV</strong>.
+        وضع المصحف العتيق ثلاثي الأبعاد (3D)، مُدرّب الحفظ، خطة الختمة، مواقيت الصلاة، و١٢ صوت طبيعة حقيقيًا — بنسخ منفصلة مستقلة على
+        <strong>Windows</strong>، <strong>Linux (.AppImage / .deb)</strong>، <strong>Android للموبايل</strong>، <strong>Android للتابلت</strong>، وشاشات <strong>Android TV</strong>.
       </p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe" download>⬇ تحميل لـ Windows (412.95 MB)</a>
@@ -488,16 +488,28 @@
           <a class="btn" href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip" download>تحميل uns-portable.zip</a>
         </article>
 
-        <article class="glass-card glass-card--highlight">
-          <span class="dl-tag">Android 7+ &amp; Android TV</span>
-          <h3>تطبيق أندرويد — uns-android.apk</h3>
-          <p class="dl-meta">الحجم: <strong>66.68 MB</strong> • توقيع رقمي v2 + v3</p>
+        <article class="glass-card">
+          <span class="dl-tag">Linux Desktop (x86_64)</span>
+          <h3>نسخة لينكس — AppImage &amp; DEB</h3>
+          <p class="dl-meta">مبنية بـ <strong>Tauri v2 + WebKit2GTK 4.1</strong> • متوفرة عبر GitHub Actions عند إصدار <code>v2.4.0</code></p>
           <ul class="dl-list">
-            <li>حزمة موحدة للموبايل والتابلت (لمس وسحب) ولشاشات Android TV (بالريموت).</li>
-            <li>المصحف كامل أوفلاين (٦٠٤ صفحات) + المصحف 3D + 12 صوت طبيعة حقيقي.</li>
-            <li>بدون فيديوهات ثقيلة لتخفيف الحجم مع عرض الصور العالية الدقة لكل المشاهد.</li>
+            <li>ملف <code>Uns-Linux-x86_64.AppImage</code> يعمل مباشرة بدون تثبيت مع <code>chmod +x</code>.</li>
+            <li>ملف <code>Uns-Linux-amd64.deb</code> لـ Ubuntu / Debian عبر <code>sudo dpkg -i</code>.</li>
+            <li>واجهة سطح مكتب كاملة بدون إعدادات Windows الخاصة (Dynamic Island / SMTC).</li>
           </ul>
-          <a class="btn btn-teal" href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk" download>تحميل uns-android.apk</a>
+          <a class="btn" href="https://github.com/TITNsenpai/uns/tree/main/linux">عرض مشروع Linux</a>
+        </article>
+
+        <article class="glass-card glass-card--highlight">
+          <span class="dl-tag">Android المنفصلة (Mobile • Tablet • TV)</span>
+          <h3>٣ حزم APK مستقلة تمامًا</h3>
+          <p class="dl-meta">الحجم: <strong>~66.7 MB لكل نسخة</strong> • توقيع v2 + v3 • بدون تداخل</p>
+          <ul class="dl-list">
+            <li><strong>الموبايل:</strong> <code>Uns-Android-Mobile.apk</code> (<code>com.uns.quran.mobile</code>) — شريط سفلي ومصحف 3D بصفحة واحدة.</li>
+            <li><strong>التابلت:</strong> <code>Uns-Android-Tablet.apk</code> (<code>com.uns.quran.tablet</code>) — Split-Pane ومصحف 3D بصفحتين.</li>
+            <li><strong>التلفاز:</strong> <code>Uns-Android-TV.apk</code> (<code>com.uns.quran.tv</code>) — Leanback بالريموت فقط.</li>
+          </ul>
+          <a class="btn btn-teal" href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk" download>تحميل آخر APK منشور (v2.3.0)</a>
         </article>
       </div>
     </section>

@@ -1485,7 +1485,7 @@
             <div class="settings-row">
               <div>
                 <div>تحديثات أُنس (GitHub Releases)</div>
-                <div id="settings-update-status" class="brand-subtitle">الإصدار الحالي: v2.3.0 — التحقق التلقائي مفعّل</div>
+                <div id="settings-update-status" class="brand-subtitle">الإصدار الحالي: v2.4.0 — التحقق التلقائي مفعّل</div>
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
                 <button id="settings-download-update-btn" class="glass-pill glass-pill--cta hidden" type="button">تحميل التحديث</button>
@@ -1835,12 +1835,13 @@
             </p>
           </div>
           <div class="help-card">
-            <h3>المنصات المدعومة رسميًا</h3>
+            <h3>المنصات المدعومة رسميًا (كل منصة بحزمة منفصلة)</h3>
             <ul>
-              <li><strong>Windows Desktop (نسخة التثبيت المباشر uns-setup.exe):</strong> محرك عرض Direct3D11 + Direct2D مع Dynamic Island وشاشة كاملة وتنزيل السور محليًا.</li>
-              <li><strong>Windows Portable (uns-portable.zip):</strong> تعمل مباشرة من الفلاشة أو أي مجلد بدون تثبيت وتُحفظ بياناتها بجانب البرنامج.</li>
-              <li><strong>Android للموبايل والتابلت (uns-android.apk):</strong> واجهة مستجيبة تدعم اللمس، السحب لتقليب صفحات المصحف 3D، وشريط تنقل سفلي مريح.</li>
-              <li><strong>شاشات Android TV:</strong> واجهة بمسافات مريحة للعرض عن بُعد (10-Foot UI) تتحكم بها بالريموت (الأسهم + OK + Back + أزرار الوسائط) وتشغّل التلاوة أو إذاعة القاهرة بضغطة واحدة.</li>
+              <li><strong>Windows Desktop (<code>Uns-Setup-Windows-x64.exe</code> &amp; <code>Uns-Portable-Windows-x64.zip</code>):</strong> محرك عرض أصلي Direct3D11 + Direct2D مع Dynamic Island وشاشة كاملة وتنزيل السور محليًا.</li>
+              <li><strong>Linux Desktop (<code>Uns-Linux-x86_64.AppImage</code> &amp; <code>Uns-Linux-amd64.deb</code>):</strong> تطبيق سطح مكتب مستقل بـ Tauri v2 + WebKit2GTK 4.1 كامل الميزات والخلفيات الحية.</li>
+              <li><strong>Android للموبايل (<code>Uns-Android-Mobile.apk</code>):</strong> نسخة مستقلة مخصصة للهاتف (<code>com.uns.quran.mobile</code>) بشريط تنقل سفلي، مصغر تلاوة، ومصحف 3D بصفحة واحدة وسحب باللمس.</li>
+              <li><strong>Android للتابلت (<code>Uns-Android-Tablet.apk</code>):</strong> نسخة مستقلة مخصصة للشاشات المتوسطة والكبيرة (<code>com.uns.quran.tablet</code>) بوضع Split-Pane ومصحف 3D مفتوح بصفحتين.</li>
+              <li><strong>شاشات Android TV (<code>Uns-Android-TV.apk</code>):</strong> نسخة مستقلة تمامًا للتلفاز (<code>com.uns.quran.tv</code>) بواجهة 10-Foot Leanback وتحكم كامل بالريموت (D-Pad + OK + Back) وإذاعة القاهرة.</li>
             </ul>
           </div>
         </div>
@@ -1875,17 +1876,24 @@
             </ol>
           </div>
           <div class="help-card">
-            <h3>2) التثبيت على Android (موبايل وتابلت)</h3>
+            <h3>2) التثبيت على Linux</h3>
             <ol>
-              <li>حمّل ملف <strong>uns-android.apk</strong> على جهازك.</li>
-              <li>اسمح بالتثبيت من مصادر غير معروفة عند المطالبة واضغط «تثبيت».</li>
+              <li>حمّل <strong>Uns-Linux-x86_64.AppImage</strong>، ثم امنحه صلاحية التشغيل: <code>chmod +x Uns-Linux-x86_64.AppImage</code> وشغّله مباشرة.</li>
+              <li>أو على Ubuntu / Debian: حمّل <strong>Uns-Linux-amd64.deb</strong> وثبّته عبر <code>sudo dpkg -i Uns-Linux-amd64.deb</code>.</li>
             </ol>
           </div>
           <div class="help-card">
-            <h3>3) التثبيت على شاشة Android TV</h3>
+            <h3>3) التثبيت على Android (موبايل منفصل • تابلت منفصل)</h3>
             <ol>
-              <li>انقل <strong>uns-android.apk</strong> إلى الشاشة عبر تطبيق <code>Downloader</code> أو فلاشة USB أو أمر <code>adb install uns-android.apk</code>.</li>
-              <li>افتح التطبيق من قائمة التطبيقات على التلفاز: ستظهر الواجهة المخصصة للريموت تلقائيًا مع التركيز المضيء وتنقل الأسهم.</li>
+              <li>للهاتف: حمّل وثبّت <strong>Uns-Android-Mobile.apk</strong>.</li>
+              <li>للتابلت: حمّل وثبّت <strong>Uns-Android-Tablet.apk</strong> (يمكن تثبيتهما كلٌ على حدة بدون تضارب).</li>
+            </ol>
+          </div>
+          <div class="help-card">
+            <h3>4) التثبيت على شاشة Android TV</h3>
+            <ol>
+              <li>انقل <strong>Uns-Android-TV.apk</strong> إلى الشاشة عبر تطبيق <code>Downloader</code> أو فلاشة USB أو أمر <code>adb install Uns-Android-TV.apk</code>.</li>
+              <li>افتح التطبيق من قائمة التطبيقات على التلفاز: الواجهة مخصصة بالكامل للريموت مع التركيز المضيء وتنقل الأسهم.</li>
             </ol>
           </div>
           <div class="help-card">
@@ -1899,7 +1907,7 @@
         <div id="help-tab-faq" class="help-body hidden" data-help-panel="faq">
           <div class="help-card">
             <h3>ما اسم التطبيق الرسمي؟</h3>
-            <p><strong>أُنس | Uns</strong> — رفيق القرآن الهادئ (الإصدار v2.3.0)، بدون أي إعلانات أو اشتراكات.</p>
+            <p><strong>أُنس | Uns</strong> — رفيق القرآن الهادئ (الإصدار v2.4.0)، بدون أي إعلانات أو اشتراكات.</p>
           </div>
           <div class="help-card">
             <h3>بعض القراء لا يبدأ تشغيلهم أو تزامن الآيات متأخر، ماذا أفعل؟</h3>

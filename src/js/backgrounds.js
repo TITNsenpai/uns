@@ -511,12 +511,21 @@ export async function applyBackground(backgroundId, customPath, { lowRamMode = n
     typeof window !== "undefined"
       ? new URLSearchParams(window.location.search).get("platform")
       : null;
+  const targetFlag =
+    typeof window !== "undefined"
+      ? window.__UNS_TARGET__ || document.documentElement.dataset.appTarget || null
+      : null;
   const isAndroidNoVideoApk =
     typeof window !== "undefined" &&
     (window.location.hostname === "uns.local" ||
       window.__UNS_ANDROID_APP__ === true ||
       window.__UNS_ANDROID_TV__ === true ||
+      targetFlag === "mobile" ||
+      targetFlag === "tablet" ||
+      targetFlag === "tv" ||
       platformParam === "android" ||
+      platformParam === "mobile" ||
+      platformParam === "tablet" ||
       platformParam === "tv");
   const cleanId = normalizeBackgroundId(backgroundId);
   const preset = BUILTIN_BACKGROUNDS.find((bg) => bg.id === cleanId);

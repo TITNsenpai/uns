@@ -2,28 +2,29 @@
   "title": "uns",
   "repoLabel": "UNS // QURAN COMPANION",
   "repoUrl": "https://github.com/TITNsenpai/uns.git",
-  "subtitle": "Free, ad-free Quran companion · Windows, Android & Android TV (Liquid Glass + 3D Mushaf)",
-  "version": "v2.3.0 · MIT",
+  "subtitle": "Free, ad-free Quran companion · Separate builds for Win, Linux, Mobile, Tablet & TV",
+  "version": "v2.4.0 · MIT",
   "mark": "AD-FREE",
   "markIcon": "book",
   "outDir": "assets/readme",
-  "badges": ["v2.3.0", "MIT License", "440+ Reciters", "Offline Text", "Win + Android + TV"],
+  "badges": ["v2.4.0", "MIT License", "440+ Reciters", "Offline Text", "5 Separate Targets"],
   "actions": [
     { "id": "setup", "kicker": "WINDOWS", "label": "Setup (413 MB)", "icon": "windows", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe" },
     { "id": "portable", "kicker": "PORTABLE", "label": "ZIP (406 MB)", "icon": "zip", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip" },
-    { "id": "apk", "kicker": "ANDROID & TV", "label": "APK (67 MB)", "icon": "android", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk" },
+    { "id": "apk", "kicker": "ANDROID & TV", "label": "Separate APKs", "icon": "android", "url": "https://github.com/TITNsenpai/uns/releases/latest" },
     { "id": "guide", "kicker": "VERIFY", "label": "Guide & SHA256", "icon": "shield", "url": "https://github.com/TITNsenpai/uns/releases/tag/v2.3.0" }
   ],
   "pipeline": {
-    "header": "PLATFORM_GRAPH // ONE CODEBASE, FOUR FORM FACTORS",
+    "header": "PLATFORM_GRAPH // 5 ISOLATED TARGET BUILDS",
     "nodes": [
-      { "kicker": "01 CONTENT", "title": "Offline Core", "sub": "Uthmani + 12 Audio" },
-      { "kicker": "02 SYNC", "title": "VAD Engine", "sub": "40ms + Tajweed" },
-      { "kicker": "03 DESKTOP", "title": "Rust + D3D11", "sub": "Setup & Portable" },
-      { "kicker": "04 MOBILE/TV", "title": "Android APK", "sub": "Touch + D-Pad UI" }
+      { "kicker": "01 WINDOWS", "title": "Rust + D3D11", "sub": "Setup & Portable" },
+      { "kicker": "02 LINUX", "title": "Tauri v2", "sub": "AppImage & .deb" },
+      { "kicker": "03 MOBILE", "title": "Phone APK", "sub": "com.uns.quran.mobile" },
+      { "kicker": "04 TABLET", "title": "Tablet APK", "sub": "Split-Pane + 3D" },
+      { "kicker": "05 TV", "title": "Leanback APK", "sub": "10-Foot D-Pad UI" }
     ]
   },
-  "metricsHeader": "VERIFIED_SPECS // v2.3.0",
+  "metricsHeader": "VERIFIED_SPECS // v2.4.0",
   "metrics": [
     { "value": "440+", "label": "Reciters Available" },
     { "value": "12", "label": "Real Nature Sounds" },
@@ -38,5 +39,5 @@
     { "method": "BTC", "network": "Bitcoin", "details": "bc1pmzuefw2z5jx9xmmnu696tmtfr4nu9yvvedsvtasfd78wj35m3r8sg8f3ds" }
   ],
   "footerLeft": "MIT · Free & Ad-Free Forever · github.com/TITNsenpai/uns",
-  "footerRight": "v2.3.0 · Windows · Android · TV"
+  "footerRight": "v2.4.0 · Win · Linux · Mobile · Tablet · TV"
 }

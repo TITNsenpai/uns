@@ -16,15 +16,22 @@ Thumbs.db
 # Local build outputs & release packages
 Uns-Setup-Windows-x64.exe
 Uns-Portable-Windows-x64.zip
-Uns-Android-TV.apk
+Uns-Android-*.apk
+Uns-Linux-*
+dist-android/
+dist-linux/
+linux/dist/
+linux/src-tauri/target/
 SHA256SUMS.txt
 uns-setup.exe
 uns-portable.zip
 uns-android.apk
-uns-android.apk.idsig
+*.idsig
 
 # Android build & signing secrets
 android/build/
+android/build-debug/
+android/build-sh/
 android/uns-release.keystore
 *.keystore
 *.jks

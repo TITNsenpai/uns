@@ -4,29 +4,54 @@
  * and Mobile / Hardware Remote Bridge.
  */
 
-const TV_UA_RE = /Android TV|BRAVIA|AFT[A-Z]|MIBOX|GoogleTV|SHIELD|SmartTV/i;
+const TV_UA_RE = /Android TV|BRAVIA|AFT[A-Z]|MIBOX|GoogleTV|SHIELD|SmartTV|Leanback/i;
+
+export function getLockedAppTarget() {
+  if (typeof window === "undefined") return null;
+  const raw = window.__UNS_TARGET__ || document.documentElement.dataset.appTarget || null;
+  if (raw === "mobile" || raw === "tablet" || raw === "tv" || raw === "linux" || raw === "windows") {
+    return raw;
+  }
+  return null;
+}
 
 export function detectDeviceClass() {
   if (typeof window === "undefined") return "desktop";
+
+  // 1) Explicit standalone build target ALWAYS wins — zero runtime misclassification!
+  const locked = getLockedAppTarget();
+  if (locked === "mobile") return "phone";
+  if (locked === "tablet") return "tablet";
+  if (locked === "tv") return "tv";
+  if (locked === "linux" || locked === "windows") return "desktop";
+
+  // 2) Web / GitHub Pages fallback (never classify coarse tablets as TV!)
   const params = new URLSearchParams(window.location.search);
   const p = params.get("platform");
+  if (p === "mobile" || p === "phone") return "phone";
+  if (p === "tablet") return "tablet";
+  if (p === "tv") return "tv";
+  if (p === "linux" || p === "windows" || p === "desktop") return "desktop";
+
   const ua = navigator.userAgent || "";
   const coarse = Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
-
   const isTv =
     window.__UNS_ANDROID_TV__ === true ||
     document.documentElement.dataset.platform === "tv" ||
-    p === "tv" ||
-    (coarse && window.innerWidth >= 1200 && window.innerHeight >= 680) ||
     TV_UA_RE.test(ua);
 
   if (isTv) return "tv";
-  if (window.innerWidth <= 600) return "phone";
-  if (window.innerWidth > 600 && window.innerWidth < 1200) return "tablet";
+  // Keep rotated landscape phones (short height + coarse touch) in phone mode!
+  if (window.innerWidth <= 600 || (coarse && window.innerHeight <= 540 && window.innerWidth <= 960)) {
+    return "phone";
+  }
+  if (coarse || (window.innerWidth > 600 && window.innerWidth < 1200)) return "tablet";
   return "desktop";
 }
 
 export function detectPlatform() {
+  const locked = getLockedAppTarget();
+  if (locked) return locked;
   const dc = detectDeviceClass();
   return dc === "phone" ? "mobile" : dc;
 }
@@ -180,9 +205,18 @@ export function initTvAndMobileSupport(actions = {}) {
 
   const applyDeviceClass = () => {
     const deviceClass = detectDeviceClass();
+    const locked = getLockedAppTarget();
     const prev = document.documentElement.dataset.deviceClass;
     document.documentElement.dataset.deviceClass = deviceClass;
-    document.documentElement.dataset.platform = deviceClass === "phone" ? "mobile" : deviceClass;
+    document.documentElement.dataset.platform =
+      locked === "linux" || locked === "windows"
+        ? locked
+        : deviceClass === "phone"
+          ? "mobile"
+          : deviceClass;
+    if (locked === "linux") {
+      document.documentElement.dataset.os = "linux";
+    }
     if (prev !== deviceClass) {
       actions.onDeviceClassChange?.(deviceClass, prev);
     }

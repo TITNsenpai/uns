@@ -65,7 +65,7 @@ import {
 } from "./state.js";
 import { ReactiveAudioVisualizer } from "./visualizer.js";
 import { Mushaf3DController } from "./mushaf3d.js";
-import { detectDeviceClass, focusFirstInTvScope, initTvAndMobileSupport } from "./tv_remote.js";
+import { detectDeviceClass, focusFirstInTvScope, getLockedAppTarget, initTvAndMobileSupport } from "./tv_remote.js";
 import {
   APP_VERSION,
   checkForAppUpdate,
@@ -1028,7 +1028,12 @@ function renderPhoneSnapCarousel(wrap, distinct, targetIdx) {
   const activeCard = wrap.querySelector(".phone-snap-card.is-active");
   if (activeCard) {
     requestAnimationFrame(() => {
-      activeCard.scrollIntoView?.({ inline: "center", block: "nearest", behavior: "instant" });
+      const wrapRect = wrap.getBoundingClientRect();
+      const cardRect = activeCard.getBoundingClientRect();
+      const delta = (cardRect.left + cardRect.width / 2) - (wrapRect.left + wrapRect.width / 2);
+      if (Math.abs(delta) > 1) {
+        wrap.scrollBy({ left: delta, behavior: "instant" });
+      }
     });
   }
   if (els["bio-coverflow-counter"]) {
@@ -2393,8 +2398,19 @@ function renderUpdateUI(updateInfo, statusText = null) {
 }
 
 async function runAppUpdateCheck(force = false) {
+  const locked = getLockedAppTarget();
   const dc = detectDeviceClass();
-  const platform = dc === "tv" ? "tv" : dc === "phone" || dc === "tablet" || window.__UNS_ANDROID_APP__ ? "android" : "web";
+  const platform =
+    locked ||
+    (dc === "tv"
+      ? "tv"
+      : dc === "phone"
+        ? "mobile"
+        : dc === "tablet"
+          ? "tablet"
+          : window.__UNS_ANDROID_APP__
+            ? "mobile"
+            : "web");
   const settingsStatus = document.getElementById("settings-update-status");
   if (force && settingsStatus) {
     settingsStatus.textContent = "جاري التحقق من أحدث إصدار على GitHub...";
@@ -4469,9 +4485,27 @@ async function bootstrap() {
       });
     });
   }
+  const lockedTargetInit = getLockedAppTarget();
   const dcInit = detectDeviceClass();
-  if (!window.__TAURI__) {
+  const isAndroidBuild =
+    lockedTargetInit === "mobile" ||
+    lockedTargetInit === "tablet" ||
+    lockedTargetInit === "tv" ||
+    window.__UNS_ANDROID_APP__ === true ||
+    window.__UNS_ANDROID_TV__ === true;
+  if (!window.__TAURI__ || lockedTargetInit === "linux") {
     document.documentElement.classList.add("is-non-desktop-app");
+  }
+  if (isAndroidBuild) {
+    document.documentElement.classList.add("is-android-photo-only");
+    const bgTitleEl = document.querySelector("#settings-modal .settings-section-title");
+    if (bgTitleEl && bgTitleEl.textContent?.includes("فيديو")) {
+      bgTitleEl.textContent = "الخلفيات والصور عالية الدقة (٧ أقسام بدون علامات مائية)";
+    }
+    const uploadLbl = document.querySelector('label[for="custom-bg-input"] span');
+    if (uploadLbl) uploadLbl.textContent = "رفع صورة خلفية";
+    const uploadInput = document.getElementById("custom-bg-input");
+    if (uploadInput) uploadInput.setAttribute("accept", "image/jpeg,image/png,image/webp");
   }
   const isTouchOrTv =
     dcInit === "phone" ||

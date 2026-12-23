@@ -13,9 +13,9 @@
   <a href="https://github.com/TITNsenpai/uns/releases/tag/v2.3.0"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-guide-light.svg"><img src="assets/readme/action-guide-dark.svg" alt="Release v2.3.0 notes and SHA256SUMS" width="23%"></picture></a>
 </p>
 
-# Uns (أُنس) — v2.3.0
+# Uns (أُنس) — v2.4.0 (Separate Platform Builds)
 
-Free, open-source, **100% ad-free** Quran companion with an interactive **Liquid Glass UI** — running natively on **Windows (Setup & Portable)**, **Android Phone & Tablet**, and **Android TV** (10-Foot UI with D-Pad remote navigation).
+Free, open-source, **100% ad-free** Quran companion with an interactive **Liquid Glass UI** — now shipped with **dedicated, isolated builds for every platform** (zero cross-platform CSS/layout collisions): **Windows Desktop (Setup & Portable)**, **Linux Desktop (AppImage & DEB via Tauri v2)**, **Android Phone**, **Android Tablet**, and **Android TV**.
 
 <p align="center">
   <img src="docs/screenshots/windows-home.png" alt="Uns Windows desktop home interface with Liquid Glass" width="900" />
@@ -29,12 +29,18 @@ Free, open-source, **100% ad-free** Quran companion with an interactive **Liquid
   <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/metrics-light.svg"><img src="assets/readme/metrics-dark.svg" alt="Uns verified metrics: 440+ reciters, 12 real ambience recordings, 136 watermark-free backgrounds, 0 ads" width="100%"></picture>
 </p>
 
-## Quick Download (v2.3.0)
+## Downloads & Separate Platform Packages
 
-- **Windows 10/11 Setup (`Uns-Setup-Windows-x64.exe` — 412.95 MB):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe) — auto-launches after install and preserves user data on upgrade.
-- **Windows Portable (`Uns-Portable-Windows-x64.zip` — 405.69 MB):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip) — runs directly with no installation via `portable.flag`.
-- **Android & Android TV (`Uns-Android-TV.apk` — 66.70 MB):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk) — unified APK for phones, tablets, and Android TV (`D-Pad` remote).
-- **Checksums & Visual Guide:** [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/SHA256SUMS.txt) • [Release `v2.3.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.3.0) • [`docs/index.html`](docs/index.html).
+> **Latest published binaries (`v2.3.0`):** Direct links below are live. **Source `v2.4.0`** splits every platform into its own isolated package and adds Linux Desktop (`.AppImage` / `.deb`) via GitHub Actions:
+
+- **Windows 10/11 Setup (`Uns-Setup-Windows-x64.exe` — 412.95 MB):** [Download v2.3.0](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe)
+- **Windows Portable (`Uns-Portable-Windows-x64.zip` — 405.69 MB):** [Download v2.3.0](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip)
+- **Linux Desktop (`v2.4.0` — `linux/` via Tauri v2 + WebKit2GTK 4.1):** `Uns-Linux-x86_64.AppImage` & `Uns-Linux-amd64.deb` built automatically on `ubuntu-22.04` in GitHub Actions.
+- **Separate Android APKs (`v2.4.0`):**
+  - `Uns-Android-Mobile.apk` (`com.uns.quran.mobile`) — dedicated phone UI, bottom nav, single-leaf 3D Mushaf.
+  - `Uns-Android-Tablet.apk` (`com.uns.quran.tablet`) — dedicated tablet UI, split-pane reader, two-page 3D Mushaf spread.
+  - `Uns-Android-TV.apk` (`com.uns.quran.tv`) — dedicated 10-Foot Leanback TV UI, D-Pad only. *(Previous [v2.3.0 APK](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk) remains available)*
+- **Checksums, Visual Guide & Real-Device Testing:** [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/SHA256SUMS.txt) • [Release `v2.3.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.3.0) • [`docs/index.html`](docs/index.html) • [`docs/TESTING.md`](docs/TESTING.md).
 
 ## Platform Preview
 
@@ -99,11 +105,24 @@ cd ..
 .\installer\src-tauri\target\release\uns-setup.exe --pack .\uns-setup.exe .\src-tauri\target\release\uns.exe .\src
 ```
 
-### Android & Android TV APK
+### Android (3 Separate APKs: Mobile / Tablet / TV)
 ```powershell
+# Debug-signed test builds
+.\android\build_all_apks.ps1 -DebugSign
+
+# Official release-signed builds
 $env:UNS_KEYSTORE_PASS = "<your-keystore-password>"
-.\android\build_apk.ps1
+.\android\build_all_apks.ps1
 ```
+
+### Linux Desktop (Tauri v2 + WebKit2GTK 4.1)
+```bash
+node linux/prepare_dist.mjs
+cd linux && ../node_modules/.bin/tauri build --bundles deb,appimage
+```
+
+### Real-Device Testing (`callstack/agent-device`)
+See [`docs/TESTING.md`](docs/TESTING.md) for testing each separate APK on real phones, tablets, and Android TV via `adb` and `agent-device`.
 
 ## Repository Structure
 
