@@ -61,6 +61,16 @@ pub enum ActiveModal {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ScrollArea {
+    Sidebar,
+    Khatma,
+    Reciters,
+    Help,
+    Reader,
+    Settings,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TextFocus {
     None,
     SidebarSearch,
@@ -235,7 +245,16 @@ pub enum HitId {
     // Ambient lock & Help guide
     CloseAmbientLock,
     OpenHelpGuide,
+    OpenHelpSupport,
     HelpTabSelect(u8),
+    CopySupport(u8),
+    OpenSupportLink,
+    Scrollbar(ScrollArea),
+    // Auto-update notifications
+    UpdateDownload,
+    UpdateOpenNotes,
+    UpdateDismiss,
+    SettingsCheckUpdates,
     // 3D Vintage Mushaf
     Mushaf3dPrevPage,
     Mushaf3dNextPage,
@@ -405,6 +424,9 @@ pub struct AppUiState {
     pub prayer_selected_idx: usize,
     pub prayer_last_refresh: Instant,
     pub autostart_enabled: bool,
+    pub available_update: Option<crate::updater::UpdateInfo>,
+    pub update_checking: bool,
+    pub update_status_msg: Option<String>,
 
     // Interactive feedback, water wavefield & magnetic physics
     pub pointer_dip: [f32; 2],
@@ -572,6 +594,9 @@ impl AppUiState {
             prayer_selected_idx,
             prayer_last_refresh: Instant::now(),
             autostart_enabled,
+            available_update: None,
+            update_checking: false,
+            update_status_msg: None,
 
             pointer_dip: [600.0, 380.0],
             smooth_pointer_dip: [600.0, 380.0],

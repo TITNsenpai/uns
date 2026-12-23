@@ -66,6 +66,13 @@ import {
 import { ReactiveAudioVisualizer } from "./visualizer.js";
 import { Mushaf3DController } from "./mushaf3d.js";
 import { detectDeviceClass, focusFirstInTvScope, initTvAndMobileSupport } from "./tv_remote.js";
+import {
+  APP_VERSION,
+  checkForAppUpdate,
+  clearDismissedUpdate,
+  dismissUpdateVersion,
+  isUpdateDismissed,
+} from "./updater.js";
 
 const invoke = window.__TAURI__?.core?.invoke;
 const SLEEP_OPTIONS = [0, 15, 30, 45, 60];
@@ -439,7 +446,7 @@ const STAGE_TITLES = {
 };
 
 const PHONE_VIEW_TITLES = {
-  home: "أُنس",
+  home: "الرئيسية",
   reader: "المصحف",
   mushaf3d: "المصحف الشريف",
   khatma: "خطة الختمة",
@@ -647,6 +654,7 @@ function switchWorkspaceMode(mode) {
     setZenMode(false);
   }
   activeWorkspaceMode = mode;
+  document.body.dataset.activeView = mode;
   if (els["app-shell"]) {
     els["app-shell"].dataset.activeView = mode;
   }
@@ -2343,6 +2351,99 @@ async function openTafsirForAyah(surahNum, ayah) {
   els["tafsir-body"].textContent = found?.t || "التفسير غير متوفر لهذه الآية.";
 }
 
+let latestAvailableUpdate = null;
+
+function openExternalReleaseUrl(url) {
+  if (!url || !url.startsWith("https://github.com/TITNsenpai/uns/")) return;
+  const isAndroidHost =
+    window.location.hostname === "uns.local" ||
+    window.__UNS_ANDROID_APP__ === true ||
+    window.__UNS_ANDROID_TV__ === true;
+  if (isAndroidHost) {
+    window.location.href = url;
+  } else {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}
+
+function renderUpdateUI(updateInfo, statusText = null) {
+  latestAvailableUpdate = updateInfo || null;
+  const banner = document.getElementById("app-update-banner");
+  const bannerText = document.getElementById("update-banner-text");
+  const settingsStatus = document.getElementById("settings-update-status");
+  const settingsDlBtn = document.getElementById("settings-download-update-btn");
+
+  if (updateInfo) {
+    const showBanner = !isUpdateDismissed(updateInfo.version);
+    banner?.classList.toggle("hidden", !showBanner);
+    if (bannerText) {
+      bannerText.textContent = `تحديث جديد متاح • أُنس ${updateInfo.tagName}`;
+    }
+    if (settingsStatus) {
+      settingsStatus.textContent = `متاح الآن ${updateInfo.tagName} — ${updateInfo.notesSummary}`;
+    }
+    settingsDlBtn?.classList.remove("hidden");
+  } else {
+    banner?.classList.add("hidden");
+    settingsDlBtn?.classList.add("hidden");
+    if (settingsStatus && statusText) {
+      settingsStatus.textContent = statusText;
+    }
+  }
+}
+
+async function runAppUpdateCheck(force = false) {
+  const dc = detectDeviceClass();
+  const platform = dc === "tv" ? "tv" : dc === "phone" || dc === "tablet" || window.__UNS_ANDROID_APP__ ? "android" : "web";
+  const settingsStatus = document.getElementById("settings-update-status");
+  if (force && settingsStatus) {
+    settingsStatus.textContent = "جاري التحقق من أحدث إصدار على GitHub...";
+  }
+  const res = await checkForAppUpdate({ force, platform });
+  if (res.ok && res.update) {
+    if (force) clearDismissedUpdate();
+    renderUpdateUI(res.update);
+    if (force) showToast(`يتوفر تحديث جديد لأُنس (${res.update.tagName})`);
+  } else if (res.ok) {
+    renderUpdateUI(null, `أنت على أحدث إصدار (v${APP_VERSION}) ✓`);
+    if (force) showToast("أنت على أحدث إصدار من أُنس ✓");
+  } else if (force) {
+    renderUpdateUI(null, "تعذر التحقق — تأكد من اتصال الإنترنت");
+    showToast("تعذر التحقق من التحديثات — تأكد من الاتصال بالإنترنت");
+  }
+}
+
+function updateMediaSessionMetadata(title, artist, artworkUrl) {
+  if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: title || "أُنس",
+      artist: artist || "القرآن الكريم",
+      album: "أُنس | Uns",
+      artwork: artworkUrl ? [{ src: artworkUrl, sizes: "512x512", type: "image/jpeg" }] : [],
+    });
+  } catch {
+    // ignore WebView metadata limitations
+  }
+}
+
+function bindMediaSessionHandlers() {
+  if (!("mediaSession" in navigator)) return;
+  const safeSet = (action, fn) => {
+    try {
+      navigator.mediaSession.setActionHandler(action, fn);
+    } catch {
+      // unsupported action on platform
+    }
+  };
+  safeSet("play", () => { if (player?.audio?.paused) player.togglePlayPause(); });
+  safeSet("pause", () => { if (radio?.active) radio.stop(); else if (!player?.audio?.paused) player.togglePlayPause(); });
+  safeSet("previoustrack", () => { const c = getState().last_surah || 1; selectSurah(c > 1 ? c - 1 : 114, true); });
+  safeSet("nexttrack", () => { const c = getState().last_surah || 1; selectSurah(c < 114 ? c + 1 : 1, true); });
+  safeSet("seekbackward", () => { if (player?.audio) player.audio.currentTime = Math.max(0, player.audio.currentTime - 10); });
+  safeSet("seekforward", () => { if (player?.audio && Number.isFinite(player.audio.duration)) player.audio.currentTime = Math.min(player.audio.duration, player.audio.currentTime + 10); });
+}
+
 function renderPlayerMetadata() {
   const state = getState();
   const reciter = getReciterById(state.last_reciter_id);
@@ -2368,6 +2469,7 @@ function renderPlayerMetadata() {
     els["seek-slider"].value = "100";
     els["player-card"].classList.add("is-radio-mode");
     updatePhonePlayerSync();
+    updateMediaSessionMetadata("إذاعة القرآن الكريم — القاهرة", "بث مباشر على الهواء", prof.avatarUrl);
     renderTvNowPlaying();
     renderTvHomeShelves();
     return;
@@ -2390,6 +2492,7 @@ function renderPlayerMetadata() {
   renderReciterStylesBar(reciter);
   renderHomePanel();
   updatePhonePlayerSync();
+  updateMediaSessionMetadata(surah?.name || "القرآن الكريم", reciter?.name || "أُنس", prof.avatarUrl);
   renderTvNowPlaying();
   updateCacheButtonState();
   updateRepeatButtonState();
@@ -3379,6 +3482,22 @@ function bindUIEvents() {
   });
   els["phone-act-radio"]?.addEventListener("click", () => els["radio-toggle-btn"]?.click());
   els["phone-act-download"]?.addEventListener("click", () => {
+    if (!window.__TAURI__) {
+      const st = getState();
+      const rec = getReciterById(st.last_reciter_id);
+      const surahUrl = player?.currentUrl || rec?.surahUrls?.[st.last_surah] || "";
+      if (surahUrl && surahUrl.startsWith("https://")) {
+        const a = document.createElement("a");
+        a.href = surahUrl;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.click();
+        showToast("جاري بدء تحميل السورة...");
+      } else {
+        showToast("ابدأ تشغيل السورة أولًا لتحميلها");
+      }
+      return;
+    }
     closePhoneNowPlaying();
     openDockPopover("download");
   });
@@ -4350,11 +4469,24 @@ async function bootstrap() {
       });
     });
   }
-  applyFontScale(state.font_scale || 1.0);
-  if (!getWebGLGlassEngine()?.gl) {
-    initLiquidGlassEngine();
+  const dcInit = detectDeviceClass();
+  if (!window.__TAURI__) {
+    document.documentElement.classList.add("is-non-desktop-app");
   }
-  initInteractiveGlassPhysics();
+  const isTouchOrTv =
+    dcInit === "phone" ||
+    dcInit === "tv" ||
+    Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+  applyFontScale(state.font_scale || 1.0);
+  if (isTouchOrTv) {
+    getWebGLGlassEngine()?.setPreferences?.({ lowRamMode: true });
+    document.documentElement.classList.add("mobile-perf-mode");
+  } else {
+    if (!getWebGLGlassEngine()?.gl) {
+      initLiquidGlassEngine();
+    }
+    initInteractiveGlassPhysics();
+  }
 
   surahs = await loadQuranData();
   readerSurah = state.last_surah || 1;
@@ -4719,6 +4851,87 @@ async function bootstrap() {
     openHelpModal(helpTabQuery);
   }
 
+  // Bind cross-platform GitHub Release update UI & Android MediaSession controls
+  document.getElementById("update-banner-download-btn")?.addEventListener("click", () => {
+    if (latestAvailableUpdate?.downloadUrl) {
+      openExternalReleaseUrl(latestAvailableUpdate.downloadUrl);
+    }
+  });
+  document.getElementById("update-banner-notes-btn")?.addEventListener("click", () => {
+    if (latestAvailableUpdate?.releaseUrl) {
+      openExternalReleaseUrl(latestAvailableUpdate.releaseUrl);
+    }
+  });
+  document.getElementById("update-banner-close-btn")?.addEventListener("click", () => {
+    if (latestAvailableUpdate?.version) {
+      dismissUpdateVersion(latestAvailableUpdate.version);
+    }
+    document.getElementById("app-update-banner")?.classList.add("hidden");
+  });
+  document.getElementById("settings-check-update-btn")?.addEventListener("click", () => {
+    runAppUpdateCheck(true);
+  });
+  document.getElementById("settings-download-update-btn")?.addEventListener("click", () => {
+    if (latestAvailableUpdate?.downloadUrl) {
+      openExternalReleaseUrl(latestAvailableUpdate.downloadUrl);
+    }
+  });
+  document.getElementById("settings-open-support-btn")?.addEventListener("click", () => {
+    closeSettingsModal();
+    openHelpModal("support");
+  });
+  const copyTextSafe = async (txt) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(txt);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return Boolean(ok);
+    } catch {
+      return false;
+    }
+  };
+  document.querySelectorAll("[data-copy-text]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const val = btn.dataset.copyText || "";
+      if (!val) return;
+      const ok = await copyTextSafe(val);
+      showToast(ok ? (btn.dataset.copyToast || "تم النسخ ✓") : "تعذر النسخ — حدد النص يدويًا");
+    });
+  });
+  document.querySelectorAll("[data-open-support-url]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const url = btn.dataset.openSupportUrl || "";
+      if (url !== "https://ipn.eg/S/titn.mw1/instapay/261qia") return;
+      const isAndroidHost =
+        window.location.hostname === "uns.local" ||
+        window.__UNS_ANDROID_APP__ === true ||
+        window.__UNS_ANDROID_TV__ === true;
+      if (isAndroidHost) {
+        window.location.href = url;
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+    });
+  });
+  bindMediaSessionHandlers();
+
+  if (dcInit === "tablet") {
+    els["app-shell"]?.classList.remove("drawer-open");
+    els["toggle-sidebar-btn"]?.classList.remove("active");
+  }
+
   // Hydrate full remote reciter catalog & active track without blocking UI interaction
   await loadFullRecitersCatalog();
   if (typeof recitersMod.normalizeLegacyReciterId === "function") {
@@ -4730,6 +4943,9 @@ async function bootstrap() {
   const reciter = getReciterById(getState().last_reciter_id);
   renderPlayerMetadata();
   await player.loadTrack(reciter, getState().last_surah, false, getState().last_position_secs || 0);
+  setTimeout(() => {
+    runAppUpdateCheck(false);
+  }, 2500);
 }
 
 document.addEventListener("DOMContentLoaded", () => {

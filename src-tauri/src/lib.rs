@@ -5,6 +5,7 @@ pub mod gpu;
 pub mod notch_win;
 pub mod storage;
 pub mod ui;
+pub mod updater;
 pub(crate) mod verify_screenshots;
 
 use crate::audio::ambient_sfx::{NativeAmbientAndSfx, SfxKind, AMBIENT_TRACKS};
@@ -296,6 +297,13 @@ pub fn run() {
 
     // Kick off initial background catalog load (`load_current_surah` starts sync fetch below)
     spawn_catalog_fetch(&rt, state.data_dir.clone(), bg_tx.clone());
+    if verify_dir.is_none() {
+        let is_portable = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.join("portable.flag").exists()))
+            .unwrap_or(false);
+        updater::spawn_update_check(&rt, state.data_dir.clone(), is_portable, false, bg_tx.clone());
+    }
 
     let video = VideoBgDecoder::new();
     apply_background_source(&mut state, &mut gpu, &video);
@@ -906,6 +914,37 @@ impl AppHost {
                         self.state.downloads.states.insert(k, prog);
                     }
                 }
+                BackgroundEvent::UpdateCheckResult { manual, result } => {
+                    self.state.update_checking = false;
+                    match result {
+                        Ok(Some(info)) => {
+                            let tag = info.tag_name.clone();
+                            let ver = info.version.clone();
+                            self.state.available_update = Some(info);
+                            self.state.update_status_msg = Some(format!("تحديث جديد متاح: الإصدار {tag}"));
+                            if manual {
+                                if self.state.persisted.dismissed_update_version.as_deref() == Some(ver.as_str()) {
+                                    self.state.persisted.dismissed_update_version = None;
+                                    self.state.mark_dirty();
+                                }
+                                self.state.show_toast(format!("يتوفر تحديث جديد لأُنس ({tag})"));
+                            }
+                        }
+                        Ok(None) => {
+                            self.state.available_update = None;
+                            self.state.update_status_msg = Some("أنت على أحدث إصدار من أُنس ✓".into());
+                            if manual {
+                                self.state.show_toast("أنت على أحدث إصدار من أُنس ✓");
+                            }
+                        }
+                        Err(_) => {
+                            if manual {
+                                self.state.update_status_msg = Some("تعذر التحقق — تأكد من اتصال الإنترنت".into());
+                                self.state.show_toast("تعذر التحقق من التحديثات — تأكد من الاتصال بالإنترنت");
+                            }
+                        }
+                    }
+                }
                 BackgroundEvent::Toast(msg) => self.state.show_toast(msg),
             }
         }
@@ -988,26 +1027,36 @@ impl AppHost {
 
         // 4. Video Backdrop frame upload (only runs when video playing & not Low-RAM & not minimized)
         if self.video.take_decode_failed(&mut self.video_failed_seen) {
-            self.advance_auto_rotate_background(true);
+            if self.state.persisted.background_id == "custom" {
+                self.video.set_source(None);
+                self.state.persisted.background_id = "space_jwst_nebula".into();
+                self.state.bg_needs_reload = true;
+                self.state.mark_dirty();
+                self.state.show_toast("تعذر تشغيل الفيديو المخصص — جرّب صيغة MP4 (H.264) أو صورة");
+            } else {
+                self.advance_auto_rotate_background(true);
+            }
             active_anim = true;
         }
         if self.state.bg_needs_reload {
-            self.video_frame_seq = 0;
             self.gpu.set_bg_key_raw("__bg_reloading__");
             apply_background_source(&mut self.state, &mut self.gpu, &self.video);
+            self.video_frame_seq = self.video.frame_seq.load(std::sync::atomic::Ordering::Relaxed);
             self.state.bg_needs_reload = false;
             active_anim = true;
         }
         let minimized = unsafe { windows::Win32::UI::WindowsAndMessaging::IsIconic(self.main_hwnd).as_bool() };
         self.video.set_paused(minimized || self.state.persisted.low_ram_mode);
-        let gpu_ref = &mut self.gpu;
-        self.video.read_latest_if_newer(&mut self.video_frame_seq, |w, h, bgra| {
-            gpu_ref.upload_bg_rgba(w, h, bgra);
-            gpu_ref.set_bg_key_raw("__video_live__");
-            active_anim = true;
-        });
-        if self.video.is_playing.load(std::sync::atomic::Ordering::Relaxed) && !self.state.persisted.low_ram_mode {
-            active_anim = true;
+        if self.video.has_source() && !self.state.persisted.low_ram_mode {
+            let gpu_ref = &mut self.gpu;
+            self.video.read_latest_if_newer(&mut self.video_frame_seq, |w, h, bgra| {
+                gpu_ref.upload_bg_rgba(w, h, bgra);
+                gpu_ref.set_bg_key_raw("__video_live__");
+                active_anim = true;
+            });
+            if self.video.is_playing.load(std::sync::atomic::Ordering::Relaxed) {
+                active_anim = true;
+            }
         }
 
         // 5. Auto-rotate background (now reliably cycles both videos & photos cleanly!)
@@ -1247,6 +1296,7 @@ impl AppHost {
                         | HitId::SettingsFontSlider
                         | HitId::SettingsSyncOffsetSlider
                         | HitId::SettingsSfxVolumeSlider
+                        | HitId::Scrollbar(_)
                 ) {
                     self.slider_rects.push((hz.id.clone(), hz.x, hz.y, hz.w, hz.h));
                 }
@@ -1448,6 +1498,36 @@ impl AppHost {
                 self.amb_sfx.sfx_volume = norm;
                 self.state.mark_dirty();
             }
+            HitId::Scrollbar(area) => {
+                let max_scroll = match area {
+                    crate::ui::state_ui::ScrollArea::Sidebar => self.state.sidebar_max_scroll,
+                    crate::ui::state_ui::ScrollArea::Khatma => self.state.khatma_max_scroll,
+                    crate::ui::state_ui::ScrollArea::Reciters => self.state.reciters_max_scroll,
+                    crate::ui::state_ui::ScrollArea::Help => self.state.help_max_scroll,
+                    crate::ui::state_ui::ScrollArea::Reader => self.state.reader_max_scroll,
+                    crate::ui::state_ui::ScrollArea::Settings => self.state.settings_max_scroll,
+                };
+                if max_scroll > 0.0 {
+                    let ratio = (sh / (sh + max_scroll)).clamp(0.12, 0.86);
+                    let th = (sh * ratio).max(28.0).min(sh);
+                    let travel = (sh - th).max(1.0);
+                    let frac = ((y - sy - th * 0.5) / travel).clamp(0.0, 1.0);
+                    let target = frac * max_scroll;
+                    match area {
+                        crate::ui::state_ui::ScrollArea::Sidebar => self.state.sidebar_scroll_y = target,
+                        crate::ui::state_ui::ScrollArea::Khatma => self.state.khatma_scroll_y = target,
+                        crate::ui::state_ui::ScrollArea::Reciters => self.state.reciters_scroll_y = target,
+                        crate::ui::state_ui::ScrollArea::Help => self.state.help_scroll_y = target,
+                        crate::ui::state_ui::ScrollArea::Reader => {
+                            self.state.reader_scroll_y = target;
+                            if self.state.is_playing {
+                                self.state.reader_detached = true;
+                            }
+                        }
+                        crate::ui::state_ui::ScrollArea::Settings => self.state.settings_scroll_y = target,
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -1493,6 +1573,7 @@ impl AppHost {
                 | HitId::SettingsFontSlider
                 | HitId::SettingsSyncOffsetSlider
                 | HitId::SettingsSfxVolumeSlider
+                | HitId::Scrollbar(_)
         ) {
             if matches!(hit.id, HitId::NotchSeekSlider) {
                 if let Some(n) = self.notch.as_ref() {
@@ -2051,15 +2132,42 @@ impl AppHost {
             HitId::SettingsUploadCustomBg => {
                 if let Some(src_path) = pick_media_file_dialog(self.main_hwnd) {
                     let ext = src_path.extension().and_then(|s| s.to_str()).unwrap_or("jpg").to_ascii_lowercase();
+                    let is_vid = ext == "mp4" || ext == "webm";
                     let bg_dir = self.state.data_dir.join("backgrounds");
                     let _ = std::fs::create_dir_all(&bg_dir);
-                    let dst = bg_dir.join(format!("custom.{ext}"));
-                    if std::fs::copy(&src_path, &dst).is_ok() {
-                        self.state.persisted.custom_background_path = Some(dst.to_string_lossy().into_owned());
-                        self.state.persisted.background_id = "custom".into();
-                        self.state.bg_needs_reload = true;
-                        self.state.mark_dirty();
-                        self.state.show_toast("تم تعيين الخلفية المخصصة ✓");
+                    // Release any lock on a previous custom video before copying/cleaning up
+                    self.video.set_source(None);
+                    let stamp = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis())
+                        .unwrap_or(0);
+                    let dst = bg_dir.join(format!("custom_{stamp}.{ext}"));
+                    match std::fs::copy(&src_path, &dst) {
+                        Ok(_) => {
+                            if let Ok(entries) = std::fs::read_dir(&bg_dir) {
+                                for e in entries.flatten() {
+                                    let p = e.path();
+                                    if p != dst {
+                                        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                                        if name.starts_with("custom.") || name.starts_with("custom_") {
+                                            let _ = std::fs::remove_file(&p);
+                                        }
+                                    }
+                                }
+                            }
+                            self.state.persisted.custom_background_path = Some(dst.to_string_lossy().into_owned());
+                            self.state.persisted.background_id = "custom".into();
+                            self.state.bg_needs_reload = true;
+                            self.state.mark_dirty();
+                            if is_vid && self.state.persisted.low_ram_mode {
+                                self.state.show_toast("تم حفظ الفيديو — أوقف وضع توفير الرامات لتشغيله");
+                            } else {
+                                self.state.show_toast("تم تعيين الخلفية المخصصة ✓");
+                            }
+                        }
+                        Err(_) => {
+                            self.state.show_toast("تعذر نسخ الملف المحدد — تأكد من الصلاحيات والمساحة");
+                        }
                     }
                 }
             }
@@ -2097,10 +2205,14 @@ impl AppHost {
                 self.amb_sfx.play_sfx(SfxKind::Tap, playing);
             }
             HitId::SettingsBgPreset(bg_id) => {
+                let preset = find_background(&bg_id);
                 self.state.persisted.background_id = bg_id;
                 self.auto_rotate_last = Instant::now();
                 self.state.bg_needs_reload = true;
                 self.state.mark_dirty();
+                if preset.kind == BgKind::Video && self.state.persisted.low_ram_mode {
+                    self.state.show_toast("وضع توفير الرامات مفعّل — ستُعرض صورة المشهد بدل الفيديو");
+                }
             }
             HitId::SettingsThemeSwatch(tid) => {
                 self.state.persisted.ui_theme = tid.clone();
@@ -2295,9 +2407,87 @@ impl AppHost {
                 self.state.help_scroll_y = 0.0;
                 self.amb_sfx.play_sfx(SfxKind::Open, playing);
             }
-            HitId::HelpTabSelect(idx) => {
-                self.state.help_tab = idx.min(3);
+            HitId::OpenHelpSupport => {
+                self.state.active_modal = ActiveModal::HelpGuide;
+                self.state.active_popover = DockPopover::None;
+                self.state.help_tab = 4;
                 self.state.help_scroll_y = 0.0;
+                self.amb_sfx.play_sfx(SfxKind::Open, playing);
+            }
+            HitId::HelpTabSelect(idx) => {
+                self.state.help_tab = idx.min(4);
+                self.state.help_scroll_y = 0.0;
+                self.amb_sfx.play_sfx(SfxKind::Tap, playing);
+            }
+            HitId::CopySupport(idx) => {
+                let entry: Option<(&str, &str)> = match idx {
+                    0 => Some(("01023662469", "تم نسخ رقم فودافون كاش ✓")),
+                    1 => Some((updater::INSTAPAY_SUPPORT_URL, "تم نسخ رابط InstaPay ✓")),
+                    2 => Some(("0xc06a83bdc96a836441de5bd10a61937e120c2e6e", "تم نسخ عنوان USDT (BEP20) ✓")),
+                    3 => Some(("0xc06a83bdc96a836441de5bd10a61937e120c2e6e", "تم نسخ عنوان ETH ✓")),
+                    4 => Some(("bc1pmzuefw2z5jx9xmmnu696tmtfr4nu9yvvedsvtasfd78wj35m3r8sg8f3ds", "تم نسخ عنوان BTC ✓")),
+                    _ => None,
+                };
+                if let Some((val, msg)) = entry {
+                    if updater::copy_text_to_clipboard(val) {
+                        self.state.show_toast(msg);
+                    } else {
+                        self.state.show_toast("تعذر النسخ إلى الحافظة");
+                    }
+                }
+                self.amb_sfx.play_sfx(SfxKind::Tap, playing);
+            }
+            HitId::OpenSupportLink => {
+                if updater::open_support_url() {
+                    self.state.show_toast("جاري فتح رابط InstaPay...");
+                } else {
+                    self.state.show_toast("تعذر فتح الرابط");
+                }
+                self.amb_sfx.play_sfx(SfxKind::Tap, playing);
+            }
+            HitId::UpdateDownload => {
+                if let Some(ref info) = self.state.available_update {
+                    if updater::open_url_in_browser(&info.download_url) {
+                        self.state.show_toast("جاري فتح رابط تحميل التحديث...");
+                    } else {
+                        self.state.show_toast("تعذر فتح رابط التحميل");
+                    }
+                }
+                self.amb_sfx.play_sfx(SfxKind::Tap, playing);
+            }
+            HitId::UpdateOpenNotes => {
+                if let Some(ref info) = self.state.available_update {
+                    if updater::open_url_in_browser(&info.release_url) {
+                        self.state.show_toast("جاري فتح صفحة الإصدار على GitHub...");
+                    }
+                }
+                self.amb_sfx.play_sfx(SfxKind::Tap, playing);
+            }
+            HitId::UpdateDismiss => {
+                if let Some(ref info) = self.state.available_update {
+                    self.state.persisted.dismissed_update_version = Some(info.version.clone());
+                    self.state.mark_dirty();
+                }
+                self.amb_sfx.play_sfx(SfxKind::Close, playing);
+            }
+            HitId::SettingsCheckUpdates => {
+                if !self.state.update_checking {
+                    if let Some(ref rt) = self.rt {
+                        self.state.update_checking = true;
+                        self.state.update_status_msg = Some("جاري التحقق من أحدث إصدار على GitHub...".into());
+                        let is_portable = std::env::current_exe()
+                            .ok()
+                            .and_then(|p| p.parent().map(|d| d.join("portable.flag").exists()))
+                            .unwrap_or(false);
+                        updater::spawn_update_check(
+                            rt,
+                            self.state.data_dir.clone(),
+                            is_portable,
+                            true,
+                            self.bg_tx.clone(),
+                        );
+                    }
+                }
                 self.amb_sfx.play_sfx(SfxKind::Tap, playing);
             }
             HitId::Mushaf3dPrevPage => {
@@ -2835,13 +3025,21 @@ pub(crate) fn apply_background_source(state: &mut AppUiState, gpu: &mut GpuCore,
             let p = PathBuf::from(&custom_p);
             let is_vid = custom_p.to_ascii_lowercase().ends_with(".mp4") || custom_p.to_ascii_lowercase().ends_with(".webm");
             if is_vid && !state.persisted.low_ram_mode && p.exists() {
+                gpu.set_bg_key_raw(&format!("custom_video:{custom_p}"));
                 video.set_source(Some(p));
-                gpu.set_bg_key_raw("custom_video");
                 return;
             } else if !is_vid && p.exists() {
                 video.set_source(None);
-                gpu.load_bg_photo_if_needed("custom_photo", &p);
-                return;
+                let ok = gpu.load_bg_photo_if_needed(&format!("custom_photo:{custom_p}"), &p);
+                if ok {
+                    return;
+                }
+                state.show_toast("تعذر قراءة الصورة المخصصة — جرّب JPG أو PNG أو WebP");
+            } else if is_vid && state.persisted.low_ram_mode && p.exists() {
+                video.set_source(None);
+            } else {
+                video.set_source(None);
+                state.show_toast("ملف الخلفية المخصصة غير موجود");
             }
         }
     }
@@ -2850,7 +3048,7 @@ pub(crate) fn apply_background_source(state: &mut AppUiState, gpu: &mut GpuCore,
         let vp = state.assets_root.join(preset.src);
         let tp = state.assets_root.join(preset.thumb);
         if tp.exists() {
-            gpu.load_bg_photo_if_needed(preset.thumb, &tp);
+            let _ = gpu.load_bg_photo_if_needed(preset.thumb, &tp);
         }
         if vp.exists() {
             video.set_source(Some(vp));
@@ -2859,7 +3057,12 @@ pub(crate) fn apply_background_source(state: &mut AppUiState, gpu: &mut GpuCore,
     }
     video.set_source(None);
     let tp = state.assets_root.join(preset.thumb);
-    gpu.load_bg_photo_if_needed(preset.thumb, &tp);
+    if !gpu.load_bg_photo_if_needed(preset.thumb, &tp) {
+        let fallback_p = state.assets_root.join("assets/backgrounds/mountains.jpg");
+        if fallback_p.exists() {
+            let _ = gpu.load_bg_photo_if_needed("fallback_mountains", &fallback_p);
+        }
+    }
 }
 
 fn load_app_icons(hinstance: windows::Win32::Foundation::HINSTANCE) -> (Option<HICON>, Option<HICON>) {

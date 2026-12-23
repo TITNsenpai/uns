@@ -507,6 +507,17 @@ export async function applyBackground(backgroundId, customPath, { lowRamMode = n
     lowRamMode !== null
       ? Boolean(lowRamMode)
       : document.documentElement.classList.contains("low-ram-mode");
+  const platformParam =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("platform")
+      : null;
+  const isAndroidNoVideoApk =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "uns.local" ||
+      window.__UNS_ANDROID_APP__ === true ||
+      window.__UNS_ANDROID_TV__ === true ||
+      platformParam === "android" ||
+      platformParam === "tv");
   const cleanId = normalizeBackgroundId(backgroundId);
   const preset = BUILTIN_BACKGROUNDS.find((bg) => bg.id === cleanId);
   const bgImg = document.getElementById("app-bg-img");
@@ -515,7 +526,7 @@ export async function applyBackground(backgroundId, customPath, { lowRamMode = n
 
   engine?.setSceneMode?.(0);
 
-  if (preset?.kind === "video" && !useLowRam) {
+  if (preset?.kind === "video" && !useLowRam && !isAndroidNoVideoApk) {
     if (bgVideo) {
       bgVideo.loop = true;
       bgVideo.muted = true;

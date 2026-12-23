@@ -64,7 +64,7 @@ jobs:
           $stage = Join-Path $env:RUNNER_TEMP "uns_portable_ci"
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
           Copy-Item "src-tauri/target/release/uns.exe" (Join-Path $stage "uns.exe") -Force
-          Set-Content -Path (Join-Path $stage "portable.flag") -Encoding UTF8 -Value "Uns Portable Mode (v2.2.0): user state & cache are saved inside local data\ beside uns.exe."
+          Set-Content -Path (Join-Path $stage "portable.flag") -Encoding UTF8 -Value "Uns Portable Mode: user state & cache are saved inside local data\ beside uns.exe."
           Copy-Item "src" (Join-Path $stage "resources") -Recurse -Force
           Compress-Archive -Path "$stage\*" -DestinationPath "Uns-Portable-Windows-x64.zip" -Force
 

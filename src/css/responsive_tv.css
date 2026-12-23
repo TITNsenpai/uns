@@ -1,5 +1,12 @@
 /* Device-Native Adaptive UI: Android Phone (Compact <= 600), Tablet (Medium/Expanded 601..1199), Android TV (10-Foot Leanback) */
 
+:root {
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--android-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--android-safe-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--android-safe-right, 0px));
+}
+
 .mobile-bottom-nav,
 .tv-quick-bar,
 .phone-topbar,
@@ -137,7 +144,7 @@ html[data-device-class="phone"] .app-shell {
   gap: 8px;
   width: 100%;
   max-width: 100%;
-  padding: 0 0 calc(64px + 60px + 12px + env(safe-area-inset-bottom, 0px)) 0;
+  padding: 0 0 calc(64px + 60px + 12px + var(--safe-bottom)) 0;
   overflow-x: hidden;
 }
 
@@ -146,11 +153,18 @@ html[data-device-class="phone"] .phone-topbar {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: calc(52px + env(safe-area-inset-top, 0px));
-  padding: env(safe-area-inset-top, 0px) 16px 0;
+  min-height: calc(52px + var(--safe-top));
+  padding: var(--safe-top) 16px 0;
   border-radius: 0 0 20px 20px;
+  background: rgba(8, 15, 28, 0.88);
   flex-shrink: 0;
   z-index: 30;
+}
+
+html[data-device-class="phone"] input,
+html[data-device-class="phone"] select,
+html[data-device-class="phone"] textarea {
+  font-size: max(16px, 1rem) !important;
 }
 
 html[data-device-class="phone"] .phone-topbar-start,
@@ -194,6 +208,12 @@ html[data-device-class="phone"] .main-workspace {
   width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+html[data-device-class="phone"] .main-workspace::-webkit-scrollbar {
+  display: none;
 }
 
 /* Phone Home: Single-Focus Snap Reciter Carousel + Variants + Continue + Radio */
@@ -208,15 +228,20 @@ html[data-device-class="phone"] .home-centered-stage {
 }
 
 html[data-device-class="phone"] .home-hero-title {
+  width: 100%;
+  text-align: center;
   font-size: clamp(1.65rem, 6.4vw, 2.05rem);
   line-height: 1.35;
 }
 
 html[data-device-class="phone"] .home-hero-sub {
+  width: 100%;
+  text-align: center;
   font-size: 0.85rem;
   line-height: 1.5;
   white-space: normal;
   max-width: 96%;
+  margin-inline: auto;
 }
 
 html[data-device-class="phone"] .bio-coverflow-wrap {
@@ -236,6 +261,8 @@ html[data-device-class="phone"] .reciter-bio-carousel.is-phone-snap {
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
+  touch-action: pan-y;
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   perspective: none;
@@ -250,15 +277,16 @@ html[data-device-class="phone"] .bio-card.phone-snap-card {
   position: relative;
   inset: auto;
   margin: 0;
-  flex: 0 0 82%;
-  width: 82%;
+  flex: 0 0 78%;
+  width: 78%;
   height: auto;
   min-height: 204px;
   padding: 16px;
   gap: 8px;
   scroll-snap-align: center;
   transform: none !important;
-  opacity: 0.45;
+  opacity: 0.52;
+  background: rgba(10, 20, 36, 0.74);
   transition: opacity 200ms ease, border-color 200ms ease;
 }
 
@@ -301,6 +329,7 @@ html[data-device-class="phone"] .phone-quick-card {
   min-height: 60px;
   padding: 12px 16px;
   border-radius: 18px;
+  background: rgba(10, 20, 36, 0.78);
   text-align: start;
 }
 
@@ -462,7 +491,7 @@ html[data-device-class="phone"] .sidebar-panel {
 html[data-device-class="phone"] .phone-mini-player {
   position: fixed;
   inset-inline: 8px;
-  bottom: calc(64px + 6px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(64px + 6px + var(--safe-bottom));
   height: 60px;
   z-index: 46;
   border-radius: 16px;
@@ -471,7 +500,7 @@ html[data-device-class="phone"] .phone-mini-player {
   justify-content: space-between;
   gap: 8px;
   padding: 0 10px;
-  background: var(--glass-bg-elevated);
+  background: rgba(10, 20, 36, 0.90);
 }
 
 html[data-device-class="phone"] .phone-mini-progress {
@@ -555,10 +584,10 @@ html[data-device-class="phone"] .mobile-bottom-nav {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
-  min-height: calc(64px + env(safe-area-inset-bottom, 0px));
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  min-height: calc(64px + var(--safe-bottom));
+  padding: 6px 8px calc(6px + var(--safe-bottom));
   border-radius: 20px 20px 0 0;
-  background: rgba(8, 15, 28, 0.92);
+  background: rgba(8, 15, 28, 0.94);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid rgba(255, 255, 255, 0.14);
@@ -1235,6 +1264,500 @@ html[data-device-class="tv"] .ornament-btn {
 
 html[data-device-class="tv"] .nav-ornament .ornament-btn.tv-only-nav {
   display: inline-flex;
+}
+
+/* Keep TV top navigation focused on the 6 primary 10-foot destinations */
+html[data-device-class="tv"] #toggle-sidebar-btn,
+html[data-device-class="tv"] #mode-khatma-btn,
+html[data-device-class="tv"] #mode-hifz-btn,
+html[data-device-class="tv"] #open-help-btn {
+  display: none !important;
+}
+
+html[data-device-class="tablet"] .reader-tools .glass-pill {
+  white-space: nowrap;
+}
+
+html[data-device-class="tablet"] body[data-active-view="reader"] #ayah-subtitle-bar,
+html[data-device-class="tablet"] body[data-active-view="mushaf3d"] #ayah-subtitle-bar {
+  display: none !important;
+}
+
+/* Cross-platform GitHub Release Update Banner */
+.update-banner {
+  position: fixed;
+  top: calc(14px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 82;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(235, 200, 110, 0.45);
+  background: rgba(10, 20, 36, 0.90);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.update-banner-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-gold, #fcd34d);
+  flex-shrink: 0;
+}
+
+.update-banner-text {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.update-banner-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.update-banner-close {
+  width: 28px;
+  height: 28px;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+html[data-device-class="phone"] .update-banner {
+  top: calc(58px + var(--safe-top));
+  inset-inline: 10px;
+  left: auto;
+  transform: none;
+  max-width: none;
+  border-radius: 16px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+
+html[data-device-class="phone"] .update-banner-text {
+  flex: 1;
+  font-size: 0.82rem;
+}
+
+html[data-device-class="phone"] #update-banner-notes-btn {
+  display: none;
+}
+
+html[data-device-class="tv"] .update-banner {
+  top: 96px;
+  padding: 12px 20px;
+  gap: 14px;
+  max-width: 780px;
+}
+
+html[data-device-class="tv"] .update-banner-text {
+  font-size: 1.05rem;
+}
+
+html[data-device-class="tv"] .update-banner-btn {
+  min-height: 44px;
+  padding: 8px 16px;
+  font-size: 0.95rem;
+}
+
+/* Hide Windows-only controls outside Tauri PC shell & hide desktop keyboard hints on touch devices */
+html.is-non-desktop-app .windows-only-setting {
+  display: none !important;
+}
+
+html[data-device-class="phone"] .touch-hide-setting,
+html[data-device-class="tablet"] .touch-hide-setting {
+  display: none !important;
+}
+
+/* TV Now Playing calm secondary row (hide sync micro-stepper; available in Settings) */
+html[data-device-class="tv"] .tv-np-stepped-row .tv-np-stepper:has(#tv-np-sync-dec) {
+  display: none !important;
+}
+
+/* ==========================================================================
+   PHONE POLISH: Native Modals, Settings, Reciters, Prayer Wheel & Khatma
+   ========================================================================== */
+html[data-device-class="phone"] .main-workspace,
+html[data-device-class="phone"] .home-panel,
+html[data-device-class="phone"] .feature-panel,
+html[data-device-class="phone"] .reader-panel,
+html[data-device-class="phone"] .sidebar-panel,
+html[data-device-class="phone"] .settings-scroll,
+html[data-device-class="phone"] .reciter-grid,
+html[data-device-class="phone"] .modal-list,
+html[data-device-class="phone"] .filter-row,
+html[data-device-class="phone"] .era-filter-row,
+html[data-device-class="phone"] .reciter-filter-toolbar,
+html[data-device-class="phone"] .current-variants-strip,
+html[data-device-class="phone"] .bg-category-filters,
+html[data-device-class="phone"] .bg-media-filters {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+html[data-device-class="phone"] .main-workspace::-webkit-scrollbar,
+html[data-device-class="phone"] .home-panel::-webkit-scrollbar,
+html[data-device-class="phone"] .feature-panel::-webkit-scrollbar,
+html[data-device-class="phone"] .reader-panel::-webkit-scrollbar,
+html[data-device-class="phone"] .sidebar-panel::-webkit-scrollbar,
+html[data-device-class="phone"] .settings-scroll::-webkit-scrollbar,
+html[data-device-class="phone"] .reciter-grid::-webkit-scrollbar,
+html[data-device-class="phone"] .modal-list::-webkit-scrollbar,
+html[data-device-class="phone"] .filter-row::-webkit-scrollbar,
+html[data-device-class="phone"] .era-filter-row::-webkit-scrollbar,
+html[data-device-class="phone"] .reciter-filter-toolbar::-webkit-scrollbar,
+html[data-device-class="phone"] .current-variants-strip::-webkit-scrollbar,
+html[data-device-class="phone"] .bg-category-filters::-webkit-scrollbar,
+html[data-device-class="phone"] .bg-media-filters::-webkit-scrollbar {
+  display: none;
+}
+
+/* Native Full-Height Bottom Sheets for Phone Modals (always above mini-player & bottom nav) */
+html[data-device-class="phone"] .modal-backdrop {
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+}
+
+html[data-device-class="phone"] .modal-sheet,
+html[data-device-class="phone"] .modal-sheet--wide,
+html[data-device-class="phone"] .modal-sheet--settings,
+html[data-device-class="phone"] .help-modal-sheet {
+  width: 100%;
+  max-width: 100%;
+  height: min(92dvh, 100dvh);
+  max-height: 94dvh;
+  margin: 0;
+  border-radius: 24px 24px 0 0;
+  padding: 14px 14px calc(20px + var(--safe-bottom));
+  background: rgba(10, 18, 32, 0.96);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+html[data-device-class="phone"] .modal-sheet .modal-header {
+  flex-shrink: 0;
+  padding-bottom: 4px;
+}
+
+html[data-device-class="phone"] .modal-sheet .glass-icon-btn {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+/* Phone Settings Grid & Horizontal Filters */
+html[data-device-class="phone"] .modal-sheet--settings .modal-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+html[data-device-class="phone"] .bg-card {
+  min-height: 92px;
+  border-radius: 14px;
+}
+
+html[data-device-class="phone"] .bg-card-label {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-device-class="phone"] .settings-section {
+  padding: 12px;
+  gap: 10px;
+}
+
+html[data-device-class="phone"] .settings-section-head {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+html[data-device-class="phone"] .settings-section-head > .glass-pill {
+  align-self: stretch;
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+html[data-device-class="phone"] .settings-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+html[data-device-class="phone"] .settings-row.settings-row--switch:has(.ios-switch):not(:has(.bg-media-filters)):not(:has(.settings-mini-select)) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+html[data-device-class="phone"] .settings-control {
+  width: 100%;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+html[data-device-class="phone"] .liquid-slider--setting {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+html[data-device-class="phone"] .bg-media-filters,
+html[data-device-class="phone"] .bg-category-filters,
+html[data-device-class="phone"] .settings-section .filter-row {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  padding-bottom: 2px;
+  width: 100%;
+}
+
+html[data-device-class="phone"] .bg-media-filters .glass-pill,
+html[data-device-class="phone"] .bg-category-filters .glass-pill,
+html[data-device-class="phone"] .settings-section .filter-row .glass-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
+html[data-device-class="phone"] .theme-swatches-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Phone Reciters Modal: Compact Single-Row Filter Strips + Generous Visible List */
+html[data-device-class="phone"] #reciter-modal .filter-row,
+html[data-device-class="phone"] #reciter-modal .era-filter-row,
+html[data-device-class="phone"] #reciter-modal .reciter-filter-toolbar,
+html[data-device-class="phone"] #reciter-modal .current-variants-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  gap: 6px;
+  padding-bottom: 2px;
+  flex-shrink: 0;
+  width: 100%;
+}
+
+html[data-device-class="phone"] #reciter-modal .glass-pill,
+html[data-device-class="phone"] #reciter-modal .glass-select {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 5px 11px;
+  font-size: 0.78rem;
+}
+
+html[data-device-class="phone"] #reciter-list {
+  flex: 1 1 auto;
+  min-height: 280px;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+html[data-device-class="phone"] .reciter-card {
+  padding: 12px;
+  gap: 8px;
+}
+
+html[data-device-class="phone"] .reciter-card button {
+  min-height: 36px;
+  min-width: 36px;
+}
+
+/* Phone Prayer Horizon Wheel: Zero Active-Label Collision */
+html[data-device-class="phone"] .prayer-wheel-stage {
+  height: 276px;
+}
+
+html[data-device-class="phone"] .prayer-wheel-ring {
+  top: -18px;
+  transform: scale(0.68) rotate(var(--wheel-deg, 0deg));
+}
+
+html[data-device-class="phone"] .prayer-wheel-node.active .prayer-wheel-node-name,
+html[data-device-class="phone"] .prayer-wheel-node.active .prayer-wheel-node-time,
+html[data-device-class="phone"] .prayer-wheel-node.is-next .prayer-wheel-node-btn::after {
+  opacity: 0;
+  display: none;
+}
+
+html[data-device-class="phone"] .prayer-wheel-center {
+  padding: 0 16px 20px;
+  gap: 5px;
+}
+
+html[data-device-class="phone"] .prayer-wheel-center::before {
+  display: none;
+}
+
+html[data-device-class="phone"] .prayer-wheel-label {
+  font-size: 1.45rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+html[data-device-class="phone"] .prayer-wheel-time {
+  font-family: var(--font-ui);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  direction: rtl;
+  font-variant-numeric: normal;
+}
+
+html[data-device-class="phone"] #khatma-mode-select {
+  grid-column: 1 / -1;
+}
+
+/* Phone Khatma & Hifz Clean Controls */
+html[data-device-class="phone"] #khatma-panel .reader-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+html[data-device-class="phone"] #khatma-panel .reader-tools .glass-select,
+html[data-device-class="phone"] #khatma-panel .khatma-custom-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+}
+
+html[data-device-class="phone"] #khatma-start-btn {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+
+html[data-device-class="phone"] .feature-panel {
+  padding-bottom: 24px;
+}
+
+/* Quiet, accessible optional Support / Donation cards across all platforms */
+.support-intro {
+  border-color: rgba(231, 200, 115, 0.30);
+  background: rgba(231, 200, 115, 0.07);
+}
+
+.support-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.support-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.support-row-head strong {
+  color: var(--accent-gold, #fcd34d);
+  font-size: 0.94rem;
+}
+
+.support-network {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.support-addr-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.support-addr {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(4, 10, 18, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.79rem;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+  word-break: break-all;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.support-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.support-actions .glass-pill {
+  min-height: 36px;
+  padding: 6px 14px;
+  white-space: nowrap;
+}
+
+html[data-device-class="phone"] .help-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  flex-shrink: 0;
+}
+
+html[data-device-class="phone"] .help-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-device-class="phone"] .help-tabs .glass-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 36px;
+}
+
+html[data-device-class="phone"] .support-actions {
+  width: 100%;
+  justify-content: flex-end;
 }
 
 html[data-device-class="tv"] .ornament-label {

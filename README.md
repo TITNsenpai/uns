@@ -8,9 +8,9 @@
 
 ## التحميل السريع (الإصدار v2.3.0)
 
-- **المثبت الرسمي لـ Windows 10/11 (`Uns-Setup-Windows-x64.exe` — 412.91 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — يفتح التطبيق تلقائيًا بعد التثبيت ويحفظ بياناتك عند التحديث.
-- **النسخة المحمولة لـ Windows (`Uns-Portable-Windows-x64.zip` — 405.65 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — تعمل مباشرة بدون تثبيت عبر `portable.flag` مع مجلد `resources/`.
-- **تطبيق Android & Android TV (`Uns-Android-TV.apk` — 66.68 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — حزمة موحدة للموبايل والتابلت (لمس وسحب) وللتلفاز (10-Foot UI + ريموت `D-Pad`).
+- **المثبت الرسمي لـ Windows 10/11 (`Uns-Setup-Windows-x64.exe` — 412.95 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — يفتح التطبيق تلقائيًا بعد التثبيت ويحفظ بياناتك عند التحديث.
+- **النسخة المحمولة لـ Windows (`Uns-Portable-Windows-x64.zip` — 405.69 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — تعمل مباشرة بدون تثبيت عبر `portable.flag` مع مجلد `resources/`.
+- **تطبيق Android & Android TV (`Uns-Android-TV.apk` — 66.70 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — حزمة موحدة للموبايل والتابلت (لمس وسحب) وللتلفاز (10-Foot UI + ريموت `D-Pad`).
 - **التحقق وبوابة التحميل المصورة:** ملف [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/latest) • صفحة الدليل المصور [`docs/index.html`](docs/index.html).
 
 ---
@@ -104,6 +104,25 @@ uns/
 ├── .github/workflows/    # أتمتة الاختبار والبناء وإصدار Windows
 └── LICENSE               # رخصة MIT
 ```
+
+<details>
+<summary><sub><b>دعم استمرار تطوير أُنس (اختياري)</b></sub></summary>
+
+<br />
+
+تطبيق **«أُنس | Uns»** مجاني ١٠٠٪ بلا إعلانات أو اشتراكات. إذا نفعك التطبيق، يمكنك دعم تطويره اختياريًا عبر أي وسيلة تناسبك:
+
+| الوسيلة | الشبكة | الرقم / الرابط / العنوان |
+| :--- | :--- | :--- |
+| **Vodafone Cash** | مصر | `01023662469` |
+| **InstaPay** | مصر | [ipn.eg/S/titn.mw1/instapay/261qia](https://ipn.eg/S/titn.mw1/instapay/261qia) |
+| **USDT** | `BEP20` | `0xc06a83bdc96a836441de5bd10a61937e120c2e6e` |
+| **ETH** | `Ethereum` | `0xc06a83bdc96a836441de5bd10a61937e120c2e6e` |
+| **BTC** | `Bitcoin` | `bc1pmzuefw2z5jx9xmmnu696tmtfr4nu9yvvedsvtasfd78wj35m3r8sg8f3ds` |
+
+</details>
+
+---
 
 ## الترخيص
 

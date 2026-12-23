@@ -7,11 +7,15 @@ import android.content.Intent;
 import android.content.res.AssetFileDescriptor;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.webkit.DownloadListener;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -32,6 +36,10 @@ public class MainActivity extends Activity {
     private static final String VIRTUAL_HOST = "uns.local";
     private WebView webView;
     private boolean isTv = false;
+    private int safeTopDp = 0;
+    private int safeBottomDp = 0;
+    private int safeLeftDp = 0;
+    private int safeRightDp = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -47,7 +55,10 @@ public class MainActivity extends Activity {
                     && !getPackageManager().hasSystemFeature("android.hardware.touchscreen");
         }
 
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (isTv) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             getWindow().setStatusBarColor(Color.parseColor("#08111C"));
             getWindow().setNavigationBarColor(Color.parseColor("#08111C"));
@@ -57,6 +68,45 @@ public class MainActivity extends Activity {
         webView.setBackgroundColor(Color.parseColor("#08111C"));
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
+            webView.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    float density = Math.max(1f, getResources().getDisplayMetrics().density);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        Insets sys = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                        safeTopDp = Math.round(sys.top / density);
+                        safeBottomDp = Math.round(sys.bottom / density);
+                        safeLeftDp = Math.round(sys.left / density);
+                        safeRightDp = Math.round(sys.right / density);
+                    } else {
+                        safeTopDp = Math.round(insets.getSystemWindowInsetTop() / density);
+                        safeBottomDp = Math.round(insets.getSystemWindowInsetBottom() / density);
+                        safeLeftDp = Math.round(insets.getSystemWindowInsetLeft() / density);
+                        safeRightDp = Math.round(insets.getSystemWindowInsetRight() / density);
+                    }
+                    injectSafeAreaCss();
+                    return insets;
+                }
+            });
+        }
+
+        webView.setDownloadListener(new DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
+                if (url == null || url.isEmpty()) return;
+                try {
+                    Uri parsed = Uri.parse(url);
+                    String scheme = parsed.getScheme();
+                    if ("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme)) {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, parsed);
+                        startActivity(intent);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        });
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -106,6 +156,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                injectSafeAreaCss();
                 if (isTv) {
                     view.evaluateJavascript(
                         "window.__UNS_ANDROID_TV__ = true; document.documentElement.dataset.platform = 'tv'; document.documentElement.dataset.deviceClass = 'tv'; window.__unsRefreshDeviceClass && window.__unsRefreshDeviceClass();",
@@ -375,6 +426,16 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void injectSafeAreaCss() {
+        if (webView == null) return;
+        String js = String.format(
+            Locale.US,
+            "(function(){var s=document.documentElement.style;s.setProperty('--android-safe-top','%dpx');s.setProperty('--android-safe-bottom','%dpx');s.setProperty('--android-safe-left','%dpx');s.setProperty('--android-safe-right','%dpx');})();",
+            safeTopDp, safeBottomDp, safeLeftDp, safeRightDp
+        );
+        webView.evaluateJavascript(js, null);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -383,7 +444,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        if (webView != null) webView.onPause();
+        // Do NOT call webView.onPause() so Quran recitation continues cleanly when switching apps or locking screen.
         super.onPause();
     }
 

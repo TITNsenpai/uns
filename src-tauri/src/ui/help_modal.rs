@@ -52,20 +52,34 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
         true,
     );
 
-    // Tabs row (8px gaps, clean fit)
-    let tabs: [(u8, &str); 4] = [
+    // Tabs row (5 compact pills with 8px gaps, always fitting inside mw)
+    let tabs: [(u8, &str); 5] = [
         (0, "عن أُنس والمنصات"),
-        (1, "إيه اللي شغال أوفلاين؟"),
-        (2, "خطوات التثبيت والتحديث"),
-        (3, "الأسئلة الشائعة والاختصارات"),
+        (1, "الأوفلاين والأونلاين"),
+        (2, "التثبيت والتحديث"),
+        (3, "الأسئلة الشائعة"),
+        (4, "دعم التطوير"),
     ];
+    let avail_tabs_w = mw - 40.0;
+    let gap = 8.0;
+    let mut widths: Vec<f32> = tabs
+        .iter()
+        .map(|(_, lbl)| (lbl.chars().count() as f32 * 6.2 + 24.0).clamp(92.0, 160.0))
+        .collect();
+    let total_w: f32 = widths.iter().sum::<f32>() + gap * (tabs.len() - 1) as f32;
+    if total_w > avail_tabs_w {
+        let scale = (avail_tabs_w - gap * (tabs.len() - 1) as f32) / widths.iter().sum::<f32>();
+        for wv in &mut widths {
+            *wv = (*wv * scale).max(76.0);
+        }
+    }
     let mut tx = mx + mw - 20.0;
     let ty = my + 68.0;
-    for (idx, lbl) in tabs {
-        let bw = (lbl.chars().count() as f32 * 6.4 + 24.0).clamp(112.0, 186.0);
+    for (pos, (idx, lbl)) in tabs.iter().enumerate() {
+        let bw = widths[pos];
         tx -= bw;
-        ctx.draw_pill(HitId::HelpTabSelect(idx), tx, ty, bw, 30.0, lbl, state.help_tab == idx, false, 10.8, None);
-        tx -= 8.0;
+        ctx.draw_pill(HitId::HelpTabSelect(*idx), tx, ty, bw, 30.0, lbl, state.help_tab == *idx, false, 10.6, None);
+        tx -= gap;
     }
     ctx.gpu.draw_line(mx + 20.0, ty + 38.0, mx + mw - 20.0, ty + 38.0, 1.0, ctx.theme.border_subtle);
 
@@ -79,9 +93,13 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
     let start_y = sy + 4.0 - state.help_scroll_y;
     let mut cy = start_y;
 
+    let about_title = format!(
+        "اسم البرنامج وهويته — أُنس | Uns (الإصدار {})",
+        crate::data::to_arabic_digits(env!("CARGO_PKG_VERSION"))
+    );
     let cards: &[(&str, &str)] = match state.help_tab {
         0 => &[
-            ("اسم البرنامج وهويته — أُنس | Uns (الإصدار ٢.٢.٠)", "تطبيق قرآني متكامل مجاني ١٠٠٪ بدون أي إعلانات أو تتبع. مصمم بواجهة زجاجية هادئة (Liquid Glass) للخشوع والتدبّر مع قراءة مريحة وتلاوات منتقاة وأصوات طبيعة حقيقية."),
+            (about_title.as_str(), "تطبيق قرآني متكامل مجاني ١٠٠٪ بدون أي إعلانات أو تتبع. مصمم بواجهة زجاجية هادئة (Liquid Glass) للخشوع والتدبّر مع قراءة مريحة وتلاوات منتقاة وأصوات طبيعة حقيقية."),
             ("Windows (المثبت + النسخة المحمولة Portable)", "يعمل على Windows 10 / 11 بمعمارية Direct3D11 + Direct2D فائقة السرعة واستهلاك منخفض للذاكرة. يتوفر بصيغة المثبت الرسمي (uns-setup.exe) والنسخة المحمولة (uns-portable.zip) التي لا تحتاج تثبيت وتحفظ بياناتك بجانب الملف."),
             ("Android للموبايل والتابلت (uns-android.apk)", "نسخة مخصصة للهواتف والأجهزة اللوحية بواجهة لمس سريعة، شريط تنقل سفلي واضح، المصحف العادي والمصحف 3D، التزامن الصوتي، الحفظ، الختمة، ومواقيت الصلاة."),
             ("Android TV والشاشات الكبيرة", "واجهة ١٠-أقدام مخصصة للشاشات والريموت (الأسهم ↑↓←→، زر OK، وزر Back)، مع أزرار تشغيل سريع للتلاوة وإذاعة القرآن الكريم ووضع المصحف 3D وملء الشاشة."),
@@ -105,6 +123,65 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
 
     let card_w = sw - 14.0;
     let body_w = card_w - 32.0;
+
+    if state.help_tab == 4 {
+        let intro = "تطبيق «أُنس» مجاني ١٠٠٪ بلا إعلانات أو اشتراكات. إذا نفعك التطبيق، يمكنك دعم استمرار تطويره وصيانته بأي طريقة تناسبك — جزاك الله خيرًا.";
+        let intro_h = ctx
+            .gpu
+            .typo
+            .create_layout(intro, FontRole::CairoRegular, 11.4, HAlign::Right, VAlign::Top, true, true, body_w, 120.0)
+            .as_ref()
+            .map(|l| TypographyEngine::measure_layout(l).1)
+            .unwrap_or(36.0);
+        let ic_h = (intro_h + 28.0).max(52.0);
+        if cy + ic_h >= sy && cy <= sy + sh {
+            ctx.gpu.fill_rounded(sx, cy, card_w, ic_h, 14.0, [ctx.theme.gold[0], ctx.theme.gold[1], ctx.theme.gold[2], 0.09]);
+            ctx.gpu.stroke_rounded(sx, cy, card_w, ic_h, 14.0, 0.85, [ctx.theme.gold[0], ctx.theme.gold[1], ctx.theme.gold[2], 0.30]);
+            ctx.gpu.draw_text(intro, sx + 16.0, cy + 12.0, body_w, ic_h - 20.0, FontRole::CairoRegular, 11.4, ctx.theme.text_primary, HAlign::Right, VAlign::Center, true, true);
+        }
+        cy += ic_h + 12.0;
+
+        let items: [(u8, &str, &str, &str, bool); 5] = [
+            (0, "فودافون كاش (Vodafone Cash)", "محفظة محلية • مصر", "01023662469", false),
+            (1, "InstaPay (إنستاباي)", "تحويل فوري • مصر", crate::updater::INSTAPAY_SUPPORT_URL, true),
+            (2, "USDT (BEP20)", "شبكة BNB Smart Chain (BEP20)", "0xc06a83bdc96a836441de5bd10a61937e120c2e6e", false),
+            (3, "ETH (Ethereum)", "شبكة Ethereum الرئيسية", "0xc06a83bdc96a836441de5bd10a61937e120c2e6e", false),
+            (4, "BTC (Bitcoin)", "شبكة Bitcoin (SegWit / Taproot)", "bc1pmzuefw2z5jx9xmmnu696tmtfr4nu9yvvedsvtasfd78wj35m3r8sg8f3ds", false),
+        ];
+
+        for (id, title, subtitle, value, has_open) in items {
+            let rh = 72.0;
+            if cy + rh >= sy && cy <= sy + sh {
+                ctx.gpu.fill_rounded(sx, cy, card_w, rh, 14.0, ctx.theme.pill_fill);
+                ctx.gpu.stroke_rounded(sx, cy, card_w, rh, 14.0, 0.85, ctx.theme.border_subtle);
+
+                let btns_w = if has_open { 176.0 } else { 82.0 };
+                let text_x = sx + 14.0 + btns_w + 12.0;
+                let text_w = (card_w - 28.0 - btns_w - 12.0).max(160.0);
+
+                ctx.gpu.draw_text(title, text_x, cy + 9.0, text_w, 22.0, FontRole::CairoBold, 12.4, ctx.theme.gold, HAlign::Right, VAlign::Center, false, true);
+                let sub_w = 190.0f32.min(text_w * 0.45);
+                ctx.gpu.draw_text(subtitle, text_x, cy + 10.0, sub_w, 20.0, FontRole::CairoRegular, 10.0, ctx.theme.text_secondary, HAlign::Left, VAlign::Center, false, true);
+
+                ctx.gpu.fill_rounded(text_x, cy + 36.0, text_w, 26.0, 8.0, [0.02, 0.05, 0.09, 0.55]);
+                ctx.gpu.stroke_rounded(text_x, cy + 36.0, text_w, 26.0, 8.0, 0.7, ctx.theme.border_subtle);
+                ctx.gpu.draw_text(value, text_x + 10.0, cy + 36.0, (text_w - 20.0).max(60.0), 26.0, FontRole::CairoSemiBold, 10.6, ctx.theme.text_primary, HAlign::Left, VAlign::Center, false, false);
+
+                ctx.draw_pill(HitId::CopySupport(id), sx + 14.0, cy + 22.0, 76.0, 28.0, "نسخ", false, true, 10.8, Some("نسخ إلى الحافظة"));
+                if has_open {
+                    ctx.draw_pill(HitId::OpenSupportLink, sx + 96.0, cy + 22.0, 88.0, 28.0, "فتح الرابط", false, false, 10.6, Some("فتح رابط InstaPay"));
+                }
+            }
+            cy += rh + 10.0;
+        }
+
+        let content_h = (cy + 16.0) - start_y;
+        state.help_max_scroll = (content_h - sh).max(0.0);
+        state.help_scroll_y = state.help_scroll_y.clamp(0.0, state.help_max_scroll);
+        ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Help, sx + sw - 8.0, sy + 4.0, sh - 8.0, state.help_scroll_y, state.help_max_scroll);
+        ctx.gpu.pop_clip();
+        return;
+    }
 
     // 2-column grid for Platform overview on Tab 0, or sectioned cards measured dynamically via DirectWrite
     if state.help_tab == 0 && sw >= 620.0 {
@@ -192,6 +269,6 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
     let content_h = (cy + 16.0) - start_y;
     state.help_max_scroll = (content_h - sh).max(0.0);
     state.help_scroll_y = state.help_scroll_y.clamp(0.0, state.help_max_scroll);
-    ctx.draw_scrollbar(sx + sw - 8.0, sy + 4.0, sh - 8.0, state.help_scroll_y, state.help_max_scroll);
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Help, sx + sw - 8.0, sy + 4.0, sh - 8.0, state.help_scroll_y, state.help_max_scroll);
     ctx.gpu.pop_clip();
 }

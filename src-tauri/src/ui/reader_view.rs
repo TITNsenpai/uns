@@ -225,7 +225,7 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
         let body_x = px + 24.0;
         let body_y = py + hdr_h + 6.0;
         let body_w = pw - 48.0;
-        let body_h = ph - hdr_h - 14.0;
+        let body_h = (ph - hdr_h - 24.0).max(120.0);
         state.reader_click_ayahs.clear();
 
         let base_fs = if compact { 25.0 } else { 27.5 };
@@ -413,7 +413,7 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
         }
         let total_content_h = (cy + 56.0) - (body_y + 12.0 - state.reader_scroll_y);
         state.reader_max_scroll = (total_content_h - body_h).max(0.0);
-        ctx.draw_scrollbar(px + 10.0, body_y + 4.0, body_h - 8.0, state.reader_scroll_y, state.reader_max_scroll);
+        ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Reader, px + 10.0, body_y + 4.0, body_h - 8.0, state.reader_scroll_y, state.reader_max_scroll);
         ctx.gpu.pop_clip();
 
         // Return to Reciter / Resume Auto-Follow floating CTA pill

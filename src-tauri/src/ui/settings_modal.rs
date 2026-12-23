@@ -118,13 +118,14 @@ pub fn draw_settings_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
     }
 
     // Quiet plain version caption inside Sidebar Rail
+    let ver_ar = to_arabic_digits(env!("CARGO_PKG_VERSION"));
     let ver_note = if state.persisted.low_ram_mode {
-        "أُنس ٢.٢ • وضع الذاكرة الخفيف"
+        format!("أُنس {ver_ar} • وضع الذاكرة الخفيف")
     } else {
-        "أُنس ٢.٢"
+        format!("أُنس {ver_ar}")
     };
     ctx.gpu.draw_text(
-        ver_note,
+        &ver_note,
         rail_x + 14.0,
         my + mh - 42.0,
         rail_w - 28.0,
@@ -400,7 +401,6 @@ pub fn draw_settings_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
 
             cy = sub_head(ctx, ix, cy, iw, "خيارات عرض التزامن", sy, sh);
             cy = switch_row(ctx, ix, cy, iw, sy, sh, "شريط الآية المتزامنة أسفل الرئيسية والقارئ", state.persisted.show_subtitle_ayah, HitId::SettingsSubtitleToggle);
-            cy = switch_row(ctx, ix, cy, iw, sy, sh, "أزرار معايرة التزامن السريعة داخل ملء الشاشة", state.persisted.zen_sync_controls_enabled, HitId::SettingsZenSyncToggle);
         }
         SettingsTab::AudioStorage => {
             cy = sub_head(ctx, ix, cy, iw, "الصوت والمؤثرات التفاعلية", sy, sh);
@@ -487,10 +487,55 @@ pub fn draw_settings_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
             }
             cy += 50.0;
 
+            cy = sub_head(ctx, ix, cy, iw, "تحديثات البرنامج (GitHub Releases)", sy, sh);
+            let upd_h = if state.available_update.is_some() { 94.0 } else { 64.0 };
+            if cy + upd_h + 8.0 >= sy && cy <= sy + sh {
+                let has_upd = state.available_update.is_some();
+                let u_bg = if has_upd {
+                    [ctx.theme.gold[0], ctx.theme.gold[1], ctx.theme.gold[2], 0.12]
+                } else {
+                    ctx.theme.pill_fill
+                };
+                let u_rim = if has_upd {
+                    [ctx.theme.gold[0], ctx.theme.gold[1], ctx.theme.gold[2], 0.45]
+                } else {
+                    ctx.theme.border_subtle
+                };
+                ctx.gpu.fill_rounded(ix, cy, iw, upd_h, 16.0, u_bg);
+                ctx.gpu.stroke_rounded(ix, cy, iw, upd_h, 16.0, 1.0, u_rim);
+
+                let cur_ver_lbl = format!("الإصدار الحالي: أُنس {}", to_arabic_digits(env!("CARGO_PKG_VERSION")));
+                let check_lbl = if state.update_checking { "جاري الفحص..." } else { "التحقق الآن" };
+                ctx.draw_pill(HitId::SettingsCheckUpdates, ix + 12.0, cy + 14.0, 114.0, 28.0, check_lbl, false, false, 10.8, None);
+                ctx.gpu.draw_text(&cur_ver_lbl, ix + 136.0, cy + 10.0, (iw - 152.0).max(80.0), 20.0, FontRole::CairoBold, 12.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+
+                let status_line = if let Some(ref upd) = state.available_update {
+                    format!("متاح الآن {} — {}", upd.tag_name, upd.notes_summary)
+                } else if let Some(ref msg) = state.update_status_msg {
+                    msg.clone()
+                } else {
+                    "يتم التحقق تلقائيًا من إصدارات GitHub الرسمية".to_string()
+                };
+                ctx.gpu.draw_text(&status_line, ix + 136.0, cy + 32.0, (iw - 152.0).max(80.0), 22.0, FontRole::CairoRegular, 10.5, if has_upd { ctx.theme.gold } else { ctx.theme.text_secondary }, HAlign::Right, VAlign::Center, false, true);
+
+                if has_upd {
+                    ctx.draw_pill(HitId::UpdateDownload, ix + iw - 140.0, cy + 58.0, 128.0, 26.0, "تحميل التحديث", false, true, 10.8, None);
+                    ctx.draw_pill(HitId::UpdateOpenNotes, ix + iw - 234.0, cy + 58.0, 86.0, 26.0, "التفاصيل", false, false, 10.6, None);
+                }
+            }
+            cy += upd_h + 12.0;
+
             if cy + 48.0 >= sy && cy <= sy + sh {
                 ctx.gpu.fill_rounded(ix, cy, iw, 42.0, 14.0, ctx.theme.pill_fill);
                 ctx.gpu.draw_text("دليل التثبيت والنسخة المحمولة والأندرويد والأسئلة الشائعة", ix + 150.0, cy, (iw - 168.0).max(80.0), 42.0, FontRole::CairoSemiBold, 11.6, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
                 ctx.draw_pill(HitId::OpenHelpGuide, ix + 12.0, cy + 7.0, 128.0, 28.0, "دليل المساعدة ؟", false, false, 11.0, None);
+            }
+            cy += 50.0;
+
+            if cy + 48.0 >= sy && cy <= sy + sh {
+                ctx.gpu.fill_rounded(ix, cy, iw, 42.0, 14.0, ctx.theme.pill_fill);
+                ctx.gpu.draw_text("دعم استمرار تطوير أُنس (اختياري • مجاني ١٠٠٪ بلا إعلانات)", ix + 150.0, cy, (iw - 168.0).max(80.0), 42.0, FontRole::CairoSemiBold, 11.4, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+                ctx.draw_pill(HitId::OpenHelpSupport, ix + 12.0, cy + 7.0, 128.0, 28.0, "وسائل الدعم", false, false, 11.0, None);
             }
             cy += 52.0;
 
@@ -528,7 +573,7 @@ pub fn draw_settings_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
     state.settings_max_scroll = (content_h - sh).max(0.0);
     state.settings_scroll_y = state.settings_scroll_y.clamp(0.0, state.settings_max_scroll);
 
-    ctx.draw_scrollbar(pane_x + 2.0, sy + 4.0, sh - 8.0, state.settings_scroll_y, state.settings_max_scroll);
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Settings, pane_x + 2.0, sy + 4.0, sh - 8.0, state.settings_scroll_y, state.settings_max_scroll);
     ctx.gpu.pop_clip();
 }
 

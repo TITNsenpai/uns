@@ -203,7 +203,52 @@ pub fn draw_chrome_and_dock(
                 }
                 draw_icon_animated(ctx.gpu, icon, sdcx + stx * 0.35, sdcy + sty * 0.35, 15.5 * ssc, ctx.theme.text_primary, s_anim);
             }
+            if hid == HitId::OpenSettings && state.available_update.is_some() {
+                ctx.gpu.fill_circle(sdcx + 10.5 * ssc, sdcy - 10.5 * ssc, 3.8 * ssc, ctx.theme.gold);
+                ctx.gpu.stroke_circle(sdcx + 10.5 * ssc, sdcy - 10.5 * ssc, 3.8 * ssc, 1.0, [0.05, 0.10, 0.16, 0.9]);
+            }
             ctx.add_hit(hid, b_cx - 16.0, by_c - 16.0, 32.0, 32.0, Some(tip), true);
+        }
+    }
+
+    // 3b. Floating Update Available Pill (only when a newer GitHub Release exists & not dismissed)
+    if let Some(ref upd) = state.available_update {
+        let dismissed = state.persisted.dismissed_update_version.as_deref() == Some(upd.version.as_str());
+        if !dismissed && state.active_modal == ActiveModal::None {
+            let uw = 420.0f32.min((w - 150.0).max(280.0));
+            let uh = 34.0;
+            let ux = (w - uw) * 0.5;
+            let uy = 58.0;
+            ctx.draw_panel_surface(ux, uy, uw, uh, 17.0, 16.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+            if !ctx.pass_lenses_only {
+                ctx.gpu.stroke_rounded(ux, uy, uw, uh, 17.0, 1.0, [ctx.theme.gold[0], ctx.theme.gold[1], ctx.theme.gold[2], 0.45]);
+                // Dismiss button (left edge in RTL)
+                let dx = ux + 8.0;
+                ctx.gpu.fill_circle(dx + 11.0, uy + 17.0, 10.5, ctx.theme.pill_fill);
+                draw_icon_animated(ctx.gpu, IconKind::Close, dx + 11.0, uy + 17.0, 9.5, ctx.theme.text_secondary, Default::default());
+                ctx.add_hit(HitId::UpdateDismiss, dx, uy + 6.0, 22.0, 22.0, Some("إخفاء الإشعار"), true);
+
+                // Download CTA pill
+                ctx.draw_pill(HitId::UpdateDownload, dx + 28.0, uy + 5.0, 98.0, 24.0, "تحميل التحديث", false, true, 10.6, Some(&upd.notes_summary));
+
+                // Status text + gold indicator dot (right side in RTL)
+                ctx.gpu.fill_circle(ux + uw - 18.0, uy + 17.0, 4.0, ctx.theme.gold);
+                let msg = format!("تحديث جديد متاح • أُنس {}", upd.tag_name);
+                ctx.gpu.draw_text(
+                    &msg,
+                    dx + 134.0,
+                    uy,
+                    (uw - 166.0).max(80.0),
+                    uh,
+                    FontRole::CairoSemiBold,
+                    11.2,
+                    ctx.theme.text_primary,
+                    HAlign::Right,
+                    VAlign::Center,
+                    false,
+                    true,
+                );
+            }
         }
     }
 

@@ -68,6 +68,10 @@ pub enum BackgroundEvent {
         reciter_id: String,
         surah: u16,
     },
+    UpdateCheckResult {
+        manual: bool,
+        result: Result<Option<crate::updater::UpdateInfo>, String>,
+    },
     Toast(String),
 }
 
@@ -659,7 +663,7 @@ pub fn spawn_resolve_audio_fallback(
         }
         let Ok(client) = reqwest::Client::builder()
             .timeout(Duration::from_secs(28))
-            .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) UnsQuran/2.2")
+            .user_agent(concat!("Mozilla/5.0 (Windows NT 10.0; Win64; x64) UnsQuran/", env!("CARGO_PKG_VERSION")))
             .build()
         else {
             let _ = tx.send(BackgroundEvent::ResolvedAudioFailed {

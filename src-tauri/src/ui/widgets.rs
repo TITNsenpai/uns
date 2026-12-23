@@ -463,22 +463,50 @@ impl<'a> DrawCtx<'a> {
         self.add_hit(id, x, y, w, h, None, true);
     }
 
-    pub fn draw_scrollbar(&mut self, x: f32, y: f32, h: f32, scroll_y: f32, max_scroll: f32) {
+    pub fn draw_scrollbar(
+        &mut self,
+        area: crate::ui::state_ui::ScrollArea,
+        x: f32,
+        y: f32,
+        h: f32,
+        scroll_y: f32,
+        max_scroll: f32,
+    ) {
         if self.pass_lenses_only || max_scroll <= 4.0 || h <= 40.0 {
             return;
         }
-        self.gpu.fill_rounded(x, y, 4.5, h, 2.25, [1.0, 1.0, 1.0, 0.08]);
+        let hit_x = x - 6.0;
+        let hit_w = 16.5;
+        let hovered = self.is_hovered(hit_x, y, hit_w, h);
+        let track_w = if hovered { 6.5 } else { 4.5 };
+        let draw_x = if hovered { x - 1.0 } else { x };
+        self.gpu
+            .fill_rounded(draw_x, y, track_w, h, track_w * 0.5, [1.0, 1.0, 1.0, if hovered { 0.16 } else { 0.08 }]);
         let ratio = (h / (h + max_scroll)).clamp(0.12, 0.86);
         let th = (h * ratio).max(28.0).min(h);
         let frac = (scroll_y / max_scroll).clamp(0.0, 1.0);
         let ty = y + (h - th) * frac;
         self.gpu.fill_rounded(
-            x,
+            draw_x,
             ty,
-            4.5,
+            track_w,
             th,
-            2.25,
-            [self.theme.accent[0], self.theme.accent[1], self.theme.accent[2], 0.65],
+            track_w * 0.5,
+            [
+                self.theme.accent[0],
+                self.theme.accent[1],
+                self.theme.accent[2],
+                if hovered { 0.92 } else { 0.65 },
+            ],
+        );
+        self.add_hit(
+            crate::ui::state_ui::HitId::Scrollbar(area),
+            hit_x,
+            y,
+            hit_w,
+            h,
+            Some("اسحب للتنقل السريع في القائمة"),
+            true,
         );
     }
 }

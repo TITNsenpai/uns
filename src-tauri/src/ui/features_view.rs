@@ -137,7 +137,7 @@ pub fn draw_sidebar_drawer(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
     let content_h = (cy + 12.0) - (list_y + 4.0 - state.sidebar_scroll_y);
     state.sidebar_max_scroll = (content_h - list_h).max(0.0);
     state.sidebar_scroll_y = state.sidebar_scroll_y.clamp(0.0, state.sidebar_max_scroll);
-    ctx.draw_scrollbar(dx + 6.0, list_y + 4.0, list_h - 8.0, state.sidebar_scroll_y, state.sidebar_max_scroll);
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Sidebar, dx + 6.0, list_y + 4.0, list_h - 8.0, state.sidebar_scroll_y, state.sidebar_max_scroll);
     ctx.gpu.pop_clip();
 }
 
@@ -224,7 +224,7 @@ pub fn draw_khatma_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
     let content_h = (cy + 8.0) - (list_top + 4.0 - state.khatma_scroll_y);
     state.khatma_max_scroll = (content_h - list_h).max(0.0);
     state.khatma_scroll_y = state.khatma_scroll_y.clamp(0.0, state.khatma_max_scroll);
-    ctx.draw_scrollbar(px + 14.0, list_top + 4.0, list_h - 8.0, state.khatma_scroll_y, state.khatma_max_scroll);
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Khatma, px + 14.0, list_top + 4.0, list_h - 8.0, state.khatma_scroll_y, state.khatma_max_scroll);
     ctx.gpu.pop_clip();
 }
 
@@ -631,6 +631,6 @@ pub fn draw_reciters_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
         ctx.add_hit(HitId::ReciterPick(r.id.clone()), cx + 30.0, cy, col_w - 30.0, card_h, None, true);
     }
 
-    ctx.draw_scrollbar(mx + 8.0, gy + 4.0, gh - 8.0, state.reciters_scroll_y, state.reciters_max_scroll);
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Reciters, mx + 8.0, gy + 4.0, gh - 8.0, state.reciters_scroll_y, state.reciters_max_scroll);
     ctx.gpu.pop_clip();
 }

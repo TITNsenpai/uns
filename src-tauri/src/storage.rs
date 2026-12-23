@@ -73,6 +73,8 @@ pub struct PersistedState {
     pub low_ram_mode: bool,
     #[serde(default = "default_true")]
     pub notch_autohide: bool,
+    #[serde(default)]
+    pub dismissed_update_version: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -130,6 +132,7 @@ impl Default for PersistedState {
             zen_sync_controls_enabled: true,
             low_ram_mode: false,
             notch_autohide: true,
+            dismissed_update_version: None,
         }
     }
 }

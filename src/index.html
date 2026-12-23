@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0c1d30" />
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
     <title>أُنس | Uns</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="css/vars.css" />
@@ -56,6 +57,17 @@
     </svg>
 
     <div id="app-shell" class="app-shell">
+      <!-- Cross-platform GitHub Release Update Notification Banner -->
+      <div id="app-update-banner" class="glass-panel update-banner hidden" role="status" aria-live="polite">
+        <span class="update-banner-dot" aria-hidden="true"></span>
+        <span id="update-banner-text" class="update-banner-text">تحديث جديد متاح لتطبيق أُنس</span>
+        <div class="update-banner-actions">
+          <button id="update-banner-download-btn" class="glass-pill glass-pill--cta update-banner-btn" type="button">تحديث الآن</button>
+          <button id="update-banner-notes-btn" class="glass-pill update-banner-btn" type="button">التفاصيل</button>
+          <button id="update-banner-close-btn" class="glass-icon-btn update-banner-close" type="button" aria-label="إخفاء إشعار التحديث">×</button>
+        </div>
+      </div>
+
       <!-- Phone Compact Top App Bar (52px + safe-area, shown only on data-device-class="phone") -->
       <header id="phone-topbar" class="glass-panel phone-topbar" aria-label="شريط التطبيق">
         <div class="phone-topbar-start">
@@ -1362,7 +1374,7 @@
                 <span id="setting-sfx-volume-val" class="settings-val">85%</span>
               </div>
             </div>
-            <div class="settings-row settings-row--switch">
+            <div class="settings-row settings-row--switch windows-only-setting">
               <span>الجزيرة التفاعلية أعلى الشاشة (Dynamic Island)</span>
               <button
                 id="setting-notch-toggle"
@@ -1375,7 +1387,7 @@
                 <span class="ios-switch-thumb" aria-hidden="true"></span>
               </button>
             </div>
-            <div class="settings-row settings-row--switch">
+            <div class="settings-row settings-row--switch windows-only-setting">
               <span>إخفاء الجزيرة التفاعلية تلقائيًا لزر قطرة علوي عند عدم الاستخدام</span>
               <button
                 id="setting-notch-autohide-toggle"
@@ -1388,7 +1400,7 @@
                 <span class="ios-switch-thumb" aria-hidden="true"></span>
               </button>
             </div>
-            <div class="settings-row settings-row--switch">
+            <div class="settings-row settings-row--switch windows-only-setting">
               <span>بطاقة أُنس على شاشة القفل وتسجيل الدخول (Windows SMTC)</span>
               <button
                 id="setting-lock-media-toggle"
@@ -1450,7 +1462,7 @@
                 <span class="ios-switch-thumb" aria-hidden="true"></span>
               </button>
             </div>
-            <div class="settings-row settings-row--switch">
+            <div class="settings-row settings-row--switch windows-only-setting">
               <span>تشغيل أُنس تلقائيًا عند فتح Windows</span>
               <button
                 id="setting-autostart-toggle"
@@ -1470,7 +1482,24 @@
               </div>
               <button id="setting-reset-layout-btn" class="glass-pill" type="button">إعادة المواضع</button>
             </div>
-            <div class="settings-row" style="flex-wrap:wrap; gap:6px;">
+            <div class="settings-row">
+              <div>
+                <div>تحديثات أُنس (GitHub Releases)</div>
+                <div id="settings-update-status" class="brand-subtitle">الإصدار الحالي: v2.3.0 — التحقق التلقائي مفعّل</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button id="settings-download-update-btn" class="glass-pill glass-pill--cta hidden" type="button">تحميل التحديث</button>
+                <button id="settings-check-update-btn" class="glass-pill" type="button">التحقق الآن</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div>دعم استمرار تطوير أُنس (اختياري)</div>
+                <div class="brand-subtitle">مجاني ١٠٠٪ بلا إعلانات — إن نفعك التطبيق يمكنك دعم تطويره</div>
+              </div>
+              <button id="settings-open-support-btn" class="glass-pill" type="button">وسائل الدعم</button>
+            </div>
+            <div class="settings-row touch-hide-setting" style="flex-wrap:wrap; gap:6px;">
               <span class="mini-tag">Space: تشغيل/إيقاف</span>
               <span class="mini-tag">←/→: ±١٠ ث</span>
               <span class="mini-tag">↑/↓: الصوت</span>
@@ -1795,6 +1824,7 @@
           <button class="glass-pill" type="button" data-help-tab="offline">الأوفلاين والأونلاين</button>
           <button class="glass-pill" type="button" data-help-tab="install">التثبيت والتحديث</button>
           <button class="glass-pill" type="button" data-help-tab="faq">الأسئلة الشائعة</button>
+          <button class="glass-pill" type="button" data-help-tab="support">دعم التطوير</button>
         </div>
 
         <div id="help-tab-about" class="help-body" data-help-panel="about">
@@ -1869,7 +1899,7 @@
         <div id="help-tab-faq" class="help-body hidden" data-help-panel="faq">
           <div class="help-card">
             <h3>ما اسم التطبيق الرسمي؟</h3>
-            <p><strong>أُنس | Uns</strong> — رفيق القرآن الهادئ (الإصدار v2.2.0)، بدون أي إعلانات أو اشتراكات.</p>
+            <p><strong>أُنس | Uns</strong> — رفيق القرآن الهادئ (الإصدار v2.3.0)، بدون أي إعلانات أو اشتراكات.</p>
           </div>
           <div class="help-card">
             <h3>بعض القراء لا يبدأ تشغيلهم أو تزامن الآيات متأخر، ماذا أفعل؟</h3>
@@ -1882,6 +1912,80 @@
             <p>
               افتح الإعدادات ← «المظهر والخلفيات»، فعّل «تبديل الخلفية تلقائيًا» واختر المدة (مثل كل ٣٠ ثانية أو دقيقتين)، أو اضغط «تبديل الآن ↻» للتبديل الفوري.
             </p>
+          </div>
+        </div>
+
+        <div id="help-tab-support" class="help-body hidden" data-help-panel="support">
+          <div class="help-card support-intro">
+            <p>
+              تطبيق <strong>«أُنس | Uns»</strong> مجاني ١٠٠٪ بلا إعلانات أو اشتراكات. إذا نفعك التطبيق يمكنك دعم استمرار تطويره وصيانته اختياريًا عبر أي وسيلة تناسبك — جزاك الله خيرًا.
+            </p>
+          </div>
+
+          <div class="help-card support-row">
+            <div class="support-row-head">
+              <strong>فودافون كاش (Vodafone Cash)</strong>
+              <span class="support-network">محفظة محلية • مصر</span>
+            </div>
+            <div class="support-addr-wrap">
+              <code class="support-addr" dir="ltr">01023662469</code>
+              <div class="support-actions">
+                <button class="glass-pill glass-pill--cta" type="button" data-copy-text="01023662469" data-copy-toast="تم نسخ رقم فودافون كاش ✓">نسخ</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="help-card support-row">
+            <div class="support-row-head">
+              <strong>InstaPay (إنستاباي)</strong>
+              <span class="support-network">تحويل فوري • مصر</span>
+            </div>
+            <div class="support-addr-wrap">
+              <code class="support-addr" dir="ltr">https://ipn.eg/S/titn.mw1/instapay/261qia</code>
+              <div class="support-actions">
+                <button class="glass-pill" type="button" data-open-support-url="https://ipn.eg/S/titn.mw1/instapay/261qia">فتح الرابط</button>
+                <button class="glass-pill glass-pill--cta" type="button" data-copy-text="https://ipn.eg/S/titn.mw1/instapay/261qia" data-copy-toast="تم نسخ رابط InstaPay ✓">نسخ</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="help-card support-row">
+            <div class="support-row-head">
+              <strong>USDT (BEP20)</strong>
+              <span class="support-network">شبكة BNB Smart Chain (BEP20)</span>
+            </div>
+            <div class="support-addr-wrap">
+              <code class="support-addr" dir="ltr">0xc06a83bdc96a836441de5bd10a61937e120c2e6e</code>
+              <div class="support-actions">
+                <button class="glass-pill glass-pill--cta" type="button" data-copy-text="0xc06a83bdc96a836441de5bd10a61937e120c2e6e" data-copy-toast="تم نسخ عنوان USDT (BEP20) ✓">نسخ</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="help-card support-row">
+            <div class="support-row-head">
+              <strong>ETH (Ethereum)</strong>
+              <span class="support-network">شبكة Ethereum الرئيسية</span>
+            </div>
+            <div class="support-addr-wrap">
+              <code class="support-addr" dir="ltr">0xc06a83bdc96a836441de5bd10a61937e120c2e6e</code>
+              <div class="support-actions">
+                <button class="glass-pill glass-pill--cta" type="button" data-copy-text="0xc06a83bdc96a836441de5bd10a61937e120c2e6e" data-copy-toast="تم نسخ عنوان ETH ✓">نسخ</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="help-card support-row">
+            <div class="support-row-head">
+              <strong>BTC (Bitcoin)</strong>
+              <span class="support-network">شبكة Bitcoin</span>
+            </div>
+            <div class="support-addr-wrap">
+              <code class="support-addr" dir="ltr">bc1pmzuefw2z5jx9xmmnu696tmtfr4nu9yvvedsvtasfd78wj35m3r8sg8f3ds</code>
+              <div class="support-actions">
+                <button class="glass-pill glass-pill--cta" type="button" data-copy-text="bc1pmzuefw2z5jx9xmmnu696tmtfr4nu9yvvedsvtasfd78wj35m3r8sg8f3ds" data-copy-toast="تم نسخ عنوان BTC ✓">نسخ</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

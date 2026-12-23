@@ -18,6 +18,7 @@ pub struct SharedVideoFrame {
     pub width: u32,
     pub height: u32,
     pub generation: u64,
+    pub source_rev: u64,
     pub bgra: Vec<u8>,
 }
 
@@ -52,6 +53,7 @@ impl VideoBgDecoder {
             width: 0,
             height: 0,
             generation: 0,
+            source_rev: 0,
             bgra: Vec::new(),
         }));
         Self {
@@ -88,6 +90,11 @@ impl VideoBgDecoder {
         }
     }
 
+    pub fn has_source(&self) -> bool {
+        let (lock, _) = &*self.ctrl;
+        lock.lock().map(|g| g.desired_path.is_some()).unwrap_or(false)
+    }
+
     pub fn set_source(&self, path: Option<PathBuf>) {
         if path.is_some() {
             self.ensure_worker_started();
@@ -98,6 +105,17 @@ impl VideoBgDecoder {
                 self.is_playing.store(false, Ordering::Relaxed);
                 g.desired_path = path;
                 g.revision = g.revision.wrapping_add(1);
+                let new_rev = g.revision;
+                // Invalidate any buffered frame from the previous video immediately so
+                // switching to a photo or another video can never be overwritten by stale frames.
+                if let Ok(mut dst) = self.frame_lock.lock() {
+                    dst.width = 0;
+                    dst.height = 0;
+                    dst.source_rev = new_rev;
+                    dst.bgra.clear();
+                    let next_gen = self.frame_seq.fetch_add(1, Ordering::Relaxed) + 1;
+                    dst.generation = next_gen;
+                }
                 cv.notify_all();
             }
         }
@@ -124,12 +142,26 @@ impl VideoBgDecoder {
     }
 
     pub fn read_latest_if_newer<F: FnMut(u32, u32, &[u8])>(&self, last_seen: &mut u64, mut f: F) {
+        let cur_rev = {
+            let (lock, _) = &*self.ctrl;
+            let Ok(g) = lock.lock() else {
+                return;
+            };
+            if g.desired_path.is_none() {
+                return;
+            }
+            g.revision
+        };
         let cur_seq = self.frame_seq.load(Ordering::Relaxed);
         if cur_seq == *last_seen {
             return;
         }
         if let Ok(guard) = self.frame_lock.lock() {
-            if guard.generation != *last_seen && guard.width > 0 && guard.height > 0 {
+            if guard.source_rev == cur_rev
+                && guard.generation != *last_seen
+                && guard.width > 0
+                && guard.height > 0
+            {
                 f(guard.width, guard.height, &guard.bgra);
                 *last_seen = guard.generation;
             }
@@ -303,14 +335,21 @@ fn decoder_loop(
                 }
                 let _ = unsafe { buf.Unlock() };
 
-                if let Ok(mut dst) = frame_lock.lock() {
-                    dst.width = w;
-                    dst.height = h;
-                    std::mem::swap(&mut dst.bgra, &mut scratch);
-                    let next_gen = frame_seq.fetch_add(1, Ordering::Relaxed) + 1;
-                    dst.generation = next_gen;
+                let still_current = {
+                    let (lock, _) = &*ctrl;
+                    lock.lock().map(|g| g.revision == rev && g.desired_path.is_some()).unwrap_or(false)
+                };
+                if still_current {
+                    if let Ok(mut dst) = frame_lock.lock() {
+                        dst.width = w;
+                        dst.height = h;
+                        dst.source_rev = rev;
+                        std::mem::swap(&mut dst.bgra, &mut scratch);
+                        let next_gen = frame_seq.fetch_add(1, Ordering::Relaxed) + 1;
+                        dst.generation = next_gen;
+                    }
+                    is_playing.store(true, Ordering::Relaxed);
                 }
-                is_playing.store(true, Ordering::Relaxed);
             }
         }
 
@@ -357,5 +396,14 @@ mod tests {
             got_h = h;
         });
         assert!(got_w > 0 && got_h > 0, "decoded frame had 0 size");
+
+        // Switching to None must immediately invalidate buffered frames so a photo is never overwritten
+        dec.set_source(None);
+        let mut got_stale = false;
+        let mut reset_last = 0u64;
+        dec.read_latest_if_newer(&mut reset_last, |_, _, _| {
+            got_stale = true;
+        });
+        assert!(!got_stale, "stale video frame leaked after set_source(None)");
     }
 }

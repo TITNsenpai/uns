@@ -27,7 +27,7 @@ fn get_installer_info() -> Result<InstallerInitInfo, String> {
         mode,
         install_dir: dir.to_string_lossy().into_owned(),
         is_installed: installed,
-        version: "2.2.0".to_string(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
         free_space_gb,
     })
 }

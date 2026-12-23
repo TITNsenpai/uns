@@ -193,7 +193,7 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
         let btn_y = cy + ch - btn_h - 12.0 * s;
         let bio_y = prof_title_y + prof_title_h + 3.0 * s;
         let bio_h = (btn_y - 6.0 * s - bio_y).max(0.0);
-        if bio_h >= 12.0 {
+        if bio_h >= 26.0 && abs_d < 1.25 {
             ctx.gpu.push_clip(cx + 12.0 * s, bio_y, cw - 24.0 * s, bio_h);
             ctx.gpu.draw_text(
                 &prof.bio,

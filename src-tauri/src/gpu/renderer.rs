@@ -523,17 +523,23 @@ impl GpuCore {
         Ok(())
     }
 
-    pub fn load_bg_photo_if_needed(&mut self, key: &str, path: &Path) {
+    pub fn load_bg_photo_if_needed(&mut self, key: &str, path: &Path) -> bool {
         if self.loaded_bg_key == key {
-            return;
+            return true;
         }
-        if let Some(img) = open_image_by_magic(path) {
+        if let Some(mut img) = open_image_by_magic(path) {
+            if img.width() > 2560 || img.height() > 2560 {
+                img = img.resize(2560, 2560, image::imageops::FilterType::Triangle);
+            }
             let rgba = img.to_rgba8();
             let (w, h) = rgba.dimensions();
             let mut bgra = rgba.into_raw();
             rgba_to_bgra_in_place(&mut bgra);
             self.upload_bg_rgba(w, h, &bgra);
             self.loaded_bg_key = key.to_string();
+            true
+        } else {
+            false
         }
     }
 

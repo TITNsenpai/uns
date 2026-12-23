@@ -305,6 +305,10 @@ pub(crate) fn run_screenshot_verification(ctx: &mut VerifyContext<'_>, out_dir: 
         ctx.state.active_modal = ActiveModal::HelpGuide;
         ctx.state.help_tab = 0;
         ctx.render_and_capture(&out_dir.join("help_guide.png"));
+        ctx.state.help_tab = 4;
+        ctx.state.help_scroll_y = 0.0;
+        ctx.render_and_capture(&out_dir.join("help_support.png"));
+        ctx.state.help_tab = 0;
         ctx.state.active_modal = ActiveModal::None;
     }
 
