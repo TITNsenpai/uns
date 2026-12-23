@@ -1,21 +1,50 @@
-# أُنس | Uns (v2.3.0)
-
-رفيق قرآني متكامل مجاني ١٠٠٪ ومفتوح المصدر **بلا أي إعلانات أو تتبع** — يعمل الآن على **Windows (المثبت الرسمي + النسخة المحمولة Portable)**، و**Android للموبايل والتابلت**، و**شاشات Android TV**.
+<p align="center">
+  <b>العربية</b> &nbsp;|&nbsp; <a href="./README.en.md">English</a>
+</p>
 
 <p align="center">
-  <img src="docs/screenshots/windows-home.png" alt="الواجهة الرئيسية لبرنامج أُنس - Liquid Glass v2.3" width="880" />
+  <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/hero-light.svg"><img src="assets/readme/hero-dark.svg" alt="أُنس | Uns — تطبيق قرآن كريم مجاني بدون إعلانات لويندوز وأندرويد وأندرويد TV" width="100%"></picture>
 </p>
+
+<p align="center">
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-setup-light.svg"><img src="assets/readme/action-setup-dark.svg" alt="تحميل مثبت Windows الرسمي Uns-Setup-Windows-x64.exe" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-portable-light.svg"><img src="assets/readme/action-portable-dark.svg" alt="تحميل النسخة المحمولة Uns-Portable-Windows-x64.zip" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-apk-light.svg"><img src="assets/readme/action-apk-dark.svg" alt="تحميل تطبيق Android و Android TV بصيغة APK" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/tag/v2.3.0"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-guide-light.svg"><img src="assets/readme/action-guide-dark.svg" alt="صفحة الإصدار v2.3.0 وملف SHA256SUMS.txt" width="23%"></picture></a>
+</p>
+
+<div dir="rtl">
+
+# أُنس | Uns (v2.3.0)
+
+رفيق قرآني متكامل مجاني ١٠٠٪ ومفتوح المصدر **بلا أي إعلانات أو تتبع** — يعمل على **Windows (المثبت الرسمي + النسخة المحمولة Portable)**، و**Android للموبايل والتابلت**، و**شاشات Android TV**.
+
+</div>
+
+<p align="center">
+  <img src="docs/screenshots/windows-home.png" alt="الواجهة الرئيسية لبرنامج أُنس - Liquid Glass v2.3" width="900" />
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/pipeline-light.svg"><img src="assets/readme/pipeline-dark.svg" alt="معمارية تطبيق أُنس عبر المنصات" width="100%"></picture>
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/metrics-light.svg"><img src="assets/readme/metrics-dark.svg" alt="مواصفات أُنس الفعلية: 440+ قارئ، 12 صوت طبيعة حقيقي، 136 خلفية بدون علامات مائية، 0 إعلانات" width="100%"></picture>
+</p>
+
+<div dir="rtl">
 
 ## التحميل السريع (الإصدار v2.3.0)
 
-- **المثبت الرسمي لـ Windows 10/11 (`Uns-Setup-Windows-x64.exe` — 412.95 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — يفتح التطبيق تلقائيًا بعد التثبيت ويحفظ بياناتك عند التحديث.
-- **النسخة المحمولة لـ Windows (`Uns-Portable-Windows-x64.zip` — 405.69 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — تعمل مباشرة بدون تثبيت عبر `portable.flag` مع مجلد `resources/`.
-- **تطبيق Android & Android TV (`Uns-Android-TV.apk` — 66.70 MB):** [التحميل من Releases](https://github.com/TITNsenpai/uns/releases/latest) — حزمة موحدة للموبايل والتابلت (لمس وسحب) وللتلفاز (10-Foot UI + ريموت `D-Pad`).
-- **التحقق وبوابة التحميل المصورة:** ملف [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/latest) • صفحة الدليل المصور [`docs/index.html`](docs/index.html).
-
----
+- **المثبت الرسمي لـ Windows 10/11 (`Uns-Setup-Windows-x64.exe` — 412.95 MB):** [تحميل مباشر](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe) — يفتح التطبيق تلقائيًا بعد التثبيت ويحفظ بياناتك عند التحديث.
+- **النسخة المحمولة لـ Windows (`Uns-Portable-Windows-x64.zip` — 405.69 MB):** [تحميل مباشر](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip) — تعمل مباشرة بدون تثبيت عبر `portable.flag` مع مجلد `resources/`.
+- **تطبيق Android & Android TV (`Uns-Android-TV.apk` — 66.70 MB):** [تحميل مباشر](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk) — حزمة موحدة للموبايل والتابلت (لمس وسحب) وللتلفاز (10-Foot UI + ريموت `D-Pad`).
+- **التحقق وبوابة التحميل المصورة:** ملف [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/SHA256SUMS.txt) • صفحة الإصدار [`v2.3.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.3.0) • الدليل المصور [`docs/index.html`](docs/index.html).
 
 ## معاينة المنصات والمصحف ثلاثي الأبعاد
+
+</div>
 
 <table>
   <tr>
@@ -50,29 +79,27 @@
   </tr>
 </table>
 
----
+<div dir="rtl">
 
-## أبرز المميزات (الإصدار ٢.٣.٠)
+## أبرز المميزات
 
-- **تخطيطات متكيفة أصيلة لكل جهاز (Device-Native Adaptive Layouts):** تقسيم UI مخصص للموبايل (`<= 600dp` بشريط سفلي 5 تبويبات ومشغّل مصغّر يتمدد للوحة «التلاوة الآن»)، وللتابلت (`Split-Pane` وقائمة جانبية)، ولـ Android TV (`10-Foot Leanback UI` بهوامش Overscan وشاشة «الاستماع الآن» للريموت `D-Pad ↑↓←→` و`OK` و`Back`)، ولـ Windows Desktop (Direct3D11 + Direct2D).
-- **المصحف العتيق ثلاثي الأبعاد (3D Vintage Mushaf):** غلاف جلدي مذهّب، خامة ورق عتيق بـ ٣ درجات إضاءة (نهاري دافئ / مصباح ليلي / عتيق مذهّب)، حواف صفحات ديناميكية، تنقل فوري بالسور (١١٤) والأجزاء (٣٠) والصفحات (٦٠٤)، وتشغيل أي آية بمجرد لمسها.
-- **مصحف عثماني كامل أوفلاين + تزامن VAD ذكي + ٤٤٠+ قارئًا:** خط `AmiriQuran` مع التفسير والبحث الفوري، مع التزامن الدقيق واقتران التوقيت بملف الصوت الأساسي ومحرك تتبع صوتي (VAD 40ms + أوزان التجويد والمدود) لغير الموقّتين.
+- **تخطيطات متكيفة أصيلة لكل جهاز (Device-Native Adaptive Layouts):** تقسيم UI مخصص للموبايل (`<= 600dp` بشريط سفلي 5 تبويبات ومشغّل مصغّر)، وللتابلت (`Split-Pane` وقائمة جانبية)، ولـ Android TV (`10-Foot Leanback UI` بهوامش Overscan وتحكم ريموت `D-Pad`)، ولـ Windows Desktop (Direct3D11 + Direct2D).
+- **المصحف العتيق ثلاثي الأبعاد (3D Vintage Mushaf):** غلاف جلدي مذهّب، خامة ورق عتيق بـ ٣ درجات إضاءة، تنقل فوري بالسور (١١٤) والأجزاء (٣٠) والصفحات (٦٠٤)، وتشغيل أي آية بلمسة واحدة.
+- **مصحف عثماني كامل أوفلاين + تزامن VAD ذكي + ٤٤٠+ قارئًا:** خط `AmiriQuran` مع التفسير والبحث الفوري، ومحرك تتبع صوتي (VAD 40ms + أوزان التجويد والمدود) عند غياب ملف التوقيت.
 - **١٢ صوت طبيعة حقيقيًا (تسجيلات ميدانية نقية ١٠٠٪):** مطر هادئ على الأوراق، مطر على الزجاج، مطر غزير، أمواج البحر، جدول ونهر، شلال، قطرات ندى، رياح، عصافير الفجر، غابة، رعد بعيد، ومدفأة — بدون أي توليد برمجي.
-- **١٣٦ خلفية بدون علامات مائية (٨٤ فيديو سينمائيًا + ٥٢ صورة HD):** مع تبديل تلقائي مستقر (بما فيها فاصل ٣٠ ثانية) وزر تبديل فوري ورفع خلفيات خاصة.
-- **الجزيرة التفاعلية (Dynamic Island)، الشاشة الكاملة الحية، الختمة، الحفظ، ومواقيت الصلاة:** مدعومة بأزرار شاشة القفل (SMTC)، وإذاعة القرآن الكريم من القاهرة، ونافذة المساعدة والأسئلة الشائعة المدمجة.
+- **١٣٦ خلفية بدون علامات مائية (٨٤ فيديو سينمائيًا + ٥٢ صورة HD):** مع تبديل تلقائي مستقر ورفع خلفيات خاصة من جهازك.
+- **إشعارات تحديث داخل التطبيق + Dynamic Island + الختمة والحفظ ومواقيت الصلاة:** تفحص إصدارات GitHub الرسمية عبر جميع المنصات، ومدعومة بأزرار شاشة القفل (SMTC)، وإذاعة القرآن الكريم من القاهرة.
 
----
+## الأوفلاين والأونلاين
 
-## الاعتمادية والشبكة (الأوفلاين والأونلاين)
-
-- **يعمل أوفلاين ١٠٠٪:** نص المصحف العثماني كاملًا، المصحف 3D، البحث، خطة الختمة، العلامات، مواقيت الصلاة، الثيمات، الـ ١٢ صوت طبيعة، والخلفيات والصور المدمجة، وأي سورة أو تفسير محمّل مسبقًا.
-- **يحتاج إنترنت:** البث المباشر لتلاوات القرّاء وإذاعة القرآن الكريم من القاهرة، وجلب توقيتات الكلمات وتنزيل السور/التفسير لأول مرة.
-
----
+- **يعمل أوفلاين ١٠٠٪:** نص المصحف العثماني كاملًا، المصحف 3D، البحث، خطة الختمة، العلامات، مواقيت الصلاة، الثيمات، الـ ١٢ صوت طبيعة، والخلفيات المدمجة، وأي سورة أو تفسير محمّل مسبقًا.
+- **يحتاج إنترنت:** البث المباشر لتلاوات القرّاء وإذاعة القرآن الكريم من القاهرة، وجلب توقيتات الكلمات وتنزيل السور/التفسير وفحص التحديثات لأول مرة.
 
 ## البناء والتشغيل من المصدر
 
-### Windows (محرك Rust الأصيل + المثبّت)
+</div>
+
+### Windows (Rust Native + Installer)
 ```powershell
 cargo test --manifest-path src-tauri/Cargo.toml --offline
 cargo build --manifest-path src-tauri/Cargo.toml --release --offline
@@ -90,8 +117,6 @@ $env:UNS_KEYSTORE_PASS = "<your-keystore-password>"
 .\android\build_apk.ps1
 ```
 
----
-
 ## هيكل المشروع
 
 ```text
@@ -101,29 +126,29 @@ uns/
 ├── installer/            # المثبّت ومزيل التثبيت المستقل (uns-setup.exe)
 ├── android/              # مشروع Android & Android TV الأصلي (MainActivity + WebView + Leanback)
 ├── docs/                 # بوابة التحميل والدليل المصوّر (docs/index.html) ولقطات الشاشة
-├── .github/workflows/    # أتمتة الاختبار والبناء وإصدار Windows
+├── assets/readme/        # كروت SVG المتحركة (Dark + Light)
+├── repo-cards.json       # إعدادات توليد الكروت عبر repo-style-kit
+├── README.en.md          # النسخة الإنجليزية الكاملة
 └── LICENSE               # رخصة MIT
 ```
 
 <details>
 <summary><sub><b>دعم استمرار تطوير أُنس (اختياري)</b></sub></summary>
 
-<br />
-
-تطبيق **«أُنس | Uns»** مجاني ١٠٠٪ بلا إعلانات أو اشتراكات. إذا نفعك التطبيق، يمكنك دعم تطويره اختياريًا عبر أي وسيلة تناسبك:
+<p align="center">
+  <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/support-light.svg"><img src="assets/readme/support-dark.svg" alt="وسائل دعم تطوير أُنس الاختيارية" width="100%"></picture>
+</p>
 
 | الوسيلة | الشبكة | الرقم / الرابط / العنوان |
 | :--- | :--- | :--- |
-| **Vodafone Cash** | مصر | `01023662469` |
-| **InstaPay** | مصر | [ipn.eg/S/titn.mw1/instapay/261qia](https://ipn.eg/S/titn.mw1/instapay/261qia) |
+| **Vodafone Cash** | `Egypt` | `01023662469` |
+| **InstaPay** | `Egypt` | [ipn.eg/S/titn.mw1/instapay/261qia](https://ipn.eg/S/titn.mw1/instapay/261qia) |
 | **USDT** | `BEP20` | `0xc06a83bdc96a836441de5bd10a61937e120c2e6e` |
 | **ETH** | `Ethereum` | `0xc06a83bdc96a836441de5bd10a61937e120c2e6e` |
 | **BTC** | `Bitcoin` | `bc1pmzuefw2z5jx9xmmnu696tmtfr4nu9yvvedsvtasfd78wj35m3r8sg8f3ds` |
 
 </details>
 
----
-
-## الترخيص
-
-مفتوح المصدر تحت رخصة [MIT License](LICENSE).
+<p align="center">
+  <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/footer-light.svg"><img src="assets/readme/footer-dark.svg" alt="تذييل صفحة أُنس — رخصة MIT" width="100%"></picture>
+</p>

@@ -1,0 +1,142 @@
+<p align="center">
+  <a href="./README.md">العربية</a> &nbsp;|&nbsp; <b>English</b>
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/hero-light.svg"><img src="assets/readme/hero-dark.svg" alt="Uns Quran App — free, open-source, ad-free Quran companion for Windows, Android, and Android TV" width="100%"></picture>
+</p>
+
+<p align="center">
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-setup-light.svg"><img src="assets/readme/action-setup-dark.svg" alt="Download Windows Setup EXE" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-portable-light.svg"><img src="assets/readme/action-portable-dark.svg" alt="Download Windows Portable ZIP" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-apk-light.svg"><img src="assets/readme/action-apk-dark.svg" alt="Download Android and Android TV APK" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/tag/v2.3.0"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-guide-light.svg"><img src="assets/readme/action-guide-dark.svg" alt="Release v2.3.0 notes and SHA256SUMS" width="23%"></picture></a>
+</p>
+
+# Uns (أُنس) — v2.3.0
+
+Free, open-source, **100% ad-free** Quran companion with an interactive **Liquid Glass UI** — running natively on **Windows (Setup & Portable)**, **Android Phone & Tablet**, and **Android TV** (10-Foot UI with D-Pad remote navigation).
+
+<p align="center">
+  <img src="docs/screenshots/windows-home.png" alt="Uns Windows desktop home interface with Liquid Glass" width="900" />
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/pipeline-light.svg"><img src="assets/readme/pipeline-dark.svg" alt="Uns cross-platform architecture pipeline" width="100%"></picture>
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/metrics-light.svg"><img src="assets/readme/metrics-dark.svg" alt="Uns verified metrics: 440+ reciters, 12 real ambience recordings, 136 watermark-free backgrounds, 0 ads" width="100%"></picture>
+</p>
+
+## Quick Download (v2.3.0)
+
+- **Windows 10/11 Setup (`Uns-Setup-Windows-x64.exe` — 412.95 MB):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe) — auto-launches after install and preserves user data on upgrade.
+- **Windows Portable (`Uns-Portable-Windows-x64.zip` — 405.69 MB):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip) — runs directly with no installation via `portable.flag`.
+- **Android & Android TV (`Uns-Android-TV.apk` — 66.70 MB):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk) — unified APK for phones, tablets, and Android TV (`D-Pad` remote).
+- **Checksums & Visual Guide:** [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/SHA256SUMS.txt) • [Release `v2.3.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.3.0) • [`docs/index.html`](docs/index.html).
+
+## Platform Preview
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/mushaf-3d.png" alt="3D Vintage Mushaf with realistic page turns" width="420" /><br />
+      <b>3D Vintage Mushaf (604 pages, leather &amp; paper)</b>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/android-tv.png" alt="Uns Android TV 10-foot interface" width="420" /><br />
+      <b>Android TV 10-Foot UI + D-Pad + Cairo Radio</b>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/android-mobile.png" alt="Uns Android mobile UI" width="240" /><br />
+      <b>Android Phone (bottom nav + mini player)</b>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/android-tablet-3d.png" alt="Uns Android tablet with 3D Mushaf" width="420" /><br />
+      <b>Android Tablet with open 3D Mushaf</b>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/help-faq.png" alt="Help and FAQ dialog" width="420" /><br />
+      <b>Built-in Help, Offline Guide &amp; FAQ</b>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/windows-installer.png" alt="Uns Windows Liquid Glass installer" width="420" /><br />
+      <b>Custom Windows Liquid Glass Installer</b>
+    </td>
+  </tr>
+</table>
+
+## Key Features
+
+- **Device-Native Adaptive Layouts:** Dedicated UX for phone (`<= 600dp`), tablet (`Split-Pane`), Android TV (`10-Foot Leanback UI` with overscan margins & `D-Pad`), and Windows Desktop (`Direct3D11 + Direct2D`).
+- **3D Vintage Mushaf:** Leather-bound gilded cover, aged paper lighting presets, instant navigation across all 114 surahs / 30 juz / 604 pages, and tap-to-play verses.
+- **Offline Uthmani Quran + VAD Word Sync + 440+ Reciters:** `AmiriQuran` typography, search, tafsir, and a 40ms Voice Activity Detection fallback when timed word files are unavailable.
+- **12 Real Nature Ambience Recordings:** Pure field recordings (gentle rain on leaves, rain on glass, ocean waves, stream, waterfall, wind, dawn birds, forest, distant thunder, fireplace) — zero synthesized noise.
+- **136 Watermark-Free Backgrounds:** 84 cinematic videos + 52 HD photos, auto-rotation, and custom photo/video uploads.
+- **In-App Update Notifier + Dynamic Island + Khatma, Hifz & Prayer Times:** Checks official GitHub releases across every platform, with SMTC media controls and Cairo Quran Radio.
+
+## Offline vs. Online
+
+- **100% Offline:** Full Uthmani Quran text, 3D Mushaf, search, Khatma tracker, bookmarks, prayer times, themes, all 12 real ambience tracks, bundled backgrounds, and previously downloaded surahs/tafsir.
+- **Requires Internet:** Streaming reciters & Cairo Quran Radio, initial download of word timings / surahs / tafsir, and checking GitHub for new releases.
+
+## Build from Source
+
+### Windows (Rust Native + Installer)
+```powershell
+cargo test --manifest-path src-tauri/Cargo.toml --offline
+cargo build --manifest-path src-tauri/Cargo.toml --release --offline
+
+cd installer
+..\node_modules\.bin\tauri.cmd build --no-bundle
+cd ..
+
+.\installer\src-tauri\target\release\uns-setup.exe --pack .\uns-setup.exe .\src-tauri\target\release\uns.exe .\src
+```
+
+### Android & Android TV APK
+```powershell
+$env:UNS_KEYSTORE_PASS = "<your-keystore-password>"
+.\android\build_apk.ps1
+```
+
+## Repository Structure
+
+```text
+uns/
+├── src/                  # Shared UI (HTML/CSS/JS + 3D Mushaf + Android TV D-Pad)
+├── src-tauri/            # Windows Rust core (Direct3D11/Direct2D + Audio + Sync + Island)
+├── installer/            # Standalone Liquid Glass installer/uninstaller (uns-setup.exe)
+├── android/              # Android & Android TV native shell (MainActivity + WebView + Leanback)
+├── docs/                 # Download portal (docs/index.html) & real screenshots
+├── assets/readme/        # Self-contained animated SVG cards (Dark + Light)
+├── repo-cards.json       # Card generator config (repo-style-kit)
+├── README.md             # Arabic documentation (default)
+└── LICENSE               # MIT License
+```
+
+<details>
+<summary><sub>Support continued development of Uns (optional)</sub></summary>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/support-light.svg"><img src="assets/readme/support-dark.svg" alt="Optional support methods for Uns" width="100%"></picture>
+</p>
+
+| Method | Network | Copy / Link |
+| :--- | :--- | :--- |
+| **Vodafone Cash** | `Egypt` | `01023662469` |
+| **InstaPay** | `Egypt` | [ipn.eg/S/titn.mw1/instapay/261qia](https://ipn.eg/S/titn.mw1/instapay/261qia) |
+| **USDT** | `BEP20` | `0xc06a83bdc96a836441de5bd10a61937e120c2e6e` |
+| **ETH** | `Ethereum` | `0xc06a83bdc96a836441de5bd10a61937e120c2e6e` |
+| **BTC** | `Bitcoin` | `bc1pmzuefw2z5jx9xmmnu696tmtfr4nu9yvvedsvtasfd78wj35m3r8sg8f3ds` |
+
+</details>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/footer-light.svg"><img src="assets/readme/footer-dark.svg" alt="Uns footer — MIT License" width="100%"></picture>
+</p>
