@@ -7,13 +7,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Setup-Windows-x64.exe"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-setup-light.svg"><img src="assets/readme/action-setup-dark.svg" alt="Download Windows Setup EXE" width="23%"></picture></a>
-  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Portable-Windows-x64.zip"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-portable-light.svg"><img src="assets/readme/action-portable-dark.svg" alt="Download Windows Portable ZIP" width="23%"></picture></a>
-  <a href="https://github.com/TITNsenpai/uns/releases/tag/v2.4.0"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-apk-light.svg"><img src="assets/readme/action-apk-dark.svg" alt="Download separate Android Mobile, Tablet and TV APKs" width="23%"></picture></a>
-  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.4.0/SHA256SUMS.txt"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-guide-light.svg"><img src="assets/readme/action-guide-dark.svg" alt="Release v2.4.0 SHA256SUMS" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.5.0/Uns-Setup-Windows-x64.exe"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-setup-light.svg"><img src="assets/readme/action-setup-dark.svg" alt="Download Windows Setup EXE" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.5.0/Uns-Portable-Windows-x64.zip"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-portable-light.svg"><img src="assets/readme/action-portable-dark.svg" alt="Download Windows Portable ZIP" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/tag/v2.5.0"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-apk-light.svg"><img src="assets/readme/action-apk-dark.svg" alt="Download separate Android Mobile, Tablet and TV APKs" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.5.0/SHA256SUMS.txt"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-guide-light.svg"><img src="assets/readme/action-guide-dark.svg" alt="Release v2.5.0 SHA256SUMS" width="23%"></picture></a>
 </p>
 
-# Uns (أُنس) — v2.4.0 (Separate Platform Builds)
+# Uns (أُنس) — v2.5.0 (Separate Platform Builds)
 
 Free, open-source, **100% ad-free** Quran companion with an interactive **Liquid Glass UI** — now shipped with **dedicated, isolated builds for every platform** (zero cross-platform CSS/layout collisions): **Windows Desktop (Setup & Portable)**, **Linux Desktop (AppImage & DEB via Tauri v2)**, **Android Phone**, **Android Tablet**, and **Android TV**.
 
@@ -29,20 +29,20 @@ Free, open-source, **100% ad-free** Quran companion with an interactive **Liquid
   <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/metrics-light.svg"><img src="assets/readme/metrics-dark.svg" alt="Uns verified metrics: 440+ reciters, 12 real ambience recordings, 136 watermark-free backgrounds, 0 ads" width="100%"></picture>
 </p>
 
-## Direct Downloads (v2.4.0 — 5 Separate Platforms)
+## Direct Downloads (v2.5.0 — 5 Separate Platforms)
 
-- **Windows 10/11 Setup (`Uns-Setup-Windows-x64.exe`):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Setup-Windows-x64.exe)
-- **Windows Portable (`Uns-Portable-Windows-x64.zip`):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Portable-Windows-x64.zip)
+- **Windows 10/11 Setup (`Uns-Setup-Windows-x64.exe`):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.5.0/Uns-Setup-Windows-x64.exe)
+- **Windows Portable (`Uns-Portable-Windows-x64.zip`):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.5.0/Uns-Portable-Windows-x64.zip)
 - **Linux Desktop (`Tauri v2 + WebKit2GTK 4.1`):**
-  - [Uns-Linux-x86_64.AppImage](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Linux-x86_64.AppImage) (`chmod +x` and run)
-  - [Uns-Linux-amd64.deb](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Linux-amd64.deb) (Ubuntu / Debian)
-- **Android — 3 Separate Signed APKs:**
-  - **Mobile (`com.uns.quran.mobile`):** [Uns-Android-Mobile.apk](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Android-Mobile.apk) — bottom nav, high-contrast reader, single-leaf 3D Mushaf.
-  - **Tablet (`com.uns.quran.tablet`):** [Uns-Android-Tablet.apk](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Android-Tablet.apk) — split-pane reader, two-page 3D Mushaf spread.
-  - **Android TV (`com.uns.quran.tv`):** [Uns-Android-TV.apk](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Android-TV.apk) — 10-Foot Leanback UI, D-Pad only.
-- **Checksums, Visual Guide & Real-Device Testing:** [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/SHA256SUMS.txt) • [Release `v2.4.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.4.0) • [`docs/index.html`](docs/index.html) • [`docs/TESTING.md`](docs/TESTING.md).
+  - [Uns-Linux-x86_64.AppImage](https://github.com/TITNsenpai/uns/releases/download/v2.5.0/Uns-Linux-x86_64.AppImage) (`chmod +x` and run)
+  - [Uns-Linux-amd64.deb](https://github.com/TITNsenpai/uns/releases/download/v2.5.0/Uns-Linux-amd64.deb) (Ubuntu / Debian)
+- **Android — 3 Separate Signed APKs (Native Kotlin Compose):**
+  - **Mobile (`com.uns.quran.mobile`):** [Uns-Android-Mobile.apk](https://github.com/TITNsenpai/uns/releases/download/v2.5.0/Uns-Android-Mobile.apk) — bottom nav, high-contrast reader, single-leaf 3D Mushaf.
+  - **Tablet (`com.uns.quran.tablet`):** [Uns-Android-Tablet.apk](https://github.com/TITNsenpai/uns/releases/download/v2.5.0/Uns-Android-Tablet.apk) — split-pane reader, two-page 3D Mushaf spread.
+  - **Android TV (`com.uns.quran.tv`):** [Uns-Android-TV.apk](https://github.com/TITNsenpai/uns/releases/download/v2.5.0/Uns-Android-TV.apk) — 10-Foot Leanback UI, D-Pad only.
+- **Checksums, Visual Guide & Real-Device Testing:** [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.5.0/SHA256SUMS.txt) • [Release `v2.5.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.5.0) • [`docs/index.html`](docs/index.html) • [`docs/TESTING.md`](docs/TESTING.md).
 
-> **`v2.5.0` Development (complete on `main` — awaiting device testing before tagging):** All three Android apps (**Mobile / Tablet / TV**) have been rebuilt natively with **Kotlin + Jetpack Compose** (`Haze` Liquid Glass + `Media3` + `androidx.tv.material3`, `~57 MB`), **Linux Desktop (`linux/src-tauri/`)** now ships a full Tauri v2 Rust backend sharing the 4-platform audio mirror `catalog.rs`, and Windows PC adds Adhkar, Daily Streak/Wird goals, `1080×1080 PNG` Ayah Share Cards, Colored Bookmarks, and Hifz progressive word hiding + mic comparison. Download links above point to the latest published release (`v2.4.0`) until `v2.5.0` is tagged.
+> **What's New in `v2.5.0`:** All three Android apps (**Mobile / Tablet / TV**) are rebuilt natively with **Kotlin + Jetpack Compose** (`Haze` Liquid Glass + `Media3` + `androidx.tv.material3`, `~57 MB`), **Linux Desktop (`linux/src-tauri/`)** ships a full Tauri v2 Rust backend with GStreamer support and shared audio mirrors, and **Windows PC** adds end-to-end layout/popover fixes plus Adhkar, Daily Streak/Wird goals, `1080×1080 PNG` Ayah Share Cards, Colored Bookmarks, and Hifz progressive hiding + mic comparison.
 
 ## Platform Preview
 
