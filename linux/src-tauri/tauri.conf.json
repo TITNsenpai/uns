@@ -4,7 +4,7 @@
   "version": "2.4.0",
   "identifier": "com.uns.app.linux",
   "build": {
-    "beforeBuildCommand": "node ../prepare_dist.mjs",
+    "beforeBuildCommand": "node prepare_dist.mjs",
     "frontendDist": "../dist"
   },
   "app": {
