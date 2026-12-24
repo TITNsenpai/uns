@@ -7,10 +7,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-setup-light.svg"><img src="assets/readme/action-setup-dark.svg" alt="تحميل مثبت Windows الرسمي Uns-Setup-Windows-x64.exe" width="23%"></picture></a>
-  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-portable-light.svg"><img src="assets/readme/action-portable-dark.svg" alt="تحميل النسخة المحمولة Uns-Portable-Windows-x64.zip" width="23%"></picture></a>
-  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-apk-light.svg"><img src="assets/readme/action-apk-dark.svg" alt="تحميل تطبيق Android و Android TV بصيغة APK" width="23%"></picture></a>
-  <a href="https://github.com/TITNsenpai/uns/releases/tag/v2.3.0"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-guide-light.svg"><img src="assets/readme/action-guide-dark.svg" alt="صفحة الإصدار v2.3.0 وملف SHA256SUMS.txt" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Setup-Windows-x64.exe"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-setup-light.svg"><img src="assets/readme/action-setup-dark.svg" alt="تحميل مثبت Windows الرسمي Uns-Setup-Windows-x64.exe" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Portable-Windows-x64.zip"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-portable-light.svg"><img src="assets/readme/action-portable-dark.svg" alt="تحميل النسخة المحمولة Uns-Portable-Windows-x64.zip" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/tag/v2.4.0"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-apk-light.svg"><img src="assets/readme/action-apk-dark.svg" alt="تحميل نسخ Android المنفصلة Mobile و Tablet و TV" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.4.0/SHA256SUMS.txt"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-guide-light.svg"><img src="assets/readme/action-guide-dark.svg" alt="ملف التحقق SHA256SUMS.txt للإصدار v2.4.0" width="23%"></picture></a>
 </p>
 
 <div dir="rtl">
@@ -35,18 +35,18 @@
 
 <div dir="rtl">
 
-## التحميل والنسخ المنفصلة
+## التحميل المباشر (الإصدار v2.4.0 — 5 منصات منفصلة)
 
-> **أحدث إصدار منشور حاليًا للتحميل المباشر (`v2.3.0`):** الروابط بالأسفل تعمل فورًا بدون أخطاء. **الإصدار `v2.4.0` (في الكود المصدري حاليًا)** يفصل كل منصة إلى حزمة مستقلة تمامًا ويبني تلقائيًا عبر GitHub Actions (بمجرد نشر تاج `v2.4.0` وتوقيع مفاتيح الإصدار):
-
-- **Windows 10/11 Setup (`Uns-Setup-Windows-x64.exe` — 412.95 MB):** [تحميل v2.3.0](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe)
-- **Windows Portable (`Uns-Portable-Windows-x64.zip` — 405.69 MB):** [تحميل v2.3.0](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip)
-- **Linux Desktop (`v2.4.0` — `linux/` عبر Tauri v2 + WebKit2GTK 4.1):** حزمتا `Uns-Linux-x86_64.AppImage` و`Uns-Linux-amd64.deb` عبر GitHub Actions (`ubuntu-22.04`).
-- **Android Mobile / Tablet / TV (منفصلة في `v2.4.0`):**
-  - `Uns-Android-Mobile.apk` (`com.uns.quran.mobile`) — هاتف مستقل بشريط سفلي ومصحف 3D بصفحة واحدة.
-  - `Uns-Android-Tablet.apk` (`com.uns.quran.tablet`) — تابلت مستقل بوضع Split-Pane ومصحف 3D بصفحتين.
-  - `Uns-Android-TV.apk` (`com.uns.quran.tv`) — تلفاز مستقل Leanback 10-Foot UI بالريموت فقط. *(رابط [الإصدار v2.3.0 السابق](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk) ما زال متاحًا)*
-- **التحقق والدليل المصوّر:** [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/SHA256SUMS.txt) • صفحة الإصدار [`v2.3.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.3.0) • الدليل المصور [`docs/index.html`](docs/index.html) • دليل الاختبار على جهاز فعلي [`docs/TESTING.md`](docs/TESTING.md).
+- **Windows 10/11 Setup (`Uns-Setup-Windows-x64.exe`):** [تحميل مباشر](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Setup-Windows-x64.exe)
+- **Windows Portable (`Uns-Portable-Windows-x64.zip`):** [تحميل مباشر](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Portable-Windows-x64.zip)
+- **Linux Desktop (`Tauri v2 + WebKit2GTK 4.1`):**
+  - [Uns-Linux-x86_64.AppImage](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Linux-x86_64.AppImage) (مباشر مع `chmod +x`)
+  - [Uns-Linux-amd64.deb](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Linux-amd64.deb) (Ubuntu / Debian)
+- **Android — ٣ نسخ منفصلة وموقّعة رسميًا:**
+  - **الموبايل (`com.uns.quran.mobile`):** [Uns-Android-Mobile.apk](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Android-Mobile.apk) — شريط سفلي، قارئ عالي التباين، ومصحف 3D بصفحة واحدة.
+  - **التابلت (`com.uns.quran.tablet`):** [Uns-Android-Tablet.apk](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Android-Tablet.apk) — Split-Pane ومصحف 3D بصفحتين.
+  - **التلفاز (`com.uns.quran.tv`):** [Uns-Android-TV.apk](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Android-TV.apk) — Leanback 10-Foot UI بالريموت فقط.
+- **التحقق والدليل المصوّر:** [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/SHA256SUMS.txt) • صفحة الإصدار [`v2.4.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.4.0) • الدليل المصور [`docs/index.html`](docs/index.html) • دليل الاختبار [`docs/TESTING.md`](docs/TESTING.md).
 
 ## معاينة المنصات والمصحف ثلاثي الأبعاد
 

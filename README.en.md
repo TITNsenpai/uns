@@ -7,10 +7,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-setup-light.svg"><img src="assets/readme/action-setup-dark.svg" alt="Download Windows Setup EXE" width="23%"></picture></a>
-  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-portable-light.svg"><img src="assets/readme/action-portable-dark.svg" alt="Download Windows Portable ZIP" width="23%"></picture></a>
-  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-apk-light.svg"><img src="assets/readme/action-apk-dark.svg" alt="Download Android and Android TV APK" width="23%"></picture></a>
-  <a href="https://github.com/TITNsenpai/uns/releases/tag/v2.3.0"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-guide-light.svg"><img src="assets/readme/action-guide-dark.svg" alt="Release v2.3.0 notes and SHA256SUMS" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Setup-Windows-x64.exe"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-setup-light.svg"><img src="assets/readme/action-setup-dark.svg" alt="Download Windows Setup EXE" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Portable-Windows-x64.zip"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-portable-light.svg"><img src="assets/readme/action-portable-dark.svg" alt="Download Windows Portable ZIP" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/tag/v2.4.0"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-apk-light.svg"><img src="assets/readme/action-apk-dark.svg" alt="Download separate Android Mobile, Tablet and TV APKs" width="23%"></picture></a>
+  <a href="https://github.com/TITNsenpai/uns/releases/download/v2.4.0/SHA256SUMS.txt"><picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/action-guide-light.svg"><img src="assets/readme/action-guide-dark.svg" alt="Release v2.4.0 SHA256SUMS" width="23%"></picture></a>
 </p>
 
 # Uns (أُنس) — v2.4.0 (Separate Platform Builds)
@@ -29,18 +29,18 @@ Free, open-source, **100% ad-free** Quran companion with an interactive **Liquid
   <picture><source media="(prefers-color-scheme: light)" srcset="assets/readme/metrics-light.svg"><img src="assets/readme/metrics-dark.svg" alt="Uns verified metrics: 440+ reciters, 12 real ambience recordings, 136 watermark-free backgrounds, 0 ads" width="100%"></picture>
 </p>
 
-## Downloads & Separate Platform Packages
+## Direct Downloads (v2.4.0 — 5 Separate Platforms)
 
-> **Latest published binaries (`v2.3.0`):** Direct links below are live. **Source `v2.4.0`** splits every platform into its own isolated package and adds Linux Desktop (`.AppImage` / `.deb`) via GitHub Actions:
-
-- **Windows 10/11 Setup (`Uns-Setup-Windows-x64.exe` — 412.95 MB):** [Download v2.3.0](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe)
-- **Windows Portable (`Uns-Portable-Windows-x64.zip` — 405.69 MB):** [Download v2.3.0](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip)
-- **Linux Desktop (`v2.4.0` — `linux/` via Tauri v2 + WebKit2GTK 4.1):** `Uns-Linux-x86_64.AppImage` & `Uns-Linux-amd64.deb` built automatically on `ubuntu-22.04` in GitHub Actions.
-- **Separate Android APKs (`v2.4.0`):**
-  - `Uns-Android-Mobile.apk` (`com.uns.quran.mobile`) — dedicated phone UI, bottom nav, single-leaf 3D Mushaf.
-  - `Uns-Android-Tablet.apk` (`com.uns.quran.tablet`) — dedicated tablet UI, split-pane reader, two-page 3D Mushaf spread.
-  - `Uns-Android-TV.apk` (`com.uns.quran.tv`) — dedicated 10-Foot Leanback TV UI, D-Pad only. *(Previous [v2.3.0 APK](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Android-TV.apk) remains available)*
-- **Checksums, Visual Guide & Real-Device Testing:** [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.3.0/SHA256SUMS.txt) • [Release `v2.3.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.3.0) • [`docs/index.html`](docs/index.html) • [`docs/TESTING.md`](docs/TESTING.md).
+- **Windows 10/11 Setup (`Uns-Setup-Windows-x64.exe`):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Setup-Windows-x64.exe)
+- **Windows Portable (`Uns-Portable-Windows-x64.zip`):** [Direct Download](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Portable-Windows-x64.zip)
+- **Linux Desktop (`Tauri v2 + WebKit2GTK 4.1`):**
+  - [Uns-Linux-x86_64.AppImage](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Linux-x86_64.AppImage) (`chmod +x` and run)
+  - [Uns-Linux-amd64.deb](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Linux-amd64.deb) (Ubuntu / Debian)
+- **Android — 3 Separate Signed APKs:**
+  - **Mobile (`com.uns.quran.mobile`):** [Uns-Android-Mobile.apk](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Android-Mobile.apk) — bottom nav, high-contrast reader, single-leaf 3D Mushaf.
+  - **Tablet (`com.uns.quran.tablet`):** [Uns-Android-Tablet.apk](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Android-Tablet.apk) — split-pane reader, two-page 3D Mushaf spread.
+  - **Android TV (`com.uns.quran.tv`):** [Uns-Android-TV.apk](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Android-TV.apk) — 10-Foot Leanback UI, D-Pad only.
+- **Checksums, Visual Guide & Real-Device Testing:** [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/SHA256SUMS.txt) • [Release `v2.4.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.4.0) • [`docs/index.html`](docs/index.html) • [`docs/TESTING.md`](docs/TESTING.md).
 
 ## Platform Preview
 

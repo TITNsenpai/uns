@@ -9,10 +9,10 @@
   "outDir": "assets/readme",
   "badges": ["v2.4.0", "MIT License", "440+ Reciters", "Offline Text", "5 Separate Targets"],
   "actions": [
-    { "id": "setup", "kicker": "WINDOWS", "label": "Setup (413 MB)", "icon": "windows", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Setup-Windows-x64.exe" },
-    { "id": "portable", "kicker": "PORTABLE", "label": "ZIP (406 MB)", "icon": "zip", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.3.0/Uns-Portable-Windows-x64.zip" },
-    { "id": "apk", "kicker": "ANDROID & TV", "label": "Separate APKs", "icon": "android", "url": "https://github.com/TITNsenpai/uns/releases/latest" },
-    { "id": "guide", "kicker": "VERIFY", "label": "Guide & SHA256", "icon": "shield", "url": "https://github.com/TITNsenpai/uns/releases/tag/v2.3.0" }
+    { "id": "setup", "kicker": "WINDOWS", "label": "Setup x64", "icon": "windows", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Setup-Windows-x64.exe" },
+    { "id": "portable", "kicker": "PORTABLE", "label": "Portable ZIP", "icon": "zip", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Portable-Windows-x64.zip" },
+    { "id": "apk", "kicker": "ANDROID & TV", "label": "3 Separate APKs", "icon": "android", "url": "https://github.com/TITNsenpai/uns/releases/tag/v2.4.0" },
+    { "id": "guide", "kicker": "VERIFY", "label": "SHA256SUMS", "icon": "shield", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.4.0/SHA256SUMS.txt" }
   ],
   "pipeline": {
     "header": "PLATFORM_GRAPH // 5 ISOLATED TARGET BUILDS",
