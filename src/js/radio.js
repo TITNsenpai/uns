@@ -4,8 +4,12 @@
 
 const CAIRO_STREAM_URLS = [
   "https://stream.radiojar.com/8s5u5tpdtwzuv",
-  "https://n0a.radiojar.com/8s5u5tpdtwzuv",
+  "https://awwabradio.com/cairo",
+  "https://radio.xecod.com/station/quran-cairo",
+  "https://backup.qurango.net/radio/mix",
 ];
+
+const CONNECT_TIMEOUT_MS = 8000;
 
 export class CairoQuranRadio {
   constructor(callbacks) {
@@ -15,8 +19,11 @@ export class CairoQuranRadio {
     this.active = false;
     this.isPlaying = false;
     this.urlIndex = 0;
+    this.streamToken = 0;
+    this.connectTimer = null;
 
     this.audio.addEventListener("playing", () => {
+      this.clearConnectTimer();
       this.isPlaying = true;
       this.callbacks.onStateChange?.({ active: this.active, playing: true, buffering: false });
     });
@@ -34,27 +41,69 @@ export class CairoQuranRadio {
 
     this.audio.addEventListener("error", () => {
       if (!this.active) return;
-      if (this.urlIndex + 1 < CAIRO_STREAM_URLS.length) {
-        this.urlIndex += 1;
-        this.startStream();
-      } else {
-        this.stop();
-        this.callbacks.onError?.("تعذر الاتصال ببث إذاعة القرآن الكريم — تأكد من اتصال الإنترنت.");
-      }
+      this.advanceOrFail();
     });
+  }
+
+  clearConnectTimer() {
+    if (this.connectTimer !== null) {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = null;
+    }
+  }
+
+  advanceOrFail() {
+    if (!this.active) return;
+    this.clearConnectTimer();
+    if (this.urlIndex + 1 < CAIRO_STREAM_URLS.length) {
+      this.urlIndex += 1;
+      this.startStream();
+    } else {
+      this.stop();
+      this.callbacks.onError?.("تعذر الاتصال ببث إذاعة القرآن الكريم — تأكد من اتصال الإنترنت.");
+    }
   }
 
   setVolume(volume) {
     this.audio.volume = Math.max(0, Math.min(1, volume));
   }
 
-  startStream() {
-    const url = CAIRO_STREAM_URLS[this.urlIndex];
-    // Append cache-buster so reconnects always pull fresh live audio instead of stale buffer.
-    this.audio.src = `${url}?t=${Date.now()}`;
+  async startStream() {
+    const token = ++this.streamToken;
+    this.clearConnectTimer();
+    let url = CAIRO_STREAM_URLS[this.urlIndex];
+    if (
+      url.includes("radiojar.com") &&
+      typeof window !== "undefined" &&
+      window.__UNS_TARGET__ === "linux" &&
+      typeof window.__TAURI__?.core?.invoke === "function"
+    ) {
+      try {
+        url = await window.__TAURI__.core.invoke("resolve_radio_stream_url", { url });
+      } catch (err) {
+        console.warn("Radio HTTPS redirect resolution failed:", err);
+        if (token === this.streamToken && this.active) {
+          this.advanceOrFail();
+        }
+        return;
+      }
+    }
+    if (token !== this.streamToken || !this.active) return;
+
+    this.connectTimer = setTimeout(() => {
+      if (token === this.streamToken && this.active && !this.isPlaying) {
+        this.advanceOrFail();
+      }
+    }, CONNECT_TIMEOUT_MS);
+
+    this.audio.src = url;
     this.audio.load();
     this.audio.play().catch((err) => {
+      if (err?.name === "AbortError" || token !== this.streamToken || !this.active) {
+        return;
+      }
       console.warn("Radio playback interrupted:", err);
+      this.advanceOrFail();
     });
   }
 
@@ -66,6 +115,8 @@ export class CairoQuranRadio {
   }
 
   stop() {
+    this.streamToken += 1;
+    this.clearConnectTimer();
     this.active = false;
     this.isPlaying = false;
     this.audio.pause();

@@ -10,7 +10,9 @@ use windows::Media::Playback::{MediaPlaybackState, MediaPlayer};
 
 const CAIRO_STREAM_URLS: &[&str] = &[
     "https://stream.radiojar.com/8s5u5tpdtwzuv",
-    "https://n0a.radiojar.com/8s5u5tpdtwzuv",
+    "https://awwabradio.com/cairo",
+    "https://radio.xecod.com/station/quran-cairo",
+    "https://backup.qurango.net/radio/mix",
 ];
 
 #[derive(Debug, Clone, Default)]
@@ -32,6 +34,7 @@ pub struct WinRtMediaController {
     radio_failed_flag: Arc<AtomicBool>,
     radio_active: bool,
     radio_url_idx: usize,
+    radio_opening_started_at: Option<Instant>,
     source_opened: bool,
     volume: f64,
     speed: f64,
@@ -54,6 +57,7 @@ impl WinRtMediaController {
             radio_failed_flag: Arc::new(AtomicBool::new(false)),
             radio_active: false,
             radio_url_idx: 0,
+            radio_opening_started_at: None,
             source_opened: false,
             volume: initial_volume.clamp(0.0, 1.0),
             speed: initial_speed.clamp(0.5, 2.0),
@@ -302,6 +306,7 @@ impl WinRtMediaController {
         if let Some(p) = self.player.as_ref() {
             let _ = p.Pause();
         }
+        self.opening_started_at = None;
         self.radio_active = true;
         self.radio_url_idx = 0;
         self.radio_failed_flag.store(false, Ordering::Relaxed);
@@ -310,12 +315,7 @@ impl WinRtMediaController {
 
     fn open_radio_url(&mut self) {
         let url = CAIRO_STREAM_URLS[self.radio_url_idx % CAIRO_STREAM_URLS.len()];
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let full = format!("{url}?t={stamp}");
-        let h_str = HSTRING::from(full.as_str());
+        let h_str = HSTRING::from(url);
         let mut opened = false;
         if let Ok(uri) = Uri::CreateUri(&h_str) {
             if let Ok(source) = MediaSource::CreateFromUri(&uri) {
@@ -328,12 +328,17 @@ impl WinRtMediaController {
                 }
             }
         }
-        if !opened {
+        if opened {
+            self.radio_opening_started_at = Some(Instant::now());
+        } else {
+            self.radio_opening_started_at = None;
             self.radio_failed_flag.store(true, Ordering::Relaxed);
         }
     }
 
     pub fn stop_radio(&mut self) {
+        self.radio_opening_started_at = None;
+        self.radio_failed_flag.store(false, Ordering::Relaxed);
         if self.radio_active {
             self.radio_active = false;
             if let Some(rp) = self.radio_player.as_ref() {
@@ -348,10 +353,30 @@ impl WinRtMediaController {
 
     pub fn poll(&mut self) -> PlaybackSnapshot {
         if self.radio_active {
-            if self.radio_failed_flag.swap(false, Ordering::Relaxed) {
+            let mut radio_failed_now = self.radio_failed_flag.swap(false, Ordering::Relaxed);
+            let session = self.radio_player.as_ref().and_then(|rp| rp.PlaybackSession().ok());
+            let state = session
+                .as_ref()
+                .and_then(|s| s.PlaybackState().ok())
+                .unwrap_or(MediaPlaybackState::None);
+            if state == MediaPlaybackState::Playing {
+                self.radio_opening_started_at = None;
+            } else if !radio_failed_now
+                && self
+                    .radio_opening_started_at
+                    .is_some_and(|t| t.elapsed() >= Duration::from_secs(8))
+            {
+                self.radio_opening_started_at = None;
+                radio_failed_now = true;
+            }
+            if radio_failed_now {
                 if self.radio_url_idx + 1 < CAIRO_STREAM_URLS.len() {
                     self.radio_url_idx += 1;
                     self.open_radio_url();
+                    return PlaybackSnapshot {
+                        buffering: true,
+                        ..Default::default()
+                    };
                 } else {
                     self.stop_radio();
                     return PlaybackSnapshot {
@@ -360,14 +385,10 @@ impl WinRtMediaController {
                     };
                 }
             }
-            let session = self.radio_player.as_ref().and_then(|rp| rp.PlaybackSession().ok());
-            let state = session
-                .as_ref()
-                .and_then(|s| s.PlaybackState().ok())
-                .unwrap_or(MediaPlaybackState::None);
             return PlaybackSnapshot {
                 playing: state == MediaPlaybackState::Playing,
-                buffering: matches!(state, MediaPlaybackState::Opening | MediaPlaybackState::Buffering),
+                buffering: matches!(state, MediaPlaybackState::Opening | MediaPlaybackState::Buffering)
+                    || self.radio_opening_started_at.is_some(),
                 position_secs: 0.0,
                 duration_secs: 0.0,
                 ended_flag: false,
@@ -540,6 +561,21 @@ mod tests {
         mc.radio_failed_flag.store(true, Ordering::Relaxed);
         let snap = mc.poll();
         assert!(!mc.is_radio_active());
+        assert!(snap.radio_failed);
+    }
+
+    #[test]
+    fn test_radio_stall_timeout_advances_and_exhausts() {
+        assert!(CAIRO_STREAM_URLS.len() >= 4);
+        assert!(CAIRO_STREAM_URLS.iter().all(|u| u.starts_with("https://") && !u.contains("?t=")));
+
+        let mut mc = WinRtMediaController::new(0.8, 1.0).unwrap();
+        mc.radio_active = true;
+        mc.radio_url_idx = CAIRO_STREAM_URLS.len() - 1;
+        mc.radio_opening_started_at = Some(Instant::now() - Duration::from_secs(9));
+        let snap = mc.poll();
+        assert!(!mc.is_radio_active());
+        assert!(mc.radio_opening_started_at.is_none());
         assert!(snap.radio_failed);
     }
 }

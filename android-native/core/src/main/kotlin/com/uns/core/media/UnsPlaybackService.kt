@@ -12,13 +12,29 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 /**
  * Genuine Android Media3 MediaSessionService powering background Quran playback,
@@ -35,6 +51,16 @@ class UnsPlaybackService : MediaSessionService() {
     private var isRadio: Boolean = false
     private var pendingStartMs: Long = 0L
     private var pendingAutoplay: Boolean = true
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var loadJob: Job? = null
+    private var radioWatchdogJob: Job? = null
+    private var loadGeneration: Long = 0L
+    private val radioRedirectClient = OkHttpClient.Builder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
+        .build()
 
     companion object {
         const val CMD_LOAD_MIRRORS = "com.uns.CMD_LOAD_MIRRORS"
@@ -47,7 +73,9 @@ class UnsPlaybackService : MediaSessionService() {
 
         val CAIRO_RADIO_URLS = arrayListOf(
             "https://stream.radiojar.com/8s5u5tpdtwzuv",
-            "https://n0a.radiojar.com/8s5u5tpdtwzuv",
+            "https://awwabradio.com/cairo",
+            "https://radio.xecod.com/station/quran-cairo",
+            "https://backup.qurango.net/radio/mix",
         )
     }
 
@@ -58,19 +86,43 @@ class UnsPlaybackService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
             .build()
 
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("UnsQuran/2.5.1")
+            .setConnectTimeoutMs(8_000)
+            .setReadTimeoutMs(12_000)
+            .setAllowCrossProtocolRedirects(false)
+
         val exo = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, httpFactory)))
             .setAudioAttributes(audioAttrs, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
         exo.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) {
+                    radioWatchdogJob?.cancel()
+                }
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady && isRadio) {
+                    loadJob?.cancel()
+                    radioWatchdogJob?.cancel()
+                }
+            }
+
             override fun onPlayerError(error: PlaybackException) {
+                radioWatchdogJob?.cancel()
                 if (candidateIndex + 1 < candidateUrls.size) {
                     candidateIndex++
                     val nextUrl = candidateUrls[candidateIndex]
                     val resumeAt = if (isRadio) 0L else exo.currentPosition.takeIf { it > 0L } ?: pendingStartMs
-                    loadSingleUrl(nextUrl, currentTitle, currentArtist, resumeAt, pendingAutoplay)
+                    startCandidateLoad(nextUrl, currentTitle, currentArtist, resumeAt, pendingAutoplay)
+                } else if (isRadio) {
+                    exo.playWhenReady = false
+                    exo.stop()
                 }
             }
         })
@@ -120,7 +172,7 @@ class UnsPlaybackService : MediaSessionService() {
                         isRadio = radio
                         pendingStartMs = if (radio) 0L else startMs.coerceAtLeast(0L)
                         pendingAutoplay = autoplay
-                        loadSingleUrl(urls.first(), title, artist, pendingStartMs, autoplay)
+                        startCandidateLoad(urls.first(), title, artist, pendingStartMs, autoplay)
                     } else {
                         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
                     }
@@ -136,7 +188,84 @@ class UnsPlaybackService : MediaSessionService() {
         player = exo
     }
 
-    private fun loadSingleUrl(url: String, title: String, artist: String, startMs: Long, autoplay: Boolean) {
+    private fun isRadiojarHost(host: String): Boolean {
+        return host.equals("radiojar.com", ignoreCase = true) ||
+            host.lowercase().endsWith(".radiojar.com")
+    }
+
+    private suspend fun resolveHttpsRadioUrl(rawUrl: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            var current = rawUrl.toHttpUrlOrNull() ?: return@runCatching null
+            if (!isRadiojarHost(current.host)) return@runCatching rawUrl
+
+            repeat(3) {
+                val req = Request.Builder()
+                    .url(current)
+                    .get()
+                    .header("User-Agent", "UnsQuran/2.5.1")
+                    .header("Connection", "close")
+                    .build()
+                radioRedirectClient.newCall(req).execute().use { resp ->
+                    if (resp.code in listOf(301, 302, 303, 307, 308)) {
+                        val location = resp.header("Location") ?: return@runCatching null
+                        val next = current.resolve(location) ?: return@runCatching null
+                        if (!isRadiojarHost(next.host)) return@runCatching null
+                        val upgraded = next.newBuilder().scheme("https").build()
+                        if (upgraded.queryParameter("rj-tok") != null || upgraded.host != current.host) {
+                            return@runCatching upgraded.toString()
+                        }
+                        current = upgraded
+                    } else if (resp.isSuccessful) {
+                        return@runCatching current.toString()
+                    } else {
+                        return@runCatching null
+                    }
+                }
+            }
+            current.toString()
+        }.getOrNull()
+    }
+
+    private fun startCandidateLoad(url: String, title: String, artist: String, startMs: Long, autoplay: Boolean) {
+        loadJob?.cancel()
+        radioWatchdogJob?.cancel()
+        val gen = ++loadGeneration
+        if (!isRadio) {
+            applyMediaItemToPlayer(url, title, artist, startMs, autoplay)
+            return
+        }
+        loadJob = serviceScope.launch {
+            val resolved = resolveHttpsRadioUrl(url)
+            if (!isActive || gen != loadGeneration) return@launch
+            if (resolved == null) {
+                failoverOrStopRadio(gen)
+                return@launch
+            }
+            applyMediaItemToPlayer(resolved, title, artist, 0L, autoplay)
+            radioWatchdogJob = serviceScope.launch {
+                delay(9_000L)
+                if (isActive && gen == loadGeneration && isRadio && player?.isPlaying != true) {
+                    failoverOrStopRadio(gen)
+                }
+            }
+        }
+    }
+
+    private fun failoverOrStopRadio(gen: Long) {
+        if (gen != loadGeneration || !isRadio) return
+        if (candidateIndex + 1 < candidateUrls.size) {
+            candidateIndex++
+            startCandidateLoad(candidateUrls[candidateIndex], currentTitle, currentArtist, 0L, pendingAutoplay)
+        } else {
+            radioWatchdogJob?.cancel()
+            player?.let {
+                it.playWhenReady = false
+                it.stop()
+            }
+        }
+    }
+
+    private fun applyMediaItemToPlayer(url: String, title: String, artist: String, startMs: Long, autoplay: Boolean) {
         val exo = player ?: return
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
@@ -177,6 +306,9 @@ class UnsPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        loadJob?.cancel()
+        radioWatchdogJob?.cancel()
+        serviceScope.cancel()
         mediaSession?.run {
             player.release()
             release()

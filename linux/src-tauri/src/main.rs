@@ -151,6 +151,75 @@ fn validate_audio_url(url: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn is_radiojar_host(host: &str) -> bool {
+    host.eq_ignore_ascii_case("radiojar.com")
+        || host.to_ascii_lowercase().ends_with(".radiojar.com")
+}
+
+fn validate_radio_url(url: &str) -> Result<reqwest::Url, String> {
+    let parsed = reqwest::Url::parse(url).map_err(|e| format!("Invalid radio URL: {e}"))?;
+    if parsed.scheme() != "https" {
+        return Err("Only HTTPS radio URLs are permitted".to_string());
+    }
+    let host = parsed.host_str().unwrap_or("");
+    let allowed = is_radiojar_host(host)
+        || host == "awwabradio.com"
+        || host == "radio.xecod.com"
+        || host == "backup.qurango.net";
+    if !allowed {
+        return Err(format!("Untrusted radio host: {host}"));
+    }
+    Ok(parsed)
+}
+
+fn upgrade_radiojar_location(base: &reqwest::Url, location: &str) -> Result<String, String> {
+    let mut next = base
+        .join(location.trim())
+        .map_err(|e| format!("Invalid redirect location: {e}"))?;
+    if !matches!(next.scheme(), "http" | "https") {
+        return Err("Unsupported redirect scheme".to_string());
+    }
+    let host = next.host_str().unwrap_or("");
+    if !is_radiojar_host(host) {
+        return Err(format!("Untrusted radio redirect host: {host}"));
+    }
+    if next.scheme() == "http" {
+        let _ = next.set_scheme("https");
+    }
+    Ok(next.to_string())
+}
+
+#[tauri::command]
+async fn resolve_radio_stream_url(url: String) -> Result<String, String> {
+    let parsed = validate_radio_url(&url)?;
+    let host = parsed.host_str().unwrap_or("");
+    if !is_radiojar_host(host) {
+        return Ok(url);
+    }
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(6))
+        .user_agent("UnsQuran/2.5.1")
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client.get(parsed.clone()).send().await.map_err(|e| e.to_string())?;
+    if resp.status().is_redirection() {
+        if let Some(loc) = resp
+            .headers()
+            .get(reqwest::header::LOCATION)
+            .and_then(|v| v.to_str().ok())
+        {
+            return upgrade_radiojar_location(&parsed, loc);
+        }
+        return Err("Radio redirect missing Location header".to_string());
+    }
+    if resp.status().is_success() {
+        return Ok(url);
+    }
+    Err(format!("Radio stream returned HTTP {}", resp.status()))
+}
+
 fn validate_bg_extension(filename: &str) -> Result<String, String> {
     let ext = Path::new(filename)
         .extension()
@@ -949,6 +1018,7 @@ fn main() {
             pick_download_folder,
             open_download_folder,
             open_external_url,
+            resolve_radio_stream_url,
             pick_custom_background,
             save_custom_background,
             read_custom_background_data_url,
@@ -975,6 +1045,26 @@ mod tests {
         assert!(validate_audio_url("https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/1/1.mp3").is_ok());
         assert!(validate_audio_url("https://raw.githubusercontent.com/evil/repo/main/1.mp3").is_err());
         assert!(validate_audio_url("http://server8.mp3quran.net/afs/001.mp3").is_err());
+    }
+
+    #[test]
+    fn test_linux_radio_url_whitelist_and_upgrade() {
+        let base = validate_radio_url("https://stream.radiojar.com/8s5u5tpdtwzuv").unwrap();
+        assert!(validate_radio_url("https://awwabradio.com/cairo").is_ok());
+        assert!(validate_radio_url("https://radio.xecod.com/station/quran-cairo").is_ok());
+        assert!(validate_radio_url("https://backup.qurango.net/radio/mix").is_ok());
+        assert!(validate_radio_url("http://stream.radiojar.com/8s5u5tpdtwzuv").is_err());
+        assert!(validate_radio_url("https://evil.example/stream").is_err());
+        let upgraded = upgrade_radiojar_location(
+            &base,
+            "http://n0a.radiojar.com/8s5u5tpdtwzuv?rj-ttl=5&rj-tok=abc",
+        )
+        .unwrap();
+        assert_eq!(
+            upgraded,
+            "https://n0a.radiojar.com/8s5u5tpdtwzuv?rj-ttl=5&rj-tok=abc"
+        );
+        assert!(upgrade_radiojar_location(&base, "http://evil.example/stream").is_err());
     }
 
     #[test]

@@ -1974,6 +1974,7 @@ impl AppHost {
                 } else {
                     self.media.start_radio();
                     self.state.radio_active = true;
+                    self.state.radio_buffering = true;
                 }
             }
             HitId::CycleSpeed => {
@@ -3188,11 +3189,12 @@ impl AppHost {
         self.media.stop_radio();
         self.media.pause();
         self.state.radio_active = false;
+        self.state.radio_buffering = false;
         self.state.is_playing = false;
     }
 
     fn toggle_play_pause(&mut self) {
-        if self.state.is_playing {
+        if self.state.is_playing || self.state.radio_active {
             self.pause_all_playback();
         } else {
             self.play_recitation();

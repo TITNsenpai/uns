@@ -57,6 +57,7 @@ class PlaybackController(
     private var controller: MediaController? = null
     private var pendingCommand: Pair<SessionCommand, Bundle>? = null
     private var syncJob: Job? = null
+    private var errorJob: Job? = null
     private var activeSurah: Surah? = null
     private var lastRebuiltEstimatedDurMs: Long = 0L
     private var lastPersistedAtMs: Long = 0L
@@ -82,7 +83,12 @@ class PlaybackController(
                 ctrl.addListener(object : Player.Listener {
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         val cur = _state.value
-                        _state.value = cur.copy(isPlaying = isPlaying)
+                        if (isPlaying) {
+                            errorJob?.cancel()
+                            _state.value = cur.copy(isPlaying = true, errorMessage = null)
+                        } else {
+                            _state.value = cur.copy(isPlaying = false)
+                        }
                         if (!isPlaying && !cur.isRadio) {
                             cur.playingSurahNum?.let { s ->
                                 onPersistPosition(s, ctrl.currentPosition.coerceAtLeast(0L))
@@ -93,8 +99,19 @@ class PlaybackController(
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         val buff = playbackState == Player.STATE_BUFFERING
                         val cur = _state.value
+                        if (playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_READY) {
+                            errorJob?.cancel()
+                        }
                         _state.value = cur.copy(isBuffering = buff)
-                        if (playbackState == Player.STATE_ENDED && !cur.isRadio) {
+                        if (playbackState == Player.STATE_IDLE && cur.isRadio && !ctrl.playWhenReady) {
+                            errorJob?.cancel()
+                            _state.value = cur.copy(
+                                isPlaying = false,
+                                isBuffering = false,
+                                isRadio = false,
+                                errorMessage = "تعذر الاتصال ببث إذاعة القرآن الكريم — تأكد من اتصال الإنترنت",
+                            )
+                        } else if (playbackState == Player.STATE_ENDED && !cur.isRadio) {
                             val a = cur.abLoopStartMs
                             val b = cur.abLoopEndMs
                             if (a != null && b != null && b > a + 500L) {
@@ -107,11 +124,31 @@ class PlaybackController(
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        _state.value = _state.value.copy(
-                            isPlaying = false,
-                            isBuffering = false,
-                            errorMessage = "تعذر تشغيل التلاوة من المصدر الحالي — جرّب قارئًا آخر أو تحقق من الإنترنت",
-                        )
+                        errorJob?.cancel()
+                        errorJob = scope.launch(Dispatchers.Main) {
+                            delay(1200L)
+                            val activeCtrl = controller
+                            if (activeCtrl != null && (
+                                    activeCtrl.isPlaying ||
+                                        activeCtrl.playbackState == Player.STATE_BUFFERING ||
+                                        activeCtrl.playbackState == Player.STATE_READY
+                                )
+                            ) {
+                                return@launch
+                            }
+                            val cur = _state.value
+                            val wasRadio = cur.isRadio
+                            _state.value = cur.copy(
+                                isPlaying = false,
+                                isBuffering = false,
+                                isRadio = false,
+                                errorMessage = if (wasRadio) {
+                                    "تعذر الاتصال ببث إذاعة القرآن الكريم — تأكد من اتصال الإنترنت"
+                                } else {
+                                    "تعذر تشغيل التلاوة من المصدر الحالي — جرّب قارئًا آخر أو تحقق من الإنترنت"
+                                },
+                            )
+                        }
                     }
                 })
             }
@@ -203,6 +240,7 @@ class PlaybackController(
             return
         }
         val safeStart = startMs.coerceAtLeast(0L)
+        errorJob?.cancel()
         activeSurah = surah
         lastRebuiltEstimatedDurMs = 0L
         val args = Bundle().apply {
@@ -255,9 +293,10 @@ class PlaybackController(
     }
 
     fun toggleCairoRadio() {
-        if (_state.value.isRadio && _state.value.isPlaying) {
-            pause()
-            _state.value = _state.value.copy(isRadio = false)
+        errorJob?.cancel()
+        if (_state.value.isRadio) {
+            _state.value = _state.value.copy(isRadio = false, isPlaying = false, isBuffering = false)
+            controller?.stop()
             return
         }
         val args = Bundle().apply {
@@ -268,7 +307,7 @@ class PlaybackController(
             putBoolean(UnsPlaybackService.ARG_AUTOPLAY, true)
             putBoolean(UnsPlaybackService.ARG_IS_RADIO, true)
         }
-        _state.value = _state.value.copy(isRadio = true, errorMessage = null, activeSync = null)
+        _state.value = _state.value.copy(isRadio = true, isBuffering = true, errorMessage = null, activeSync = null)
         val cmd = SessionCommand(UnsPlaybackService.CMD_LOAD_MIRRORS, Bundle.EMPTY)
         val ctrl = controller
         if (ctrl != null) {
@@ -337,6 +376,7 @@ class PlaybackController(
     }
 
     fun release() {
+        errorJob?.cancel()
         syncJob?.cancel()
         controller?.release()
         controller = null

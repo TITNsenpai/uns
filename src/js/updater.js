@@ -4,7 +4,7 @@
  * HTTPS URLs belonging to https://github.com/TITNsenpai/uns/.
  */
 
-export const APP_VERSION = "2.5.0";
+export const APP_VERSION = "2.5.1";
 export const GITHUB_RELEASES_API =
   "https://api.github.com/repos/TITNsenpai/uns/releases/latest";
 export const GITHUB_RELEASES_PAGE =
