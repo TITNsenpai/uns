@@ -1,0 +1,68 @@
+name: Build Native Android APKs (Kotlin Compose)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android-native/**'
+      - '.github/workflows/build-android-native.yml'
+
+jobs:
+  build-mobile:
+    name: Build Uns Mobile (Kotlin Compose + Haze + Media3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK (API 35)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.1'
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Decode release keystore (if secrets configured)
+        id: ks
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/uns-release.keystore"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "UNS_KEYSTORE_PATH=$RUNNER_TEMP/uns-release.keystore" >> "$GITHUB_ENV"
+            echo "UNS_KEYSTORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Assemble Mobile APK
+        working-directory: android-native
+        run: |
+          if [ "${{ steps.ks.outputs.signed }}" = "true" ]; then
+            gradle :app-mobile:assembleRelease --no-daemon --stacktrace
+            cp app-mobile/build/outputs/apk/release/app-mobile-release.apk "$RUNNER_TEMP/Uns-Android-Mobile-Native.apk"
+          else
+            gradle :app-mobile:assembleDebug --no-daemon --stacktrace
+            cp app-mobile/build/outputs/apk/debug/app-mobile-debug.apk "$RUNNER_TEMP/Uns-Android-Mobile-Native.apk"
+          fi
+
+      - name: Upload Mobile Native APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Uns-Android-Mobile-Native
+          path: ${{ runner.temp }}/Uns-Android-Mobile-Native.apk
+          retention-days: 30
