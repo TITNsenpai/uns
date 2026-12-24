@@ -3,16 +3,16 @@
   "repoLabel": "UNS // QURAN COMPANION",
   "repoUrl": "https://github.com/TITNsenpai/uns.git",
   "subtitle": "Free, ad-free Quran companion · Separate builds for Win, Linux, Mobile, Tablet & TV",
-  "version": "v2.5.0 · MIT",
+  "version": "v2.5.1 · MIT",
   "mark": "AD-FREE",
   "markIcon": "book",
   "outDir": "assets/readme",
-  "badges": ["v2.5.0", "MIT License", "440+ Reciters", "Offline Text", "5 Separate Targets"],
+  "badges": ["v2.5.1", "MIT License", "440+ Reciters", "Offline Text", "5 Separate Targets"],
   "actions": [
-    { "id": "setup", "kicker": "WINDOWS", "label": "Setup x64", "icon": "windows", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.5.0/Uns-Setup-Windows-x64.exe" },
-    { "id": "portable", "kicker": "PORTABLE", "label": "Portable ZIP", "icon": "zip", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.5.0/Uns-Portable-Windows-x64.zip" },
-    { "id": "apk", "kicker": "ANDROID & TV", "label": "3 Separate APKs", "icon": "android", "url": "https://github.com/TITNsenpai/uns/releases/tag/v2.5.0" },
-    { "id": "guide", "kicker": "VERIFY", "label": "SHA256SUMS", "icon": "shield", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.5.0/SHA256SUMS.txt" }
+    { "id": "setup", "kicker": "WINDOWS", "label": "Setup x64", "icon": "windows", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.5.1/Uns-Setup-Windows-x64.exe" },
+    { "id": "portable", "kicker": "PORTABLE", "label": "Portable ZIP", "icon": "zip", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.5.1/Uns-Portable-Windows-x64.zip" },
+    { "id": "apk", "kicker": "ANDROID & TV", "label": "3 Separate APKs", "icon": "android", "url": "https://github.com/TITNsenpai/uns/releases/tag/v2.5.1" },
+    { "id": "guide", "kicker": "VERIFY", "label": "SHA256SUMS", "icon": "shield", "url": "https://github.com/TITNsenpai/uns/releases/download/v2.5.1/SHA256SUMS.txt" }
   ],
   "pipeline": {
     "header": "PLATFORM_GRAPH // 5 ISOLATED TARGET BUILDS",
@@ -24,7 +24,7 @@
       { "kicker": "05 TV", "title": "Leanback APK", "sub": "10-Foot D-Pad UI" }
     ]
   },
-  "metricsHeader": "VERIFIED_SPECS // v2.5.0",
+  "metricsHeader": "VERIFIED_SPECS // v2.5.1",
   "metrics": [
     { "value": "440+", "label": "Reciters Available" },
     { "value": "12", "label": "Real Nature Sounds" },
@@ -39,5 +39,5 @@
     { "method": "BTC", "network": "Bitcoin", "details": "bc1pmzuefw2z5jx9xmmnu696tmtfr4nu9yvvedsvtasfd78wj35m3r8sg8f3ds" }
   ],
   "footerLeft": "MIT · Free & Ad-Free Forever · github.com/TITNsenpai/uns",
-  "footerRight": "v2.5.0 · Win · Linux · Mobile · Tablet · TV"
+  "footerRight": "v2.5.1 · Win · Linux · Mobile · Tablet · TV"
 }
