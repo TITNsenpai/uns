@@ -774,7 +774,7 @@ fun DownloadsScreen(
                             LinearProgressIndicator(progress = { task.progress }, modifier = Modifier.fillMaxWidth(), color = palette.accent)
                         } else if (task != null && task.status == "error") {
                             Spacer(Modifier.height(4.dp))
-                            Text(task.error ?: "فشل التحميل — اضغط إعادة", fontFamily = fonts.cairo, fontSize = 10.5.sp, color = Color(0xFFFA7080))
+                            Text("فشل التحميل — اضغط إعادة", fontFamily = fonts.cairo, fontSize = 10.5.sp, color = Color(0xFFFA7080))
                         }
                     }
                 }

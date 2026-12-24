@@ -1,5 +1,6 @@
 package com.uns.quran.mobile.ui.components
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
