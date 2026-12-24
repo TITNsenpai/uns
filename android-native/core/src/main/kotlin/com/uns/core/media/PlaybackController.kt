@@ -4,34 +4,42 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
 import androidx.core.content.ContextCompat
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import com.uns.core.data.ActiveSync
 import com.uns.core.data.MultiPlatformCatalog
 import com.uns.core.data.Reciter
 import com.uns.core.data.Surah
 import com.uns.core.data.SyncEngine
+import com.uns.core.data.SyncKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 data class PlaybackUiState(
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
     val isRadio: Boolean = false,
+    val playingSurahNum: Int? = null,
+    val playingReciterId: String? = null,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val speed: Float = 1.0f,
     val activeSync: ActiveSync? = null,
     val sleepRemainingSecs: Int? = null,
+    val selectedSleepMins: Int? = null,
     val abLoopStartMs: Long? = null,
     val abLoopEndMs: Long? = null,
     val errorMessage: String? = null,
@@ -42,8 +50,16 @@ class PlaybackController(
     private val scope: CoroutineScope,
     private val syncEngine: SyncEngine,
     private val onTrackEnded: () -> Unit,
+    private val onSleepExpired: () -> Unit = {},
+    private val onPersistPosition: (Int, Long) -> Unit = { _, _ -> },
 ) {
+    private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
+    private var pendingCommand: Pair<SessionCommand, Bundle>? = null
+    private var syncJob: Job? = null
+    private var activeSurah: Surah? = null
+    private var lastRebuiltEstimatedDurMs: Long = 0L
+    private var lastPersistedAtMs: Long = 0L
     private var sleepEndAtMs: Long? = null
     private var currentOffsetMs: Int = 75
 
@@ -53,21 +69,49 @@ class PlaybackController(
     init {
         val token = SessionToken(context, ComponentName(context, UnsPlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
+        controllerFuture = future
         future.addListener({
             runCatching {
                 val ctrl = future.get()
                 controller = ctrl
+                ctrl.setPlaybackSpeed(_state.value.speed)
+                pendingCommand?.let { (cmd, args) ->
+                    pendingCommand = null
+                    ctrl.sendCustomCommand(cmd, args)
+                }
                 ctrl.addListener(object : Player.Listener {
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
-                        _state.value = _state.value.copy(isPlaying = isPlaying)
+                        val cur = _state.value
+                        _state.value = cur.copy(isPlaying = isPlaying)
+                        if (!isPlaying && !cur.isRadio) {
+                            cur.playingSurahNum?.let { s ->
+                                onPersistPosition(s, ctrl.currentPosition.coerceAtLeast(0L))
+                            }
+                        }
                     }
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         val buff = playbackState == Player.STATE_BUFFERING
-                        _state.value = _state.value.copy(isBuffering = buff)
-                        if (playbackState == Player.STATE_ENDED && !_state.value.isRadio) {
-                            onTrackEnded()
+                        val cur = _state.value
+                        _state.value = cur.copy(isBuffering = buff)
+                        if (playbackState == Player.STATE_ENDED && !cur.isRadio) {
+                            val a = cur.abLoopStartMs
+                            val b = cur.abLoopEndMs
+                            if (a != null && b != null && b > a + 500L) {
+                                ctrl.seekTo(a)
+                                ctrl.play()
+                            } else {
+                                onTrackEnded()
+                            }
                         }
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        _state.value = _state.value.copy(
+                            isPlaying = false,
+                            isBuffering = false,
+                            errorMessage = "تعذر تشغيل التلاوة من المصدر الحالي — جرّب قارئًا آخر أو تحقق من الإنترنت",
+                        )
                     }
                 })
             }
@@ -81,30 +125,55 @@ class PlaybackController(
                     val dur = ctrl.duration.takeIf { it > 0L } ?: 0L
                     val cur = _state.value
 
-                    // Enforce A-B loop when active
-                    if (!cur.isRadio && cur.abLoopStartMs != null && cur.abLoopEndMs != null && pos >= cur.abLoopEndMs) {
+                    // Rebuild estimated timings once real media duration becomes available for active surah
+                    val sRef = activeSurah
+                    if (!cur.isRadio && sRef != null && cur.playingSurahNum == sRef.n &&
+                        dur > 1000L && syncEngine.kind == SyncKind.ESTIMATED &&
+                        kotlin.math.abs(dur - lastRebuiltEstimatedDurMs) > 1500L
+                    ) {
+                        lastRebuiltEstimatedDurMs = dur
+                        syncEngine.buildEstimated(sRef, dur)
+                    }
+
+                    // Enforce A-B loop only while actively playing
+                    if (!cur.isRadio && ctrl.isPlaying && cur.abLoopStartMs != null && cur.abLoopEndMs != null && pos >= cur.abLoopEndMs) {
                         ctrl.seekTo(cur.abLoopStartMs)
+                    }
+
+                    // Persist listening position periodically while playing
+                    val nowMs = System.currentTimeMillis()
+                    if (!cur.isRadio && ctrl.isPlaying && cur.playingSurahNum != null && nowMs - lastPersistedAtMs >= 5000L) {
+                        lastPersistedAtMs = nowMs
+                        onPersistPosition(cur.playingSurahNum, pos)
                     }
 
                     // Sleep timer countdown
                     var sleepRem: Int? = null
+                    var selMins = cur.selectedSleepMins
                     sleepEndAtMs?.let { endAt ->
-                        val rem = ((endAt - System.currentTimeMillis()) / 1000L).toInt()
+                        val rem = ((endAt - nowMs) / 1000L).toInt()
                         if (rem <= 0) {
                             sleepEndAtMs = null
+                            selMins = null
                             ctrl.pause()
+                            onSleepExpired()
                         } else {
                             sleepRem = rem
                         }
                     }
 
-                    val sync = if (!cur.isRadio) syncEngine.evaluate(pos, currentOffsetMs) else null
+                    val sync = if (!cur.isRadio && cur.playingSurahNum != null) {
+                        syncEngine.evaluate(pos, currentOffsetMs, cur.playingSurahNum)
+                    } else {
+                        null
+                    }
                     _state.value = cur.copy(
                         positionMs = pos,
                         durationMs = dur,
                         isPlaying = ctrl.isPlaying,
                         activeSync = sync,
                         sleepRemainingSecs = sleepRem,
+                        selectedSleepMins = selMins,
                     )
                 }
                 delay(250L)
@@ -116,36 +185,71 @@ class PlaybackController(
         currentOffsetMs = offset
     }
 
+    fun clearError() {
+        _state.value = _state.value.copy(errorMessage = null)
+    }
+
     fun playRecitation(
         reciter: Reciter,
         surah: Surah,
         localFile: File?,
         startMs: Long = 0L,
         autoplay: Boolean = true,
+        startAyah: Int? = null,
     ) {
         val urls = MultiPlatformCatalog.buildSurahUrls(reciter, surah.n, localFile)
         if (urls.isEmpty()) {
             _state.value = _state.value.copy(errorMessage = "لا توجد روابط بث متاحة لهذه السورة")
             return
         }
+        val safeStart = startMs.coerceAtLeast(0L)
+        activeSurah = surah
+        lastRebuiltEstimatedDurMs = 0L
         val args = Bundle().apply {
             putStringArrayList(UnsPlaybackService.ARG_URLS, ArrayList(urls))
             putString(UnsPlaybackService.ARG_TITLE, surah.name)
             putString(UnsPlaybackService.ARG_ARTIST, "${reciter.name} — ${reciter.riwaya}")
-            putLong(UnsPlaybackService.ARG_START_MS, startMs)
+            putLong(UnsPlaybackService.ARG_START_MS, safeStart)
             putBoolean(UnsPlaybackService.ARG_AUTOPLAY, autoplay)
             putBoolean(UnsPlaybackService.ARG_IS_RADIO, false)
         }
-        _state.value = _state.value.copy(isRadio = false, errorMessage = null, abLoopStartMs = null, abLoopEndMs = null)
-        controller?.sendCustomCommand(SessionCommand(UnsPlaybackService.CMD_LOAD_MIRRORS, Bundle.EMPTY), args)
+        _state.value = _state.value.copy(
+            isRadio = false,
+            playingSurahNum = surah.n,
+            playingReciterId = reciter.id,
+            positionMs = safeStart,
+            durationMs = 0L,
+            activeSync = null,
+            errorMessage = null,
+            abLoopStartMs = null,
+            abLoopEndMs = null,
+        )
+        val cmd = SessionCommand(UnsPlaybackService.CMD_LOAD_MIRRORS, Bundle.EMPTY)
+        val ctrl = controller
+        if (ctrl != null) {
+            ctrl.sendCustomCommand(cmd, args)
+        } else {
+            pendingCommand = cmd to args
+        }
 
-        scope.launch(Dispatchers.IO) {
+        syncJob?.cancel()
+        syncJob = scope.launch(Dispatchers.IO) {
             syncEngine.clear()
             val tid = reciter.timingId
             val loaded = if (tid != null) syncEngine.fetchMp3QuranTimings(tid, surah.n) else false
+            if (!isActive || _state.value.playingSurahNum != surah.n) return@launch
             if (!loaded) {
-                val estDur = (_state.value.durationMs).takeIf { it > 10_000L } ?: (surah.ayahs.size * 7000L)
+                val estDur = (surah.ayahs.size * 7000L).coerceAtLeast(15_000L)
+                lastRebuiltEstimatedDurMs = estDur
                 syncEngine.buildEstimated(surah, estDur)
+            }
+            if (startAyah != null) {
+                val t = syncEngine.currentTimings(surah.n).firstOrNull { it.ayah == startAyah }
+                if (t != null) {
+                    withContext(Dispatchers.Main) {
+                        seekTo(t.startMs)
+                    }
+                }
             }
         }
     }
@@ -164,13 +268,30 @@ class PlaybackController(
             putBoolean(UnsPlaybackService.ARG_AUTOPLAY, true)
             putBoolean(UnsPlaybackService.ARG_IS_RADIO, true)
         }
-        _state.value = _state.value.copy(isRadio = true, errorMessage = null)
-        controller?.sendCustomCommand(SessionCommand(UnsPlaybackService.CMD_LOAD_MIRRORS, Bundle.EMPTY), args)
+        _state.value = _state.value.copy(isRadio = true, errorMessage = null, activeSync = null)
+        val cmd = SessionCommand(UnsPlaybackService.CMD_LOAD_MIRRORS, Bundle.EMPTY)
+        val ctrl = controller
+        if (ctrl != null) {
+            ctrl.sendCustomCommand(cmd, args)
+        } else {
+            pendingCommand = cmd to args
+        }
     }
 
     fun togglePlayPause() {
         val ctrl = controller ?: return
-        if (ctrl.isPlaying) ctrl.pause() else ctrl.play()
+        when {
+            ctrl.isPlaying -> ctrl.pause()
+            ctrl.playbackState == Player.STATE_ENDED -> {
+                ctrl.seekTo(0L)
+                ctrl.play()
+            }
+            ctrl.playbackState == Player.STATE_IDLE && ctrl.mediaItemCount > 0 -> {
+                ctrl.prepare()
+                ctrl.play()
+            }
+            else -> ctrl.play()
+        }
     }
 
     fun pause() {
@@ -178,13 +299,16 @@ class PlaybackController(
     }
 
     fun seekTo(ms: Long) {
-        controller?.seekTo(ms.coerceAtLeast(0L))
+        val safe = ms.coerceAtLeast(0L)
+        controller?.seekTo(safe)
+        _state.value = _state.value.copy(positionMs = safe)
     }
 
     fun seekBy(deltaMs: Long) {
         val ctrl = controller ?: return
         val next = (ctrl.currentPosition + deltaMs).coerceAtLeast(0L)
         ctrl.seekTo(next)
+        _state.value = _state.value.copy(positionMs = next)
     }
 
     fun setSpeed(speed: Float) {
@@ -194,8 +318,12 @@ class PlaybackController(
     }
 
     fun setSleepMinutes(minutes: Int?) {
-        sleepEndAtMs = minutes?.takeIf { it > 0 }?.let { System.currentTimeMillis() + it * 60_000L }
-        _state.value = _state.value.copy(sleepRemainingSecs = minutes?.times(60))
+        val clean = minutes?.takeIf { it > 0 }
+        sleepEndAtMs = clean?.let { System.currentTimeMillis() + it * 60_000L }
+        _state.value = _state.value.copy(
+            sleepRemainingSecs = clean?.times(60),
+            selectedSleepMins = clean,
+        )
     }
 
     fun cycleAbLoop() {
@@ -209,7 +337,10 @@ class PlaybackController(
     }
 
     fun release() {
+        syncJob?.cancel()
         controller?.release()
         controller = null
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
     }
 }

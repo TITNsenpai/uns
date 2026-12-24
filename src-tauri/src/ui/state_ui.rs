@@ -71,6 +71,11 @@ pub enum ScrollArea {
     Reader,
     Settings,
     Adhkar,
+    SurahPicker,
+    Downloads,
+    ReciterStyles,
+    Tafsir,
+    Playlists,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -156,6 +161,7 @@ pub enum HitId {
     ReaderTextCanvas,
     // Player dock & popovers
     TogglePopover(DockPopover),
+    ClosePopover,
     DockSurahPick(u16),
     DockVariantPick(String),
     AmbientSlider(usize),
@@ -382,6 +388,12 @@ pub struct AppUiState {
     pub dl_max_scroll: f32,
     pub surah_picker_scroll_y: f32,
     pub surah_picker_max_scroll: f32,
+    pub reciter_styles_scroll_y: f32,
+    pub reciter_styles_max_scroll: f32,
+    pub tafsir_scroll_y: f32,
+    pub tafsir_max_scroll: f32,
+    pub playlist_scroll_y: f32,
+    pub playlist_max_scroll: f32,
 
     // Search & text inputs
     pub text_focus: TextFocus,
@@ -567,6 +579,12 @@ impl AppUiState {
             dl_max_scroll: 0.0,
             surah_picker_scroll_y: 0.0,
             surah_picker_max_scroll: 0.0,
+            reciter_styles_scroll_y: 0.0,
+            reciter_styles_max_scroll: 0.0,
+            tafsir_scroll_y: 0.0,
+            tafsir_max_scroll: 0.0,
+            playlist_scroll_y: 0.0,
+            playlist_max_scroll: 0.0,
 
             text_focus: TextFocus::None,
             sidebar_query: String::new(),

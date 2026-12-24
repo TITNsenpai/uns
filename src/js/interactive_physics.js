@@ -62,12 +62,19 @@ function stepSpring(val, vel, target, stiffness, damping) {
 
 function updatePointerTargets() {
   pointerDirty = false;
-  const drawerOpen = document.getElementById("app-shell")?.classList.contains("drawer-open");
+  const shell = document.getElementById("app-shell");
+  const drawerOpen = shell?.classList.contains("drawer-open");
+  const popoverOpen = shell?.classList.contains("has-dock-popover");
   const selector = drawerOpen
     ? `${BASE_INTERACTIVE_SELECTOR}, ${SIDEBAR_ITEM_SELECTOR}`
     : BASE_INTERACTIVE_SELECTOR;
   const nodes = document.querySelectorAll(selector);
   nodes.forEach((el, idx) => {
+    if (popoverOpen && el.classList.contains("player-card")) {
+      const sPop = getOrCreateState(el, idx);
+      sPop.trx = 0; sPop.try = 0; sPop.ttx = 0; sPop.tty = 0; sPop.tsx = 1; sPop.tsy = 1; sPop.tpx = 0; sPop.tpy = 0;
+      return;
+    }
     if (el.offsetWidth <= 0 || el.offsetHeight <= 0) return;
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;

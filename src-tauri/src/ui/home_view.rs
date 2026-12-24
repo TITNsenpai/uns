@@ -10,12 +10,13 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
     let cur_rec = state.current_reciter();
     let cur_surah = state.quran.surah_by_number(state.persisted.last_surah);
 
-    let avail_h = (h - 236.0).max(240.0);
+    let banner_off = crate::ui::update_banner_offset(state);
+    let avail_h = (h - 236.0 - banner_off).max(220.0);
     let h_scale = (avail_h / 456.0).clamp(0.70, 1.0);
     let w_scale = ((w - 136.0) / 780.0).clamp(0.76, 1.0);
     let ui_scale = h_scale.min(w_scale);
     let total_stage_h = 444.0 * ui_scale;
-    let stage_top = (68.0 + ((avail_h - total_stage_h) * 0.28).max(0.0)).min(92.0);
+    let stage_top = (68.0 + banner_off + ((avail_h - total_stage_h) * 0.28).max(0.0)).min(92.0 + banner_off);
 
     // 1. Mindful Tag Pill ("خشوع وتدبّر")
     let tag_w = 104.0 * ui_scale.max(0.88);

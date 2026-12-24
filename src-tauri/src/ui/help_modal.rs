@@ -178,8 +178,8 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
         let content_h = (cy + 16.0) - start_y;
         state.help_max_scroll = (content_h - sh).max(0.0);
         state.help_scroll_y = state.help_scroll_y.clamp(0.0, state.help_max_scroll);
-        ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Help, sx + sw - 8.0, sy + 4.0, sh - 8.0, state.help_scroll_y, state.help_max_scroll);
         ctx.gpu.pop_clip();
+        ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Help, sx + sw - 6.0, sy + 4.0, sh - 8.0, state.help_scroll_y, state.help_max_scroll);
         return;
     }
 
@@ -269,6 +269,6 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
     let content_h = (cy + 16.0) - start_y;
     state.help_max_scroll = (content_h - sh).max(0.0);
     state.help_scroll_y = state.help_scroll_y.clamp(0.0, state.help_max_scroll);
-    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Help, sx + sw - 8.0, sy + 4.0, sh - 8.0, state.help_scroll_y, state.help_max_scroll);
     ctx.gpu.pop_clip();
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Help, sx + sw - 6.0, sy + 4.0, sh - 8.0, state.help_scroll_y, state.help_max_scroll);
 }

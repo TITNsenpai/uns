@@ -22,24 +22,62 @@
 /* Smooth WebKit2GTK scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+/* Prevent broken Arabic shaping on Linux WebKit2GTK */
+body, button, input, select, textarea, .glass-pill, .ayah-text, .tafsir-text, .update-banner-text {
+  letter-spacing: 0 !important;
 }
 
 .update-banner {
   position: fixed;
-  top: 14px;
+  top: 72px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 82;
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: min(560px, calc(100vw - 24px));
+  max-width: min(620px, calc(100vw - 24px));
   padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid rgba(235, 200, 110, 0.45);
-  background: rgba(10, 20, 36, 0.90);
+  background: rgba(10, 20, 36, 0.92);
   backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.update-banner-btn {
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.update-banner-close {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  font-size: 1rem;
+  line-height: 1;
 }
 
 .update-banner-dot {
@@ -132,6 +170,18 @@
 
 .support-row-head strong {
   color: var(--accent-gold, #fcd34d);
+}
+
+.support-network {
+  font-size: 0.76rem;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+}
+
+.support-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .support-addr-wrap {

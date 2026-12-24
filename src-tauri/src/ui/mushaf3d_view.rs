@@ -74,7 +74,7 @@ pub fn draw_mushaf3d_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32,
         (w - 168.0).clamp(560.0, 920.0)
     };
     let bar_x = (w - bar_w) * 0.5;
-    let bar_y = 68.0;
+    let bar_y = 68.0 + crate::ui::update_banner_offset(state);
     let bar_h = 40.0;
     ctx.draw_panel_surface(bar_x, bar_y, bar_w, bar_h, 20.0, 16.0, 0.16, 1.0, [-1e4, -1e4, 1e4, 1e4]);
 

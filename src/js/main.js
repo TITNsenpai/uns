@@ -2327,8 +2327,11 @@ async function openTafsirForAyah(surahNum, ayah) {
   els["tafsir-ayah-text"].textContent = `${formatAyahText(surahNum, ayah)} ﴿${toArabicDigits(ayah.n)}﴾`;
   els["tafsir-body"].textContent = "جاري تحميل التفسير الميسر...";
 
-  const isBookmarked = (state.bookmarks || []).some(
-    (b) => Number(b.surah) === surahNum && Number(b.ayah) === ayah.n
+  const bmKey = `${surahNum}:${ayah.n}`;
+  const isBookmarked = (state.bookmarks || []).some((b) =>
+    typeof b === "string"
+      ? b === bmKey
+      : Number(b.surah) === surahNum && Number(b.ayah) === ayah.n
   );
   if (els["tafsir-bookmark-btn"]) {
     els["tafsir-bookmark-btn"].textContent = isBookmarked ? "إزالة العلامة ★" : "إضافة علامة مرجعية ☆";
@@ -2360,6 +2363,10 @@ let latestAvailableUpdate = null;
 
 function openExternalReleaseUrl(url) {
   if (!url || !url.startsWith("https://github.com/TITNsenpai/uns/")) return;
+  if (window.__UNS_TARGET__ === "linux" && invoke) {
+    invoke("open_external_url", { url }).catch(() => window.open(url, "_blank", "noopener,noreferrer"));
+    return;
+  }
   const isAndroidHost =
     window.location.hostname === "uns.local" ||
     window.__UNS_ANDROID_APP__ === true ||
@@ -2660,7 +2667,7 @@ function renderReciterStylesBar(reciter) {
     chip.addEventListener("click", () => {
       closeAllDockPopovers();
       if (variant.id !== getState().last_reciter_id) {
-        selectReciter(variant.id, !player.audio.paused || !radio?.active);
+        selectReciter(variant.id, !player.audio.paused && !radio?.active);
       }
     });
     fragment.appendChild(chip);
@@ -3119,7 +3126,7 @@ async function renderSettingsModal() {
   if (state.custom_background_path) {
     const isVid = /\.(mp4|webm)(\?.*)?$/i.test(state.custom_background_path);
     let customUrl = isVid ? "" : resolveBackgroundUrl("custom", state.custom_background_path);
-    if (!isVid && customUrl.startsWith("asset") && invoke) {
+    if (!isVid && (customUrl.startsWith("asset") || customUrl.includes("asset.localhost")) && invoke) {
       const dataUrl = await invoke("read_custom_background_data_url").catch(() => null);
       if (dataUrl) customUrl = dataUrl;
     }
@@ -3736,7 +3743,7 @@ function bindUIEvents() {
   els["font-dec-btn"].addEventListener("click", () => applyFontScale(getState().font_scale - 0.1));
 
   els["reader-fav-btn"].addEventListener("click", () => {
-    const added = toggleFavoriteSurah(getState().last_surah);
+    const added = toggleFavoriteSurah(readerSurah);
     renderReader();
     renderSidebar();
     showToast(added ? "أُضيفت السورة إلى المفضلة" : "أُزيلت السورة من المفضلة");
@@ -4037,6 +4044,20 @@ function bindUIEvents() {
   });
   document.querySelectorAll("[data-help-tab]").forEach((btn) => {
     btn.addEventListener("click", () => openHelpModal(btn.dataset.helpTab || "about"));
+  });
+  els["custom-bg-input"].addEventListener("click", async (e) => {
+    if (window.__UNS_TARGET__ !== "linux" || !invoke) return;
+    e.preventDefault();
+    try {
+      const savedPath = await invoke("pick_custom_background");
+      if (!savedPath) return;
+      updateState({ background_id: "custom", custom_background_path: savedPath }, true);
+      await applyBackground("custom", savedPath);
+      await renderSettingsModal();
+      showToast("تم تعيين خلفيتك المخصصة");
+    } catch (err) {
+      showToast(`تعذر تحميل الخلفية: ${err}`);
+    }
   });
   els["custom-bg-input"].addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
@@ -4948,6 +4969,10 @@ async function bootstrap() {
     btn.addEventListener("click", () => {
       const url = btn.dataset.openSupportUrl || "";
       if (url !== "https://ipn.eg/S/titn.mw1/instapay/261qia") return;
+      if (window.__UNS_TARGET__ === "linux" && invoke) {
+        invoke("open_external_url", { url }).catch(() => window.open(url, "_blank", "noopener,noreferrer"));
+        return;
+      }
       const isAndroidHost =
         window.location.hostname === "uns.local" ||
         window.__UNS_ANDROID_APP__ === true ||

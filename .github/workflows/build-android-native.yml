@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - 'android-native/**'
+      - 'src/data/quran.json'
+      - 'src/assets/**'
       - '.github/workflows/build-android-native.yml'
 
 jobs:
@@ -41,7 +43,7 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
-            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/uns-release.keystore"
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/uns-release.keystore"
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "UNS_KEYSTORE_PATH=$RUNNER_TEMP/uns-release.keystore" >> "$GITHUB_ENV"
             echo "UNS_KEYSTORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
@@ -99,7 +101,7 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
-            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/uns-release.keystore"
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/uns-release.keystore"
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "UNS_KEYSTORE_PATH=$RUNNER_TEMP/uns-release.keystore" >> "$GITHUB_ENV"
             echo "UNS_KEYSTORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
@@ -157,7 +159,7 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
-            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/uns-release.keystore"
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/uns-release.keystore"
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "UNS_KEYSTORE_PATH=$RUNNER_TEMP/uns-release.keystore" >> "$GITHUB_ENV"
             echo "UNS_KEYSTORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"

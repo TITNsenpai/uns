@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -73,6 +74,7 @@ enum class TvTab(val label: String, val icon: ImageVector) {
 fun TvFocusableCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     cornerRadius: Dp = 18.dp,
     containerColor: Color = Color(0xCC0D1829),
     focusedContainerColor: Color = Color(0xEE182B47),
@@ -84,6 +86,7 @@ fun TvFocusableCard(
     val shape = RoundedCornerShape(cornerRadius)
     Surface(
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
@@ -127,6 +130,8 @@ fun TvActionPill(
     horizontalPadding: Dp = 18.dp,
     verticalPadding: Dp = 9.dp,
     fontSize: TextUnit = 13.5.sp,
+    focusedScale: Float = 1.07f,
+    focusedGlowElevation: Dp = 12.dp,
 ) {
     val palette = LocalUnsPalette.current
     val fonts = LocalUnsFonts.current
@@ -160,11 +165,11 @@ fun TvActionPill(
                 shape = RoundedCornerShape(50),
             ),
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.07f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
         glow = ClickableSurfaceDefaults.glow(
             focusedGlow = Glow(
                 elevationColor = (if (cta) palette.gold else palette.accent).copy(alpha = 0.5f),
-                elevation = 12.dp,
+                elevation = focusedGlowElevation,
             ),
         ),
     ) {
@@ -249,7 +254,7 @@ fun TvTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -257,34 +262,34 @@ fun TvTopBar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
                         .background(palette.accent.copy(alpha = 0.22f))
                         .border(BorderStroke(1.2.dp, palette.gold.copy(alpha = 0.7f)), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("أُنس", fontFamily = fonts.amiriQuran, fontSize = 15.sp, color = palette.gold)
+                    Text("أُنس", fontFamily = fonts.amiriQuran, fontSize = 13.5.sp, color = palette.gold)
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 Column {
                     Text(
                         "أُنس TV",
                         fontFamily = fonts.cairo,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         color = palette.textPrimary,
                     )
                     Text(
                         "مجاني بلا إعلانات",
                         fontFamily = fonts.cairo,
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         color = palette.gold,
                     )
                 }
             }
 
             // 5 Leanback Navigation Pills (sized cleanly for 864dp safe width)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvTab.entries.forEach { tab ->
                     TvActionPill(
                         label = tab.label,
@@ -292,9 +297,11 @@ fun TvTopBar(
                         active = selected == tab,
                         cta = selected == tab,
                         icon = tab.icon,
-                        horizontalPadding = 12.dp,
-                        verticalPadding = 7.dp,
-                        fontSize = 12.5.sp,
+                        horizontalPadding = 10.dp,
+                        verticalPadding = 6.dp,
+                        fontSize = 12.sp,
+                        focusedScale = 1.03f,
+                        focusedGlowElevation = 6.dp,
                     )
                 }
             }
@@ -305,9 +312,11 @@ fun TvTopBar(
                 onClick = onToggleRadio,
                 active = isRadio,
                 icon = Icons.Rounded.Radio,
-                horizontalPadding = 12.dp,
-                verticalPadding = 7.dp,
-                fontSize = 12.5.sp,
+                horizontalPadding = 10.dp,
+                verticalPadding = 6.dp,
+                fontSize = 12.sp,
+                focusedScale = 1.03f,
+                focusedGlowElevation = 6.dp,
             )
         }
     }
@@ -361,12 +370,14 @@ fun TvMiniNowPlayingBar(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (!pb.isRadio && pb.durationMs > 0L) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (pb.isBuffering) {
+                        CircularProgressIndicator(color = palette.gold, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    } else if (!pb.isRadio && pb.durationMs > 0L) {
                         Text(
                             "${formatDurationAr(pb.positionMs)} / ${formatDurationAr(pb.durationMs)}",
                             fontFamily = fonts.cairo,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             color = palette.textSecondary,
                         )
                     }
@@ -375,12 +386,22 @@ fun TvMiniNowPlayingBar(
                         onClick = onTogglePlay,
                         cta = true,
                         icon = if (pb.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        horizontalPadding = 14.dp,
+                        verticalPadding = 7.dp,
+                        fontSize = 12.5.sp,
+                        focusedScale = 1.03f,
+                        focusedGlowElevation = 6.dp,
                     )
                     TvActionPill(
                         label = "شاشة الآيات",
                         onClick = onOpenStage,
                         active = true,
                         icon = Icons.Rounded.AutoAwesome,
+                        horizontalPadding = 14.dp,
+                        verticalPadding = 7.dp,
+                        fontSize = 12.5.sp,
+                        focusedScale = 1.03f,
+                        focusedGlowElevation = 6.dp,
                     )
                 }
             }

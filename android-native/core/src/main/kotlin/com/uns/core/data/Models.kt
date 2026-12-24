@@ -142,9 +142,13 @@ fun formatMmSs(ms: Long): String {
     val total = ms / 1000L
     val m = total / 60L
     val s = total % 60L
-    return "%d:%02d".format(m, s)
+    return String.format(java.util.Locale.US, "%d:%02d", m, s)
 }
 
 fun formatDurationAr(ms: Long): String = toArabicDigits(formatMmSs(ms))
 
-fun todayEpochDay(): Long = System.currentTimeMillis() / 86_400_000L
+fun todayEpochDay(): Long {
+    val now = System.currentTimeMillis()
+    val offset = java.util.TimeZone.getDefault().getOffset(now)
+    return (now + offset) / 86_400_000L
+}

@@ -149,7 +149,7 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
     } else {
         (w - 176.0).clamp(520.0, 840.0)
     };
-    let py = 68.0;
+    let py = 68.0 + crate::ui::update_banner_offset(state);
     let subtitle_visible = state.persisted.show_subtitle_ayah
         && state.active_modal == ActiveModal::None
         && state.active_popover == DockPopover::None
@@ -448,8 +448,8 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
         }
         let total_content_h = (cy + 56.0) - (body_y + 12.0 - state.reader_scroll_y);
         state.reader_max_scroll = (total_content_h - body_h).max(0.0);
-        ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Reader, px + 10.0, body_y + 4.0, body_h - 8.0, state.reader_scroll_y, state.reader_max_scroll);
         ctx.gpu.pop_clip();
+        ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Reader, px + 10.0, body_y + 4.0, body_h - 8.0, state.reader_scroll_y, state.reader_max_scroll);
 
         // Return to Reciter / Resume Auto-Follow floating CTA pill
         if (state.reader_detached && state.is_playing) || state.reader_active_surah != state.persisted.last_surah {
@@ -488,7 +488,7 @@ fn highlight_word_in_ayah(
     }
 }
 
-pub fn draw_tafsir_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32) {
+pub fn draw_tafsir_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
     if !ctx.pass_lenses_only {
         ctx.gpu.fill_rounded(0.0, 0.0, w, h, 0.0, [0.0, 0.0, 0.0, 0.45]);
         ctx.add_hit(HitId::CloseModal, 0.0, 0.0, w, h, None, false);
@@ -500,6 +500,7 @@ pub fn draw_tafsir_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f
     ctx.draw_panel_surface(mx, my, mw, mh, 26.0, 24.0, 0.24, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
     ctx.gpu.fill_rounded(mx, my, mw, mh, 26.0, [0.04, 0.08, 0.14, 0.92]);
+    ctx.gpu.stroke_rounded(mx, my, mw, mh, 26.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, mx, my, mw, mh, None, false);
 
     let s = state.quran.surah_by_number(state.tafsir_surah);
@@ -510,8 +511,51 @@ pub fn draw_tafsir_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f
     ctx.add_hit(HitId::CloseModal, mx + 14.0, my + 16.0, 32.0, 32.0, Some("إغلاق"), true);
 
     let ay_txt = s.ayahs.iter().find(|a| a.n == state.tafsir_ayah).map(|a| QuranDataset::format_ayah_text(s.n, a)).unwrap_or_default();
-    ctx.gpu.fill_rounded(mx + 22.0, my + 60.0, mw - 44.0, 74.0, 16.0, [1.0, 1.0, 1.0, 0.07]);
-    ctx.gpu.draw_text(&ay_txt, mx + 34.0, my + 66.0, mw - 68.0, 62.0, FontRole::AmiriQuran, 19.0, ctx.theme.gold, HAlign::Center, VAlign::Center, true, true);
+    let ay_box_x = mx + 22.0;
+    let ay_box_y = my + 58.0;
+    let ay_box_w = mw - 44.0;
+    let ay_box_h = 112.0;
+    ctx.gpu.fill_rounded(ay_box_x, ay_box_y, ay_box_w, ay_box_h, 16.0, [1.0, 1.0, 1.0, 0.07]);
+    let ay_inner_w = (ay_box_w - 28.0).max(120.0);
+    let ay_inner_h = ay_box_h - 14.0;
+    let mut ay_fs = 19.0f32;
+    let mut ay_layout = None;
+    let mut ay_mh = 28.0f32;
+    for _ in 0..10 {
+        if let Some(l) = ctx.gpu.typo.create_layout(
+            &ay_txt,
+            FontRole::AmiriQuran,
+            ay_fs,
+            HAlign::Center,
+            VAlign::Top,
+            true,
+            true,
+            ay_inner_w,
+            600.0,
+        ) {
+            ay_mh = TypographyEngine::measure_layout(&l).1;
+            ay_layout = Some(l);
+            if ay_mh <= ay_inner_h || ay_fs <= 11.0 {
+                break;
+            }
+        }
+        ay_fs = (ay_fs * 0.90).max(11.0);
+    }
+    ctx.gpu.push_clip(ay_box_x + 10.0, ay_box_y + 6.0, ay_box_w - 20.0, ay_box_h - 12.0);
+    if let (Some(l), Some(b)) = (&ay_layout, ctx.gpu.brush(ctx.theme.gold)) {
+        let ay_draw_y = ay_box_y + 7.0 + ((ay_inner_h - ay_mh) * 0.5).max(0.0);
+        unsafe {
+            ctx.gpu.d2d_rt.DrawTextLayout(
+                windows_numerics::Vector2 { X: ay_box_x + 14.0, Y: ay_draw_y },
+                l,
+                &b,
+                windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+            );
+        }
+    } else {
+        ctx.gpu.draw_text(&ay_txt, ay_box_x + 14.0, ay_box_y + 7.0, ay_inner_w, ay_inner_h, FontRole::AmiriQuran, ay_fs, ctx.theme.gold, HAlign::Center, VAlign::Center, true, true);
+    }
+    ctx.gpu.pop_clip();
 
     let tafsir_opt = state
         .tafsir_cache
@@ -526,23 +570,39 @@ pub fn draw_tafsir_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f
         ),
         None => ("جاري تحميل التفسير الميسر...", ctx.theme.text_secondary),
     };
-    let clip_h = (mh - 248.0).max(24.0);
-    ctx.gpu.push_clip(mx + 22.0, my + 144.0, mw - 44.0, clip_h);
-    ctx.gpu.draw_text(
+    let tf_y = ay_box_y + ay_box_h + 10.0;
+    let tf_h = (my + mh - 102.0 - tf_y).max(40.0);
+    let tf_w = (mw - 60.0).max(160.0);
+    let tf_layout = ctx.gpu.typo.create_layout(
         tafsir_text,
-        mx + 26.0,
-        my + 148.0,
-        mw - 52.0,
-        clip_h - 6.0,
         FontRole::CairoRegular,
         14.5,
-        tafsir_col,
         HAlign::Right,
         VAlign::Top,
         true,
         true,
+        tf_w,
+        4000.0,
     );
+    let tf_content_h = tf_layout.as_ref().map(|l| TypographyEngine::measure_layout(l).1 + 12.0).unwrap_or(tf_h);
+    state.tafsir_max_scroll = (tf_content_h - tf_h).max(0.0);
+    state.tafsir_scroll_y = state.tafsir_scroll_y.clamp(0.0, state.tafsir_max_scroll);
+
+    ctx.gpu.push_clip(mx + 22.0, tf_y, mw - 42.0, tf_h);
+    if let (Some(l), Some(b)) = (&tf_layout, ctx.gpu.brush(tafsir_col)) {
+        unsafe {
+            ctx.gpu.d2d_rt.DrawTextLayout(
+                windows_numerics::Vector2 { X: mx + 34.0, Y: tf_y + 4.0 - state.tafsir_scroll_y },
+                l,
+                &b,
+                windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+            );
+        }
+    } else {
+        ctx.gpu.draw_text(tafsir_text, mx + 34.0, tf_y + 4.0 - state.tafsir_scroll_y, tf_w, tf_h, FontRole::CairoRegular, 14.5, tafsir_col, HAlign::Right, VAlign::Top, true, true);
+    }
     ctx.gpu.pop_clip();
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Tafsir, mx + 12.0, tf_y + 2.0, tf_h - 4.0, state.tafsir_scroll_y, state.tafsir_max_scroll);
 
     // Colored Bookmarks row
     let bm_key = format!("{}:{}", state.tafsir_surah, state.tafsir_ayah);
@@ -578,7 +638,7 @@ pub fn draw_tafsir_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f
     ctx.draw_pill(HitId::TafsirCopyAyah, mx + mw - 442.0, act_y, 100.0, 34.0, "نسخ الآية", false, false, 11.4, None);
 }
 
-pub fn draw_playlist_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32) {
+pub fn draw_playlist_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
     if !ctx.pass_lenses_only {
         ctx.gpu.fill_rounded(0.0, 0.0, w, h, 0.0, [0.0, 0.0, 0.0, 0.45]);
         ctx.add_hit(HitId::CloseModal, 0.0, 0.0, w, h, None, false);
@@ -590,6 +650,7 @@ pub fn draw_playlist_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h:
     ctx.draw_panel_surface(mx, my, mw, mh, 26.0, 24.0, 0.24, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
     ctx.gpu.fill_rounded(mx, my, mw, mh, 26.0, [0.04, 0.08, 0.14, 0.92]);
+    ctx.gpu.stroke_rounded(mx, my, mw, mh, 26.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, mx, my, mw, mh, None, false);
 
     ctx.gpu.draw_text("إضافة السورة إلى قائمة", mx + 60.0, my + 16.0, mw - 84.0, 30.0, FontRole::CairoBold, 16.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
@@ -601,18 +662,31 @@ pub fn draw_playlist_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h:
     ctx.draw_pill(HitId::CreatePlaylist, mx + 20.0, my + 59.0, 76.0, 32.0, "إنشاء", false, true, 12.0, None);
 
     let snum = state.reader_active_surah;
-    let mut cy = my + 108.0;
-    for (idx, pl) in state.persisted.playlists.iter().enumerate().take(6) {
-        let has = pl.surahs.contains(&snum);
-        let row_hit = HitId::ToggleSurahInPlaylist(idx);
-        let chk_anim = ctx.eval_icon_anim(&row_hit, mx + 20.0, cy, mw - 40.0, 36.0, has);
-        ctx.gpu.fill_rounded(mx + 20.0, cy, mw - 40.0, 36.0, 12.0, if has { [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.22] } else { ctx.theme.pill_fill });
-        ctx.gpu.draw_text(&format!("{} ({} سورة)", pl.name, to_arabic_digits(&pl.surahs.len().to_string())), mx + 90.0, cy, mw - 122.0, 36.0, FontRole::CairoSemiBold, 13.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
-        if has {
-            draw_icon_animated(ctx.gpu, IconKind::Check, mx + 42.0, cy + 18.0, 14.0, ctx.theme.accent, chk_anim);
+    let list_y = my + 104.0;
+    let list_h = (mh - 122.0).max(60.0);
+    let content_h = 6.0 + state.persisted.playlists.len() as f32 * 42.0;
+    state.playlist_max_scroll = (content_h - list_h).max(0.0);
+    state.playlist_scroll_y = state.playlist_scroll_y.clamp(0.0, state.playlist_max_scroll);
+
+    let row_x = mx + 24.0;
+    let row_w = (mw - 44.0).max(160.0);
+    ctx.gpu.push_clip(mx + 20.0, list_y, mw - 36.0, list_h);
+    let mut cy = list_y + 4.0 - state.playlist_scroll_y;
+    for (idx, pl) in state.persisted.playlists.iter().enumerate() {
+        if cy + 36.0 >= list_y && cy <= list_y + list_h {
+            let has = pl.surahs.contains(&snum);
+            let row_hit = HitId::ToggleSurahInPlaylist(idx);
+            let chk_anim = ctx.eval_icon_anim(&row_hit, row_x, cy, row_w, 36.0, has);
+            ctx.gpu.fill_rounded(row_x, cy, row_w, 36.0, 12.0, if has { [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.22] } else { ctx.theme.pill_fill });
+            ctx.gpu.draw_text(&format!("{} ({} سورة)", pl.name, to_arabic_digits(&pl.surahs.len().to_string())), row_x + 52.0, cy, (row_w - 66.0).max(80.0), 36.0, FontRole::CairoSemiBold, 13.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+            if has {
+                draw_icon_animated(ctx.gpu, IconKind::Check, row_x + 22.0, cy + 18.0, 14.0, ctx.theme.accent, chk_anim);
+            }
+            ctx.add_hit(row_hit, row_x, cy, row_w, 36.0, None, true);
         }
-        ctx.add_hit(row_hit, mx + 20.0, cy, mw - 40.0, 36.0, None, true);
         cy += 42.0;
     }
+    ctx.gpu.pop_clip();
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Playlists, mx + 10.0, list_y + 4.0, list_h - 8.0, state.playlist_scroll_y, state.playlist_max_scroll);
     let _ = ActiveModal::Playlist;
 }

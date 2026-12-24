@@ -3,6 +3,7 @@ package com.uns.quran.mobile.ui
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,6 +80,8 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
     var detailTarget by remember { mutableStateOf<Pair<Surah, Ayah>?>(null) }
     var shareTarget by remember { mutableStateOf<Pair<Surah, Ayah>?>(null) }
     var availableUpdate by remember { mutableStateOf<ReleaseUpdate?>(null) }
+    var helpOpenedFromSettings by remember { mutableStateOf(false) }
+    val adhkarCounts = remember { mutableStateMapOf<String, Int>() }
 
     val currentSurah = surahs.firstOrNull { it.n == prefs.lastSurah } ?: surahs.firstOrNull()
     val currentReciter = reciters.firstOrNull { it.id == prefs.lastReciterId } ?: reciters.firstOrNull()
@@ -89,11 +93,56 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
         availableUpdate = UpdateChecker.checkLatest(BuildConfig.VERSION_NAME, "Uns-Android-Mobile.apk")
     }
 
-    fun playSurahNum(surahNum: Int, startMs: Long = 0L) {
+    LaunchedEffect(pb.errorMessage) {
+        val err = pb.errorMessage
+        if (!err.isNullOrBlank()) {
+            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+            app.playback.clearError()
+        }
+    }
+
+    BackHandler(enabled = tab != MobileTab.HOME || toolPage != ToolPage.HUB) {
+        when {
+            tab == MobileTab.TOOLS && toolPage == ToolPage.HELP && helpOpenedFromSettings -> {
+                helpOpenedFromSettings = false
+                toolPage = ToolPage.HUB
+                tab = MobileTab.SETTINGS
+            }
+            tab == MobileTab.TOOLS && toolPage != ToolPage.HUB -> toolPage = ToolPage.HUB
+            else -> {
+                toolPage = ToolPage.HUB
+                tab = MobileTab.HOME
+            }
+        }
+    }
+
+    fun playSurahNum(surahNum: Int, startMs: Long = 0L, startAyah: Int? = null) {
         val s = surahs.firstOrNull { it.n == surahNum } ?: return
         val r = currentReciter ?: return
+        if (r.surahs.isNotEmpty() && !r.surahs.contains(surahNum)) {
+            Toast.makeText(context, "هذه السورة غير متوفرة لهذا القارئ", Toast.LENGTH_SHORT).show()
+            return
+        }
         scope.launch { app.preferences.update { it.copy(lastSurah = surahNum) } }
-        app.playback.playRecitation(r, s, app.offlineStorage.localSurahFile(r.id, s.n), startMs, true)
+        app.playback.playRecitation(r, s, app.offlineStorage.localSurahFile(r.id, s.n), startMs, true, startAyah)
+    }
+
+    fun playOrToggleCurrent() {
+        val target = currentSurah ?: return
+        if (pb.isRadio || pb.playingSurahNum != target.n || (!pb.isPlaying && pb.durationMs == 0L)) {
+            val start = if (pb.playingSurahNum == target.n && !pb.isRadio) pb.positionMs else prefs.lastPositionMs
+            playSurahNum(target.n, start)
+        } else {
+            app.playback.togglePlayPause()
+        }
+    }
+
+    fun openExternalUpdate(upd: ReleaseUpdate) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upd.downloadUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            Toast.makeText(context, "تعذر فتح رابط التحديث", Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun stepSurah(delta: Int) {
@@ -148,24 +197,18 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
                 },
                 onOpenReciters = { showReciters = true },
                 onSelectSurah = { n -> playSurahNum(n, 0L) },
-                onPlayCurrent = {
-                    if (pb.isPlaying) app.playback.togglePlayPause()
-                    else if (pb.durationMs > 0L) app.playback.togglePlayPause()
-                    else currentSurah?.let { playSurahNum(it.n, prefs.lastPositionMs) }
-                },
+                onPlayCurrent = { playOrToggleCurrent() },
                 onToggleRadio = { app.playback.toggleCairoRadio() },
                 onOpenPrayer = { toolPage = ToolPage.PRAYER; tab = MobileTab.TOOLS },
                 onOpenAdhkar = { toolPage = ToolPage.ADHKAR; tab = MobileTab.TOOLS },
-                onOpenUpdate = { upd ->
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upd.downloadUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                },
+                onOpenUpdate = { upd -> openExternalUpdate(upd) },
             )
             MobileTab.READER -> ReaderScreen(
                 hazeState = hazeState,
                 surahs = surahs,
                 surah = currentSurah,
                 prefs = prefs,
-                activeAyah = if (pb.isRadio) null else pb.activeSync?.ayahNum,
+                activeAyah = if (!pb.isRadio && pb.playingSurahNum == currentSurah?.n) pb.activeSync?.ayahNum else null,
                 onSelectSurah = { n -> scope.launch { app.preferences.update { it.copy(lastSurah = n) } } },
                 onToggleFavSurah = { n ->
                     scope.launch {
@@ -181,6 +224,7 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
             MobileTab.MUSHAF3D -> Mushaf3dMobileScreen(
                 hazeState = hazeState,
                 quranRepo = app.quranRepo,
+                surahCount = surahs.size,
                 prefs = prefs,
                 onCycleLightMode = {
                     scope.launch { app.preferences.update { it.copy(mushafLightMode = (it.mushafLightMode + 1) % 3) } }
@@ -193,7 +237,14 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
                     surahs = surahs,
                     prefs = prefs,
                     onBack = { toolPage = ToolPage.HUB },
-                    onCreatePlan = { d -> scope.launch { app.preferences.update { it.copy(khatma = KhatmaPlan(d, todayEpochDay(), emptyList())) } } },
+                    onCreatePlan = { d ->
+                        val curPlan = prefs.khatma
+                        if (curPlan != null && curPlan.days == d && curPlan.doneDays.isNotEmpty()) {
+                            Toast.makeText(context, "خطة ${d} يوم نشطة بالفعل", Toast.LENGTH_SHORT).show()
+                        } else {
+                            scope.launch { app.preferences.update { it.copy(khatma = KhatmaPlan(d, todayEpochDay(), emptyList())) } }
+                        }
+                    },
                     onToggleDayDone = { dayIdx ->
                         scope.launch {
                             app.preferences.update { p ->
@@ -216,11 +267,12 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
                     prefs = prefs,
                     recorder = app.hifzRecorder,
                     onBack = { toolPage = ToolPage.HUB },
-                    onPlaySurah = { sNum -> playSurahNum(sNum, 0L) },
+                    onPlaySurahAyah = { sNum, aNum -> playSurahNum(sNum, 0L, startAyah = aNum) },
                 )
                 ToolPage.ADHKAR -> AdhkarScreen(
                     hazeState = hazeState,
                     prefs = prefs,
+                    counts = adhkarCounts,
                     onBack = { toolPage = ToolPage.HUB },
                     onCompleteDhikr = { scope.launch { app.preferences.update { AdhkarRepository.applyDailyActivity(it, 1) } } },
                     onCycleWirdGoal = {
@@ -245,11 +297,23 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
                     storage = app.offlineStorage,
                     onBack = { toolPage = ToolPage.HUB },
                 )
-                ToolPage.HELP -> HelpSupportScreen(hazeState = hazeState, onBack = { toolPage = ToolPage.HUB })
+                ToolPage.HELP -> HelpSupportScreen(
+                    hazeState = hazeState,
+                    onBack = {
+                        if (helpOpenedFromSettings) {
+                            helpOpenedFromSettings = false
+                            toolPage = ToolPage.HUB
+                            tab = MobileTab.SETTINGS
+                        } else {
+                            toolPage = ToolPage.HUB
+                        }
+                    },
+                )
             }
             MobileTab.SETTINGS -> SettingsScreen(
                 hazeState = hazeState,
                 prefs = prefs,
+                update = availableUpdate,
                 onSelectTheme = { k -> scope.launch { app.preferences.update { it.copy(themeKey = k) } } },
                 onSelectBackground = { id -> scope.launch { app.preferences.update { it.copy(backgroundId = id) } } },
                 onFontScaleChange = { fs -> scope.launch { app.preferences.update { it.copy(fontScale = fs) } } },
@@ -264,7 +328,12 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
                         Toast.makeText(context, if (upd != null) "تحديث جديد متاح: ${upd.tagName}" else "أنت على أحدث إصدار ✓", Toast.LENGTH_SHORT).show()
                     }
                 },
-                onOpenHelp = { toolPage = ToolPage.HELP; tab = MobileTab.TOOLS },
+                onOpenUpdate = { upd -> openExternalUpdate(upd) },
+                onOpenHelp = {
+                    helpOpenedFromSettings = true
+                    toolPage = ToolPage.HELP
+                    tab = MobileTab.TOOLS
+                },
             )
         }
 
@@ -276,13 +345,7 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
                 reciter = currentReciter,
                 pb = pb,
                 onOpenFull = { showFullPlayer = true },
-                onTogglePlay = {
-                    if (!pb.isPlaying && pb.durationMs == 0L && !pb.isRadio) {
-                        currentSurah?.let { playSurahNum(it.n, prefs.lastPositionMs) }
-                    } else {
-                        app.playback.togglePlayPause()
-                    }
-                },
+                onTogglePlay = { playOrToggleCurrent() },
                 onNext = { stepSurah(1) },
             )
             Spacer(Modifier.height(8.dp))
@@ -302,7 +365,7 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
             repeatMode = prefs.repeatMode,
             ambientLevels = ambLevels,
             onDismiss = { showFullPlayer = false },
-            onTogglePlay = { app.playback.togglePlayPause() },
+            onTogglePlay = { playOrToggleCurrent() },
             onPrev = { stepSurah(-1) },
             onNext = { stepSurah(1) },
             onSeek = { app.playback.seekTo(it) },
@@ -378,8 +441,7 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
             },
             onListenFromHere = {
                 detailTarget = null
-                val startMs = app.syncEngine.currentTimings().firstOrNull { it.ayah == a.n }?.startMs ?: 0L
-                playSurahNum(s.n, startMs)
+                playSurahNum(s.n, 0L, startAyah = a.n)
             },
             onOpenShareCard = {
                 detailTarget = null

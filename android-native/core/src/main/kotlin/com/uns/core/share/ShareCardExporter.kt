@@ -14,12 +14,14 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.text.Layout
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import androidx.core.content.FileProvider
 import com.uns.core.data.QuranRepository
 import com.uns.core.data.toArabicDigits
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 
 enum class ShareCardStyle(val id: Int, val label: String) {
     LIQUID_NIGHT(0, "زجاج ليلي"),
@@ -70,15 +72,7 @@ object ShareCardExporter {
         paint.color = Color.argb(110, Color.red(goldCol), Color.green(goldCol), Color.blue(goldCol))
         canvas.drawRoundRect(RectF(82f, 82f, 998f, 998f), 38f, 38f, paint)
 
-        // Header pill
-        paint.style = Paint.Style.FILL
-        paint.color = Color.argb(32, Color.red(goldCol), Color.green(goldCol), Color.blue(goldCol))
-        canvas.drawRoundRect(RectF(290f, 128f, 790f, 194f), 33f, 33f, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2f
-        paint.color = Color.argb(145, Color.red(goldCol), Color.green(goldCol), Color.blue(goldCol))
-        canvas.drawRoundRect(RectF(290f, 128f, 790f, 194f), 33f, 33f, paint)
-
+        // Header pill sized dynamically to fit long Surah titles
         val headerTp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = goldCol
             typeface = cairo
@@ -86,27 +80,39 @@ object ShareCardExporter {
             textAlign = Paint.Align.CENTER
         }
         val refLine = "${QuranRepository.cleanSurahTitle(surahName)}  •  آية ${toArabicDigits(ayahNumber)}"
+        val pillW = (headerTp.measureText(refLine) + 72f).coerceIn(420f, 820f)
+        val pillL = (sz - pillW) * 0.5f
+        val pillR = pillL + pillW
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(32, Color.red(goldCol), Color.green(goldCol), Color.blue(goldCol))
+        canvas.drawRoundRect(RectF(pillL, 128f, pillR, 194f), 33f, 33f, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        paint.color = Color.argb(145, Color.red(goldCol), Color.green(goldCol), Color.blue(goldCol))
+        canvas.drawRoundRect(RectF(pillL, 128f, pillR, 194f), 33f, 33f, paint)
         canvas.drawText(refLine, 540f, 171f, headerTp)
 
-        // Ayah body centered via StaticLayout
+        // Ayah body centered via auto-fit StaticLayout loop (safe for Ayat Al-Kursi 2:255 & Al-Dayn 2:282!)
         val verseFull = "$ayahText  ﴿${toArabicDigits(ayahNumber)}﴾"
-        val vSize = when {
-            verseFull.length > 360 -> 34f
-            verseFull.length > 220 -> 42f
-            verseFull.length > 120 -> 50f
-            else -> 60f
+        var vSize = 60f
+        var layout: StaticLayout
+        while (true) {
+            val bodyTp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = inkCol
+                typeface = amiri
+                textSize = vSize
+            }
+            layout = StaticLayout.Builder.obtain(verseFull, 0, verseFull.length, bodyTp, 820)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setTextDirection(TextDirectionHeuristics.RTL)
+                .setLineSpacing(10f, 1.12f)
+                .build()
+            if (layout.height <= 620 || vSize <= 18f) break
+            vSize = (vSize - 2f).coerceAtLeast(18f)
         }
-        val bodyTp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = inkCol
-            typeface = amiri
-            textSize = vSize
-        }
-        val layout = StaticLayout.Builder.obtain(verseFull, 0, verseFull.length, bodyTp, 820)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setLineSpacing(14f, 1.15f)
-            .build()
         val bodyTop = 230f + ((620f - layout.height) * 0.5f).coerceAtLeast(0f)
         canvas.save()
+        canvas.clipRect(110f, 220f, 970f, 870f)
         canvas.translate(130f, bodyTop)
         layout.draw(canvas)
         canvas.restore()
@@ -122,7 +128,7 @@ object ShareCardExporter {
     }
 
     fun saveToGallery(context: Context, bmp: Bitmap, surah: Int, ayah: Int): Boolean = runCatching {
-        val filename = "uns_s%03d_a%03d.png".format(surah, ayah)
+        val filename = String.format(Locale.US, "uns_s%03d_a%03d.png", surah, ayah)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, filename)
@@ -143,16 +149,21 @@ object ShareCardExporter {
     }.getOrDefault(false)
 
     fun shareBitmap(context: Context, bmp: Bitmap, surah: Int, ayah: Int, caption: String) {
-        val dir = File(context.cacheDir, "share_cards").apply { mkdirs() }
-        val file = File(dir, "uns_s%03d_a%03d.png".format(surah, ayah))
-        FileOutputStream(file).use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) }
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, caption)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runCatching {
+            val dir = File(context.cacheDir, "share_cards").apply { mkdirs() }
+            val file = File(dir, String.format(Locale.US, "uns_s%03d_a%03d.png", surah, ayah))
+            FileOutputStream(file).use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) }
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, caption)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(intent, "مشاركة بطاقة الآية").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(chooser)
         }
-        context.startActivity(Intent.createChooser(intent, "مشاركة بطاقة الآية").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

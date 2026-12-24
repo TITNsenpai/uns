@@ -70,6 +70,32 @@ struct TafsirItem {
     t: String,
 }
 
+fn host_command(program: &str) -> Command {
+    let mut cmd = Command::new(program);
+    // Strip AppImage runtime variables so host GUI helpers (zenity/kdialog/xdg-open) resolve system libraries.
+    for var in [
+        "LD_LIBRARY_PATH",
+        "LD_PRELOAD",
+        "APPIMAGE",
+        "APPDIR",
+        "OWD",
+        "XDG_DATA_DIRS",
+    ] {
+        cmd.env_remove(var);
+    }
+    cmd
+}
+
+fn validate_external_url(url: &str) -> Result<(), String> {
+    let trimmed = url.trim();
+    if trimmed.starts_with("https://github.com/TITNsenpai/uns/")
+        || trimmed == "https://ipn.eg/S/titn.mw1/instapay/261qia"
+    {
+        return Ok(());
+    }
+    Err("External URL is not in the allowlist".to_string())
+}
+
 fn app_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -285,7 +311,11 @@ async fn fetch_ayah_timings(app: AppHandle, timing_id: i64, surah: u16) -> Resul
     Ok(val)
 }
 
-async fn load_or_fetch_tafsir(base: &Path, surah: u16) -> Result<Vec<TafsirItem>, String> {
+async fn load_or_fetch_tafsir(
+    base: &Path,
+    http: &reqwest::Client,
+    surah: u16,
+) -> Result<Vec<TafsirItem>, String> {
     validate_surah(surah)?;
     let dir = base.join("tafsir_cache");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -298,7 +328,15 @@ async fn load_or_fetch_tafsir(base: &Path, surah: u16) -> Result<Vec<TafsirItem>
         }
     }
     let url = format!("{ALQURAN_TAFSIR_API}/{surah}/ar.muyassar");
-    let data = catalog::fetch_json(&url).await?;
+    let resp = http.get(&url).send().await.map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    let data: Value = resp
+        .text()
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))?;
     let mut items = Vec::new();
     for ay in data["data"]["ayahs"].as_array().into_iter().flatten() {
         if let (Some(n), Some(t)) = (ay["numberInSurah"].as_u64(), ay["text"].as_str()) {
@@ -318,9 +356,13 @@ async fn load_or_fetch_tafsir(base: &Path, surah: u16) -> Result<Vec<TafsirItem>
 }
 
 #[tauri::command]
-async fn fetch_surah_tafsir(app: AppHandle, surah: u16) -> Result<Vec<TafsirItem>, String> {
+async fn fetch_surah_tafsir(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    surah: u16,
+) -> Result<Vec<TafsirItem>, String> {
     let base = app_data_dir(&app)?;
-    load_or_fetch_tafsir(&base, surah).await
+    load_or_fetch_tafsir(&base, &state.http, surah).await
 }
 
 #[tauri::command]
@@ -339,10 +381,26 @@ fn count_cached_tafsir(app: AppHandle) -> Result<u16, String> {
 }
 
 #[tauri::command]
-async fn download_all_tafsir(app: AppHandle) -> Result<u16, String> {
+async fn download_all_tafsir(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<u16, String> {
     let base = app_data_dir(&app)?;
+    let mut consecutive_errs = 0u8;
     for s in 1..=114u16 {
-        let _ = load_or_fetch_tafsir(&base, s).await;
+        match load_or_fetch_tafsir(&base, &state.http, s).await {
+            Ok(_) => consecutive_errs = 0,
+            Err(e) => {
+                consecutive_errs += 1;
+                if consecutive_errs >= 5 {
+                    return Err(format!("تعذر تحميل التفسير (5 أخطاء متتالية): {e}"));
+                }
+            }
+        }
+        let _ = app.emit(
+            "tafsir-offline-progress",
+            json!({ "done": s, "total": 114u16 }),
+        );
     }
     count_cached_tafsir(app)
 }
@@ -597,6 +655,7 @@ fn set_download_directory(app: AppHandle, dir_path: Option<String>) -> Result<Di
     if let Some(dir) = dir_path.filter(|s| !s.trim().is_empty()) {
         let p = PathBuf::from(dir.trim());
         fs::create_dir_all(&p).map_err(|e| format!("Cannot create directory: {e}"))?;
+        let _ = app.asset_protocol_scope().allow_directory(&p, true);
         st["custom_download_dir"] = Value::String(p.to_string_lossy().into_owned());
         write_state_json(&base, &st)?;
         return Ok(DirInfo {
@@ -607,6 +666,7 @@ fn set_download_directory(app: AppHandle, dir_path: Option<String>) -> Result<Di
     st["custom_download_dir"] = Value::Null;
     write_state_json(&base, &st)?;
     let (def, _) = resolve_audio_root(&base);
+    let _ = app.asset_protocol_scope().allow_directory(&def, true);
     Ok(DirInfo {
         path: def.to_string_lossy().into_owned(),
         is_custom: false,
@@ -614,24 +674,43 @@ fn set_download_directory(app: AppHandle, dir_path: Option<String>) -> Result<Di
 }
 
 #[tauri::command]
-fn pick_download_folder(app: AppHandle) -> Result<Option<DirInfo>, String> {
-    let out = Command::new("zenity")
-        .args(["--file-selection", "--directory", "--title=اختر مجلد حفظ التلاوات"])
-        .output()
-        .or_else(|_| {
-            Command::new("kdialog")
-                .args(["--getexistingdirectory", ".", "--title", "اختر مجلد حفظ التلاوات"])
-                .output()
-        })
-        .map_err(|_| "لا توجد أداة اختيار مجلدات (ثبّت zenity أو kdialog)".to_string())?;
-    if !out.status.success() {
+async fn pick_download_folder(app: AppHandle) -> Result<Option<DirInfo>, String> {
+    let chosen = tauri::async_runtime::spawn_blocking(|| {
+        let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+        let out = host_command("zenity")
+            .args([
+                "--file-selection",
+                "--directory",
+                "--title=اختر مجلد حفظ التلاوات",
+            ])
+            .output()
+            .or_else(|_| {
+                host_command("kdialog")
+                    .args([
+                        "--getexistingdirectory",
+                        &home,
+                        "--title",
+                        "اختر مجلد حفظ التلاوات",
+                    ])
+                    .output()
+            })
+            .map_err(|_| "لا توجد أداة اختيار مجلدات (ثبّت zenity أو kdialog)".to_string())?;
+        if !out.status.success() {
+            return Ok::<Option<String>, String>(None);
+        }
+        let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if s.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(s))
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let Some(path) = chosen else {
         return Ok(None);
-    }
-    let chosen = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if chosen.is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(set_download_directory(app, Some(chosen))?))
+    };
+    Ok(Some(set_download_directory(app, Some(path))?))
 }
 
 #[tauri::command]
@@ -639,7 +718,7 @@ fn open_download_folder(app: AppHandle) -> Result<(), String> {
     let base = app_data_dir(&app)?;
     let (dir, _) = resolve_audio_root(&base);
     let _ = fs::create_dir_all(&dir);
-    Command::new("xdg-open")
+    host_command("xdg-open")
         .arg(&dir)
         .spawn()
         .map_err(|e| format!("Failed to open folder: {e}"))?;
@@ -647,20 +726,24 @@ fn open_download_folder(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn save_custom_background(
-    app: AppHandle,
-    filename: String,
-    bytes: Vec<u8>,
-) -> Result<String, String> {
-    let ext = validate_bg_extension(&filename)?;
-    if bytes.is_empty() || bytes.len() > MAX_CUSTOM_BG_BYTES {
+fn open_external_url(url: String) -> Result<(), String> {
+    validate_external_url(&url)?;
+    host_command("xdg-open")
+        .arg(url.trim())
+        .spawn()
+        .map_err(|e| format!("Failed to open URL: {e}"))?;
+    Ok(())
+}
+
+fn install_custom_background_file(app: &AppHandle, target_ext: &str, src: &Path) -> Result<String, String> {
+    let meta = fs::metadata(src).map_err(|e| e.to_string())?;
+    if meta.len() == 0 || meta.len() as usize > MAX_CUSTOM_BG_BYTES {
         return Err("Background file size must be between 1 byte and 80 MB".to_string());
     }
-    let base = app_data_dir(&app)?;
+    let base = app_data_dir(app)?;
     let dir = base.join("custom_bg");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let target = dir.join(format!("background.{ext}"));
-    // Remove previous custom backgrounds with different extensions
+    let target = dir.join(format!("background.{target_ext}"));
     if let Ok(entries) = fs::read_dir(&dir) {
         for ent in entries.flatten() {
             if ent.path() != target {
@@ -668,7 +751,8 @@ fn save_custom_background(
             }
         }
     }
-    fs::write(&target, &bytes).map_err(|e| e.to_string())?;
+    fs::copy(src, &target).map_err(|e| e.to_string())?;
+    let _ = app.asset_protocol_scope().allow_directory(&dir, true);
     let mut st = read_state_json(&base);
     let path_str = target.to_string_lossy().into_owned();
     st["custom_background_path"] = Value::String(path_str.clone());
@@ -678,32 +762,116 @@ fn save_custom_background(
 }
 
 #[tauri::command]
-fn read_custom_background_data_url(app: AppHandle) -> Result<Option<String>, String> {
-    let base = app_data_dir(&app)?;
-    let st = read_state_json(&base);
-    let Some(path_str) = st["custom_background_path"].as_str() else {
+async fn pick_custom_background(app: AppHandle) -> Result<Option<String>, String> {
+    let picked = tauri::async_runtime::spawn_blocking(|| {
+        let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+        let out = host_command("zenity")
+            .args([
+                "--file-selection",
+                "--title=اختر خلفية (صورة أو فيديو)",
+                "--file-filter=Media | *.jpg *.jpeg *.png *.webp *.mp4 *.webm",
+            ])
+            .output()
+            .or_else(|_| {
+                host_command("kdialog")
+                    .args([
+                        "--getopenfilename",
+                        &home,
+                        "*.jpg *.jpeg *.png *.webp *.mp4 *.webm | Media files",
+                    ])
+                    .output()
+            })
+            .map_err(|_| "لا توجد أداة اختيار ملفات (ثبّت zenity أو kdialog)".to_string())?;
+        if !out.status.success() {
+            return Ok::<Option<PathBuf>, String>(None);
+        }
+        let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if s.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(PathBuf::from(s)))
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let Some(src) = picked else {
         return Ok(None);
     };
-    let path = PathBuf::from(path_str);
-    if !path.exists() {
-        return Ok(None);
+    let ext = validate_bg_extension(&src.to_string_lossy())?;
+    let app_clone = app.clone();
+    tauri::async_runtime::spawn_blocking(move || install_custom_background_file(&app_clone, &ext, &src))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(Some)
+}
+
+#[tauri::command]
+async fn save_custom_background(
+    app: AppHandle,
+    filename: String,
+    bytes: Vec<u8>,
+) -> Result<String, String> {
+    let ext = validate_bg_extension(&filename)?;
+    if bytes.is_empty() || bytes.len() > MAX_CUSTOM_BG_BYTES {
+        return Err("Background file size must be between 1 byte and 80 MB".to_string());
     }
-    let ext = path
-        .extension()
-        .and_then(|s| s.to_str())
-        .map(|s| s.to_ascii_lowercase())
-        .unwrap_or_default();
-    let mime = match ext.as_str() {
-        "jpg" | "jpeg" => "image/jpeg",
-        "png" => "image/png",
-        "webp" => "image/webp",
-        _ => return Ok(None),
-    };
-    let bytes = fs::read(&path).map_err(|e| e.to_string())?;
-    if bytes.len() > 25 * 1024 * 1024 {
-        return Ok(None);
-    }
-    Ok(Some(format!("data:{mime};base64,{}", encode_base64(&bytes))))
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = app_data_dir(&app)?;
+        let dir = base.join("custom_bg");
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let target = dir.join(format!("background.{ext}"));
+        if let Ok(entries) = fs::read_dir(&dir) {
+            for ent in entries.flatten() {
+                if ent.path() != target {
+                    let _ = fs::remove_file(ent.path());
+                }
+            }
+        }
+        fs::write(&target, &bytes).map_err(|e| e.to_string())?;
+        let _ = app.asset_protocol_scope().allow_directory(&dir, true);
+        let mut st = read_state_json(&base);
+        let path_str = target.to_string_lossy().into_owned();
+        st["custom_background_path"] = Value::String(path_str.clone());
+        st["background_id"] = Value::String("custom".to_string());
+        write_state_json(&base, &st)?;
+        Ok(path_str)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn read_custom_background_data_url(app: AppHandle) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = app_data_dir(&app)?;
+        let st = read_state_json(&base);
+        let Some(path_str) = st["custom_background_path"].as_str() else {
+            return Ok(None);
+        };
+        let path = PathBuf::from(path_str);
+        if !path.exists() {
+            return Ok(None);
+        }
+        let ext = path
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .unwrap_or_default();
+        let mime = match ext.as_str() {
+            "jpg" | "jpeg" => "image/jpeg",
+            "png" => "image/png",
+            "webp" => "image/webp",
+            _ => return Ok(None),
+        };
+        let meta = fs::metadata(&path).map_err(|e| e.to_string())?;
+        if meta.len() > 25 * 1024 * 1024 {
+            return Ok(None);
+        }
+        let bytes = fs::read(&path).map_err(|e| e.to_string())?;
+        Ok(Some(format!("data:{mime};base64,{}", encode_base64(&bytes))))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -749,6 +917,16 @@ fn set_windows_autostart(_enabled: bool) -> bool {
 fn main() {
     tauri::Builder::default()
         .manage(AppState::new())
+        .setup(|app| {
+            if let Ok(base) = app_data_dir(app.handle()) {
+                let (audio_root, _) = resolve_audio_root(&base);
+                let _ = app.asset_protocol_scope().allow_directory(&audio_root, true);
+                let custom_bg = base.join("custom_bg");
+                let _ = fs::create_dir_all(&custom_bg);
+                let _ = app.asset_protocol_scope().allow_directory(&custom_bg, true);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             load_app_state,
             save_app_state,
@@ -770,6 +948,8 @@ fn main() {
             set_download_directory,
             pick_download_folder,
             open_download_folder,
+            open_external_url,
+            pick_custom_background,
             save_custom_background,
             read_custom_background_data_url,
             set_window_fullscreen,
@@ -805,6 +985,9 @@ mod tests {
         assert!(validate_surah(115).is_err());
         assert!(validate_bg_extension("scene.webp").is_ok());
         assert!(validate_bg_extension("bad.svg").is_err());
+        assert!(validate_external_url("https://github.com/TITNsenpai/uns/releases").is_ok());
+        assert!(validate_external_url("https://ipn.eg/S/titn.mw1/instapay/261qia").is_ok());
+        assert!(validate_external_url("https://evil.example/payload").is_err());
         assert_eq!(encode_base64(b"Uns"), "VW5z");
         assert_eq!(encode_base64(b"a"), "YQ==");
         assert_eq!(encode_base64(b"ab"), "YWI=");

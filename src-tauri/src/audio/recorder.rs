@@ -7,6 +7,7 @@ use std::sync::{
     Arc,
 };
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 const SAMPLE_RATE: u32 = 16_000;
 const CHANNELS: u16 = 1;
@@ -50,6 +51,7 @@ pub struct HifzRecorder {
     pub last_path: Option<PathBuf>,
     pub is_recording: bool,
     pub is_playing_back: bool,
+    playback_end_at: Option<Instant>,
 }
 
 impl Default for HifzRecorder {
@@ -66,7 +68,21 @@ impl HifzRecorder {
             last_path: None,
             is_recording: false,
             is_playing_back: false,
+            playback_end_at: None,
         }
+    }
+
+    pub fn poll_playback(&mut self) -> bool {
+        if self.is_playing_back {
+            if let Some(end) = self.playback_end_at {
+                if Instant::now() >= end {
+                    self.is_playing_back = false;
+                    self.playback_end_at = None;
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     #[cfg(target_os = "windows")]
@@ -127,7 +143,12 @@ impl HifzRecorder {
         if ok == 0 {
             return Err("تعذر تشغيل ملف التسجيل".into());
         }
+        let est_secs = std::fs::metadata(path)
+            .ok()
+            .map(|m| m.len().saturating_sub(44) as f64 / (SAMPLE_RATE as f64 * CHANNELS as f64 * (BITS_PER_SAMPLE as f64 / 8.0)))
+            .unwrap_or(0.0);
         self.is_playing_back = true;
+        self.playback_end_at = Some(Instant::now() + Duration::from_secs_f64((est_secs + 0.25).max(0.3)));
         Ok(())
     }
 
@@ -144,11 +165,13 @@ impl HifzRecorder {
             }
             self.is_playing_back = false;
         }
+        self.playback_end_at = None;
     }
 
     #[cfg(not(target_os = "windows"))]
     pub fn stop_playback(&mut self) {
         self.is_playing_back = false;
+        self.playback_end_at = None;
     }
 }
 

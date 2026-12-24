@@ -41,10 +41,11 @@ pub fn draw_sidebar_drawer(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
     if t <= 0.02 {
         return;
     }
+    let banner_off = crate::ui::update_banner_offset(state);
     let dw = 330.0;
-    let dh = h - 228.0;
+    let dh = (h - 228.0 - banner_off).max(200.0);
     let dx = w - 82.0 - dw * t;
-    let dy = 68.0;
+    let dy = 68.0 + banner_off;
     ctx.draw_panel_surface(dx, dy, dw, dh, 24.0, 22.0, 0.24, t, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
 
@@ -137,17 +138,17 @@ pub fn draw_sidebar_drawer(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
     let content_h = (cy + 12.0) - (list_y + 4.0 - state.sidebar_scroll_y);
     state.sidebar_max_scroll = (content_h - list_h).max(0.0);
     state.sidebar_scroll_y = state.sidebar_scroll_y.clamp(0.0, state.sidebar_max_scroll);
-    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Sidebar, dx + 6.0, list_y + 4.0, list_h - 8.0, state.sidebar_scroll_y, state.sidebar_max_scroll);
     ctx.gpu.pop_clip();
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Sidebar, dx + 6.0, list_y + 4.0, list_h - 8.0, state.sidebar_scroll_y, state.sidebar_max_scroll);
 }
 
 pub fn draw_khatma_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
     let pw = if w < 680.0 {
-        (w - 32.0).clamp(420.0, 920.0)
+        (w - 32.0).clamp(400.0, 920.0)
     } else {
         (w - 176.0).clamp(520.0, 920.0)
     };
-    let py = 68.0;
+    let py = 68.0 + crate::ui::update_banner_offset(state);
     let bot_limit = if subtitle_is_visible(state) { h - 160.0 } else { h - 114.0 };
     let ph = (bot_limit - py).clamp(300.0, 590.0);
     let px = (w - pw) * 0.5;
@@ -225,17 +226,17 @@ pub fn draw_khatma_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
     let content_h = (cy + 8.0) - (list_top + 4.0 - state.khatma_scroll_y);
     state.khatma_max_scroll = (content_h - list_h).max(0.0);
     state.khatma_scroll_y = state.khatma_scroll_y.clamp(0.0, state.khatma_max_scroll);
-    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Khatma, px + 14.0, list_top + 4.0, list_h - 8.0, state.khatma_scroll_y, state.khatma_max_scroll);
     ctx.gpu.pop_clip();
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Khatma, px + 10.0, list_top + 4.0, list_h - 8.0, state.khatma_scroll_y, state.khatma_max_scroll);
 }
 
 pub fn draw_hifz_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32) {
     let pw = if w < 680.0 {
-        (w - 32.0).clamp(420.0, 900.0)
+        (w - 32.0).clamp(400.0, 900.0)
     } else {
         (w - 176.0).clamp(520.0, 900.0)
     };
-    let py = 68.0;
+    let py = 68.0 + crate::ui::update_banner_offset(state);
     let bot_limit = if subtitle_is_visible(state) { h - 160.0 } else { h - 114.0 };
     let ph = (bot_limit - py).clamp(300.0, 560.0);
     let px = (w - pw) * 0.5;
@@ -322,15 +323,20 @@ pub fn draw_hifz_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
     } else {
         "اختر المقطع واضغط «ابدأ جلسة الحفظ»".into()
     };
+    let narrow_hifz = pw < 560.0;
     if let Some(s_lbl) = sync_kind_badge(state.sync_engine.kind) {
-        if state.persisted.last_surah == state.hifz.surah {
+        if state.persisted.last_surah == state.hifz.surah && !narrow_hifz {
             let bx = px + pad + 14.0;
             let by = st_y + 12.0;
             ctx.gpu.fill_rounded(bx, by, 108.0, 22.0, 11.0, [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.20]);
             ctx.gpu.draw_text(s_lbl, bx + 4.0, by, 100.0, 22.0, FontRole::CairoSemiBold, 10.0, ctx.theme.accent, HAlign::Center, VAlign::Center, false, true);
         }
     }
-    ctx.gpu.draw_text(&status_line, px + pad + 128.0, st_y + 10.0, pw - pad * 2.0 - 256.0, 26.0, FontRole::CairoSemiBold, 12.5, ctx.theme.accent, HAlign::Center, VAlign::Center, false, true);
+    if narrow_hifz {
+        ctx.gpu.draw_text(&status_line, px + pad + 18.0, st_y + 10.0, pw - pad * 2.0 - 36.0, 26.0, FontRole::CairoSemiBold, 11.6, ctx.theme.accent, HAlign::Center, VAlign::Center, false, true);
+    } else {
+        ctx.gpu.draw_text(&status_line, px + pad + 128.0, st_y + 10.0, pw - pad * 2.0 - 256.0, 26.0, FontRole::CairoSemiBold, 12.5, ctx.theme.accent, HAlign::Center, VAlign::Center, false, true);
+    }
 
     let show_ayah_num = if state.hifz.active { state.hifz.current_ayah } else { state.hifz.from_ayah };
     let raw_verse = hs
@@ -352,22 +358,36 @@ pub fn draw_hifz_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
     // Voice Recording & Progressive Ratio Footer inside Hifz Ayah Card
     let ft_y = st_y + st_h - 40.0;
     let rec_lbl = if state.hifz_recording { "إيقاف التسجيل ●" } else { "سجّل تلاوتك للمقارنة" };
-    ctx.draw_pill(HitId::HifzRecordToggle, px + pw - pad - 166.0, ft_y, 152.0, 28.0, rec_lbl, state.hifz_recording, state.hifz_recording, 10.6, Some("تسجيل WAV محلي للمقارنة مع القارئ"));
     let play_lbl = if state.hifz_playing_rec { "إيقاف تسجيلي" } else { "استمع لتسجيلي" };
-    ctx.draw_pill(HitId::HifzPlayRecording, px + pw - pad - 294.0, ft_y, 118.0, 28.0, play_lbl, state.hifz_playing_rec, false, 10.6, Some("مقارنة تلاوتك بتلاوة الشيخ"));
-    if state.hifz.hide_mode == crate::audio::hifz::HifzHideMode::PartialWords {
+    let show_ratio = state.hifz.hide_mode == crate::audio::hifz::HifzHideMode::PartialWords;
+    let inner_ft_w = (pw - pad * 2.0 - 28.0).max(200.0);
+    if show_ratio {
+        let gap = 8.0;
+        let rec_w = ((inner_ft_w - gap * 2.0) * 0.37).clamp(112.0, 152.0);
+        let play_w = ((inner_ft_w - gap * 2.0) * 0.31).clamp(96.0, 118.0);
+        let ratio_w = ((inner_ft_w - gap * 2.0) * 0.32).clamp(98.0, 128.0);
+        let rec_x = px + pw - pad - 14.0 - rec_w;
+        let play_x = rec_x - gap - play_w;
+        ctx.draw_pill(HitId::HifzRecordToggle, rec_x, ft_y, rec_w, 28.0, rec_lbl, state.hifz_recording, state.hifz_recording, if narrow_hifz { 9.8 } else { 10.6 }, Some("تسجيل WAV محلي للمقارنة مع القارئ"));
+        ctx.draw_pill(HitId::HifzPlayRecording, play_x, ft_y, play_w, 28.0, play_lbl, state.hifz_playing_rec, false, if narrow_hifz { 9.8 } else { 10.6 }, Some("مقارنة تلاوتك بتلاوة الشيخ"));
         let pct_lbl = format!("نسبة الإخفاء: {}٪", to_arabic_digits(&(state.hifz.hide_ratio * 100.0).round().to_string()));
-        ctx.draw_pill(HitId::HifzHideRatioCycle, px + pad + 14.0, ft_y, 128.0, 28.0, &pct_lbl, false, false, 10.4, Some("تبديل نسبة إخفاء الكلمات"));
+        ctx.draw_pill(HitId::HifzHideRatioCycle, px + pad + 14.0, ft_y, ratio_w, 28.0, &pct_lbl, false, false, if narrow_hifz { 9.6 } else { 10.4 }, Some("تبديل نسبة إخفاء الكلمات"));
+    } else {
+        let rec_w = 152.0f32.min(inner_ft_w * 0.54);
+        let play_w = 118.0f32.min(inner_ft_w * 0.42);
+        let rec_x = px + pw - pad - 14.0 - rec_w;
+        ctx.draw_pill(HitId::HifzRecordToggle, rec_x, ft_y, rec_w, 28.0, rec_lbl, state.hifz_recording, state.hifz_recording, 10.6, Some("تسجيل WAV محلي للمقارنة مع القارئ"));
+        ctx.draw_pill(HitId::HifzPlayRecording, rec_x - 8.0 - play_w, ft_y, play_w, 28.0, play_lbl, state.hifz_playing_rec, false, 10.6, Some("مقارنة تلاوتك بتلاوة الشيخ"));
     }
 }
 
 pub fn draw_prayer_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32) {
     let pw = if w < 680.0 {
-        (w - 32.0).clamp(420.0, 920.0)
+        (w - 32.0).clamp(400.0, 920.0)
     } else {
         (w - 176.0).clamp(520.0, 920.0)
     };
-    let py = 68.0;
+    let py = 68.0 + crate::ui::update_banner_offset(state);
     let bot_limit = if subtitle_is_visible(state) { h - 160.0 } else { h - 114.0 };
     let ph = (bot_limit - py).clamp(300.0, 580.0);
     let px = (w - pw) * 0.5;
@@ -599,7 +619,7 @@ pub fn draw_reciters_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
     let gh = mh - 188.0;
     ctx.gpu.push_clip(gx, gy, gw, gh);
 
-    let cols = 3usize;
+    let cols = if gw < 680.0 { 2usize } else { 3usize };
     let col_w = (gw - (cols as f32 - 1.0) * 10.0) / cols as f32;
     let card_h = 84.0;
     let cur_id = state.current_reciter().id.clone();
@@ -651,6 +671,6 @@ pub fn draw_reciters_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
         ctx.add_hit(HitId::ReciterPick(r.id.clone()), cx + 30.0, cy, col_w - 30.0, card_h, None, true);
     }
 
-    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Reciters, mx + 8.0, gy + 4.0, gh - 8.0, state.reciters_scroll_y, state.reciters_max_scroll);
     ctx.gpu.pop_clip();
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Reciters, mx + 8.0, gy + 4.0, gh - 8.0, state.reciters_scroll_y, state.reciters_max_scroll);
 }

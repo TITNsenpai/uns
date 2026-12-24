@@ -229,7 +229,59 @@ pub(crate) fn run_screenshot_verification(ctx: &mut VerifyContext<'_>, out_dir: 
     ctx.render_and_capture(&out_dir.join("popover_surahs.png"));
     ctx.state.active_popover = DockPopover::Volume;
     ctx.render_and_capture(&out_dir.join("popover_volume.png"));
+    ctx.state.active_popover = DockPopover::AmbientMixer;
+    ctx.render_and_capture(&out_dir.join("popover_ambient.png"));
+    ctx.state.active_popover = DockPopover::DownloadManager;
+    ctx.render_and_capture(&out_dir.join("popover_downloads.png"));
+    ctx.state.active_popover = DockPopover::SleepTimer;
+    ctx.render_and_capture(&out_dir.join("popover_sleep.png"));
+
+    // Worst-case Reciter Styles popover (reciter with the highest variant count, >= 6 variants!)
+    let saved_rec_id = ctx.state.persisted.last_reciter_id.clone();
+    let max_var_rec_id = ctx
+        .state
+        .reciters
+        .iter()
+        .max_by_key(|r| {
+            ctx.state
+                .reciters
+                .iter()
+                .filter(|x| x.reciter_key == r.reciter_key)
+                .count()
+        })
+        .map(|r| r.id.clone());
+    if let Some(ref rid) = max_var_rec_id {
+        ctx.state.persisted.last_reciter_id = rid.clone();
+    }
+    ctx.state.persisted.last_surah = 1;
+    ctx.state.position_secs = 6.0;
+    ctx.state.duration_secs = 8716.0;
+    ctx.state.reciter_styles_scroll_y = 0.0;
+    ctx.state.active_popover = DockPopover::ReciterStyles;
+    ctx.render_and_capture(&out_dir.join("popover_variants_6.png"));
     ctx.state.active_popover = DockPopover::None;
+    ctx.state.persisted.last_reciter_id = saved_rec_id.clone();
+    ctx.state.persisted.last_surah = 18;
+    ctx.state.position_secs = 842.0;
+    ctx.state.duration_secs = 2933.0;
+
+    // Long Ayah (Ayat Al-Kursi 2:255) Tafsir & Share Card screenshots
+    ctx.state.view = AppView::Reader;
+    ctx.state.tafsir_surah = 2;
+    ctx.state.tafsir_ayah = 255;
+    ctx.state.tafsir_scroll_y = 0.0;
+    let long_tafsir = "الله الذي لا معبود بحق سواه، الحيّ حياةً كاملة دائمة، القيّوم القائم على تدبير خلقه كلّهم. لا تأخذه سنة ولا نوم، له ملك السماوات والأرض وما فيهما. ".repeat(8);
+    ctx.state
+        .tafsir_cache
+        .entry(2)
+        .or_default()
+        .insert(255, long_tafsir);
+    ctx.state.active_modal = ActiveModal::Tafsir;
+    ctx.render_and_capture(&out_dir.join("tafsir_long_ayah.png"));
+    ctx.state.active_modal = ActiveModal::ShareCard;
+    ctx.render_and_capture(&out_dir.join("share_card_long_ayah.png"));
+    ctx.state.active_modal = ActiveModal::None;
+    ctx.state.view = AppView::Home;
 
     // Reciters Modal screenshot
     ctx.state.active_modal = ActiveModal::Reciters;
@@ -424,6 +476,36 @@ pub(crate) fn run_screenshot_verification(ctx: &mut VerifyContext<'_>, out_dir: 
         ctx.state.settings_tab = SettingsTab::ReadingSync;
         ctx.state.settings_scroll_y = 0.0;
         ctx.render_and_capture(&out_dir.join("settings_880x600.png"));
+
+        // Narrow Adhkar with Sidebar open (exercises pw < 640 responsive branch!)
         ctx.state.active_modal = ActiveModal::None;
+        ctx.state.view = AppView::Adhkar;
+        ctx.state.sidebar_open = true;
+        ctx.state.sidebar_anim.value = 1.0;
+        ctx.state.sidebar_anim.target = 1.0;
+        ctx.render_and_capture(&out_dir.join("adhkar_880x600.png"));
+        ctx.state.sidebar_open = false;
+        ctx.state.sidebar_anim.value = 0.0;
+        ctx.state.sidebar_anim.target = 0.0;
+
+        // Narrow Reciters modal (2-column grid + scrollbar!)
+        ctx.state.view = AppView::Home;
+        ctx.state.active_modal = ActiveModal::Reciters;
+        ctx.state.reciters_scroll_y = 0.0;
+        ctx.render_and_capture(&out_dir.join("reciters_880x600.png"));
+        ctx.state.active_modal = ActiveModal::None;
+
+        // Worst-case Reciter Styles popover at minimum 880x600 window
+        if let Some(ref rid) = max_var_rec_id {
+            ctx.state.persisted.last_reciter_id = rid.clone();
+        }
+        ctx.state.persisted.last_surah = 1;
+        ctx.state.position_secs = 6.0;
+        ctx.state.duration_secs = 8716.0;
+        ctx.state.reciter_styles_scroll_y = 0.0;
+        ctx.state.active_popover = DockPopover::ReciterStyles;
+        ctx.render_and_capture(&out_dir.join("popover_variants_880x600.png"));
+        ctx.state.active_popover = DockPopover::None;
+        ctx.state.persisted.last_reciter_id = saved_rec_id;
     }
 }

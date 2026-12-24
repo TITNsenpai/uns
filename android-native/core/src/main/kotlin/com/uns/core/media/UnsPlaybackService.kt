@@ -33,6 +33,8 @@ class UnsPlaybackService : MediaSessionService() {
     private var currentTitle: String = "أُنس — القرآن الكريم"
     private var currentArtist: String = ""
     private var isRadio: Boolean = false
+    private var pendingStartMs: Long = 0L
+    private var pendingAutoplay: Boolean = true
 
     companion object {
         const val CMD_LOAD_MIRRORS = "com.uns.CMD_LOAD_MIRRORS"
@@ -67,7 +69,8 @@ class UnsPlaybackService : MediaSessionService() {
                 if (candidateIndex + 1 < candidateUrls.size) {
                     candidateIndex++
                     val nextUrl = candidateUrls[candidateIndex]
-                    loadSingleUrl(nextUrl, currentTitle, currentArtist, if (isRadio) 0L else exo.currentPosition, true)
+                    val resumeAt = if (isRadio) 0L else exo.currentPosition.takeIf { it > 0L } ?: pendingStartMs
+                    loadSingleUrl(nextUrl, currentTitle, currentArtist, resumeAt, pendingAutoplay)
                 }
             }
         })
@@ -84,11 +87,12 @@ class UnsPlaybackService : MediaSessionService() {
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo,
             ): MediaSession.ConnectionResult {
-                val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                    .add(SessionCommand(CMD_LOAD_MIRRORS, Bundle.EMPTY))
-                    .build()
+                val builder = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                if (controller.packageName == packageName) {
+                    builder.add(SessionCommand(CMD_LOAD_MIRRORS, Bundle.EMPTY))
+                }
                 return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                    .setAvailableSessionCommands(cmds)
+                    .setAvailableSessionCommands(builder.build())
                     .build()
             }
 
@@ -99,7 +103,10 @@ class UnsPlaybackService : MediaSessionService() {
                 args: Bundle,
             ): ListenableFuture<SessionResult> {
                 if (customCommand.customAction == CMD_LOAD_MIRRORS) {
-                    val urls = args.getStringArrayList(ARG_URLS).orEmpty()
+                    if (controller.packageName != packageName) {
+                        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+                    }
+                    val urls = args.getStringArrayList(ARG_URLS).orEmpty().filter(::isTrustedMediaUri)
                     val title = args.getString(ARG_TITLE).orEmpty()
                     val artist = args.getString(ARG_ARTIST).orEmpty()
                     val startMs = args.getLong(ARG_START_MS, 0L)
@@ -111,7 +118,11 @@ class UnsPlaybackService : MediaSessionService() {
                         currentTitle = title
                         currentArtist = artist
                         isRadio = radio
-                        loadSingleUrl(urls.first(), title, artist, startMs, autoplay)
+                        pendingStartMs = if (radio) 0L else startMs.coerceAtLeast(0L)
+                        pendingAutoplay = autoplay
+                        loadSingleUrl(urls.first(), title, artist, pendingStartMs, autoplay)
+                    } else {
+                        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
                     }
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
@@ -141,11 +152,26 @@ class UnsPlaybackService : MediaSessionService() {
         exo.playWhenReady = autoplay
     }
 
+    private fun isTrustedMediaUri(url: String): Boolean {
+        if (url in CAIRO_RADIO_URLS) return true
+        if (com.uns.core.data.MultiPlatformCatalog.isAllowedAudioUrl(url)) return true
+        if (url.startsWith("file:")) {
+            return runCatching {
+                val cacheRoot = java.io.File(filesDir, "audio_cache").canonicalPath
+                val target = java.io.File(java.net.URI(url)).canonicalPath
+                target.startsWith(cacheRoot + java.io.File.separator)
+            }.getOrDefault(false)
+        }
+        return false
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = player
-        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) {
+        if (p == null || !p.playWhenReady || p.mediaItemCount == 0 ||
+            p.playbackState == Player.STATE_IDLE || p.playbackState == Player.STATE_ENDED
+        ) {
             stopSelf()
         }
     }

@@ -8,7 +8,7 @@ use crate::gpu::typography::{FontRole, HAlign, TypographyEngine, VAlign};
 use crate::ui::icons::{draw_icon_animated, IconKind};
 use crate::ui::state_ui::{
     format_mm_ss, repeat_mode_visuals, ActiveModal, AppUiState, AppView, DockPopover, HitId,
-    TextFocus,
+    ScrollArea, TextFocus,
 };
 use crate::ui::widgets::{word_u16_range, DrawCtx};
 
@@ -316,7 +316,7 @@ pub fn draw_chrome_and_dock(
                 let sub_w = (measured_w + pad_x * 2.0).clamp(320.0, sub_max_w);
                 let sub_h = (measured_h + pad_y * 2.0).clamp(40.0, 86.0);
                 let sub_x = (w - sub_w) * 0.5;
-                let sub_y = dock_y_top - sub_h - 10.0;
+                let sub_y = dock_y_top - sub_h - 16.0;
                 let sub_radius = (sub_h * 0.44).clamp(16.0, 22.0);
                 ctx.draw_panel_surface(sub_x, sub_y, sub_w, sub_h, sub_radius, 14.0, 0.14, 1.0, [-1e4, -1e4, 1e4, 1e4]);
                 if !ctx.pass_lenses_only {
@@ -519,9 +519,9 @@ pub fn draw_chrome_and_dock(
         );
         ctx.add_hit(HitId::OpenRecitersModal, info_x + var_w + 8.0, dock_y + 42.0, rec_name_w, 24.0, Some("تغيير القارئ"), true);
 
-        // Zone B — Center Transport & Seek Scrubber (strictly bounded between left_end + 10 and right_start - 10!)
+        // Zone B — Center Transport & Seek Scrubber (strictly bounded between left_end + 10 and right_start - 14!)
         let center_x = left_end + 10.0;
-        let center_w = (right_start - 10.0 - center_x).max(168.0);
+        let center_w = (right_start - 14.0 - center_x).max(168.0);
         let mid_cx = if center_w >= 232.0 {
             (center_x + center_w * 0.5 - 16.0).max(center_x + 99.0)
         } else {
@@ -628,20 +628,67 @@ pub fn draw_chrome_and_dock(
             let rem_str = format!("\u{200E}-{}", to_arabic_digits(&format_mm_ss(rem_secs)));
             (rem_str, elapsed_str, false)
         };
-        ctx.gpu.draw_text(&left_lbl, center_x, scrub_y - 1.0, 52.0, 20.0, FontRole::CairoSemiBold, if state.radio_active { 10.5 } else { 12.5 }, ctx.theme.text_secondary, HAlign::Left, VAlign::Center, false, left_rtl);
-        ctx.draw_seek_slider(HitId::SeekSlider, center_x + 56.0, scrub_y, (center_w - 112.0).max(56.0), state, true, false);
-        ctx.gpu.draw_text(&right_lbl, center_x + center_w - 52.0, scrub_y - 1.0, 52.0, 20.0, FontRole::CairoSemiBold, if state.radio_active { 10.5 } else { 12.5 }, ctx.theme.text_secondary, HAlign::Right, VAlign::Center, false, left_rtl);
+        let time_w = if center_w >= 236.0 { 58.0 } else { 50.0 };
+        ctx.gpu.draw_text(&left_lbl, center_x, scrub_y - 1.0, time_w, 20.0, FontRole::CairoSemiBold, if state.radio_active { 10.5 } else { 12.2 }, ctx.theme.text_secondary, HAlign::Left, VAlign::Center, false, left_rtl);
+        ctx.draw_seek_slider(HitId::SeekSlider, center_x + time_w + 4.0, scrub_y, (center_w - (time_w + 4.0) * 2.0).max(56.0), state, true, Some(-70.0));
+        ctx.gpu.draw_text(&right_lbl, center_x + center_w - time_w, scrub_y - 1.0, time_w, 20.0, FontRole::CairoSemiBold, if state.radio_active { 10.5 } else { 12.2 }, ctx.theme.text_secondary, HAlign::Right, VAlign::Center, false, left_rtl);
     }
 
-    // 6. Active Floating Dock Popover
+    // 6. Active Floating Dock Popover + Click-Outside Backdrop (outside dock bounds)
+    if state.active_popover != DockPopover::None && !ctx.pass_lenses_only {
+        ctx.add_hit(HitId::ClosePopover, 0.0, 0.0, w, dock_y.max(0.0), None, false);
+        if dock_x > 0.0 {
+            ctx.add_hit(HitId::ClosePopover, 0.0, dock_y, dock_x, (h - dock_y).max(0.0), None, false);
+        }
+        let dock_right = dock_x + dock_w;
+        if dock_right < w {
+            ctx.add_hit(HitId::ClosePopover, dock_right, dock_y, (w - dock_right).max(0.0), (h - dock_y).max(0.0), None, false);
+        }
+        let dock_bot = dock_y + dock_h;
+        if dock_bot < h {
+            ctx.add_hit(HitId::ClosePopover, dock_x, dock_bot, dock_w, (h - dock_bot).max(0.0), None, false);
+        }
+    }
     match state.active_popover {
         DockPopover::None => {}
-        DockPopover::Volume => draw_volume_popover(ctx, state, (dock_x + 33.0 - 31.0).max(12.0), dock_y - 214.0),
-        DockPopover::SurahPicker => draw_surah_picker_popover(ctx, state, (dock_x + dock_w - 340.0).min(w - 356.0), dock_y - 310.0),
-        DockPopover::ReciterStyles => draw_reciter_styles_popover(ctx, state, (dock_x + dock_w - 380.0).min(w - 396.0), dock_y - 128.0),
-        DockPopover::AmbientMixer => draw_ambient_popover(ctx, state, dock_x + 18.0, dock_y - 296.0),
-        DockPopover::SleepTimer => draw_sleep_popover(ctx, state, dock_x + 18.0, dock_y - 140.0),
-        DockPopover::DownloadManager => draw_download_popover(ctx, state, dock_x + 18.0, dock_y - 336.0),
+        DockPopover::Volume => {
+            let pw = 62.0;
+            let ph = 204.0;
+            let px = (dock_x + 33.0 - pw * 0.5).clamp(14.0, (w - pw - 14.0).max(14.0));
+            let py = (dock_y - ph - 12.0).max(58.0);
+            draw_volume_popover(ctx, state, px, py);
+        }
+        DockPopover::SurahPicker => {
+            let pw = 340.0f32.min((w - 28.0).max(280.0));
+            let ph = 300.0f32.min((dock_y - 70.0).max(160.0));
+            let px = (dock_x + dock_w - pw).clamp(14.0, (w - pw - 14.0).max(14.0));
+            let py = (dock_y - ph - 12.0).max(58.0);
+            draw_surah_picker_popover(ctx, state, px, py, pw, ph);
+        }
+        DockPopover::ReciterStyles => {
+            draw_reciter_styles_popover(ctx, state, dock_x, dock_w, dock_y, w);
+        }
+        DockPopover::AmbientMixer => {
+            let pw = 410.0f32.min((w - 28.0).max(300.0));
+            let ph = 302.0;
+            let px = (dock_x + 18.0).clamp(14.0, (w - pw - 14.0).max(14.0));
+            let py = (dock_y - ph - 12.0).max(58.0);
+            draw_ambient_popover(ctx, state, px, py, pw, ph);
+        }
+        DockPopover::SleepTimer => {
+            let pw = 290.0f32.min((w - 28.0).max(260.0));
+            let ph = 128.0;
+            let px = (dock_x + 18.0).clamp(14.0, (w - pw - 14.0).max(14.0));
+            let py = (dock_y - ph - 12.0).max(58.0);
+            draw_sleep_popover(ctx, state, px, py, pw, ph);
+        }
+        DockPopover::DownloadManager => {
+            let pw = 370.0f32.min((w - 28.0).max(300.0));
+            let ph = 324.0f32.min((dock_y - 70.0).max(180.0));
+            let px = (dock_x + 18.0).clamp(14.0, (w - pw - 14.0).max(14.0));
+            let py = (dock_y - ph - 12.0).max(58.0);
+            draw_download_popover(ctx, state, px, py, pw, ph);
+        }
     }
 
     // 7. Tooltip & Toast (D2D pass only — rail tooltips open to the left of the rail!)
@@ -749,9 +796,7 @@ fn draw_volume_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32
     );
 }
 
-fn draw_surah_picker_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, x: f32, y: f32) {
-    let pw = 340.0;
-    let ph = 300.0;
+fn draw_surah_picker_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, x: f32, y: f32, pw: f32, ph: f32) {
     ctx.draw_panel_surface(x, y, pw, ph, 22.0, 20.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
     ctx.gpu.fill_rounded(x, y, pw, ph, 22.0, [0.04, 0.08, 0.14, 0.94]);
@@ -761,21 +806,24 @@ fn draw_surah_picker_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, x: f
 
     let q = normalize_arabic(&state.dock_surah_query);
     let filtered: Vec<_> = state.quran.surahs.iter().filter(|s| q.is_empty() || normalize_arabic(&s.name).contains(&q) || s.n.to_string() == q).cloned().collect();
-    let list_h = ph - 90.0;
+    let list_y = y + 80.0;
+    let list_h = (ph - 90.0).max(60.0);
     let content_h = 8.0 + filtered.len() as f32 * 40.0;
     state.surah_picker_max_scroll = (content_h - list_h).max(0.0);
     state.surah_picker_scroll_y = state.surah_picker_scroll_y.clamp(0.0, state.surah_picker_max_scroll);
 
-    ctx.gpu.push_clip(x + 8.0, y + 80.0, pw - 16.0, list_h);
-    let mut cy = y + 84.0 - state.surah_picker_scroll_y;
+    let row_x = x + 20.0;
+    let row_w = (pw - 34.0).max(160.0);
+    ctx.gpu.push_clip(x + 18.0, list_y, (pw - 26.0).max(160.0), list_h);
+    let mut cy = list_y + 4.0 - state.surah_picker_scroll_y;
     let rec_surahs = &state.current_reciter().surahs;
     let is_partial = !rec_surahs.is_empty() && rec_surahs.len() < 114;
     for s in filtered {
-        if cy + 36.0 >= y + 80.0 && cy <= y + ph {
+        if cy + 36.0 >= list_y && cy <= list_y + list_h {
             let active = s.n == state.persisted.last_surah;
             let avail = !is_partial || rec_surahs.contains(&s.n);
-            let fill = if active { [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.24] } else if ctx.is_hovered(x + 14.0, cy, pw - 28.0, 34.0) { ctx.theme.pill_hover } else { ctx.theme.pill_fill };
-            ctx.gpu.fill_rounded(x + 14.0, cy, pw - 28.0, 34.0, 12.0, fill);
+            let fill = if active { [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.24] } else if ctx.is_hovered(row_x, cy, row_w, 34.0) { ctx.theme.pill_hover } else { ctx.theme.pill_fill };
+            ctx.gpu.fill_rounded(row_x, cy, row_w, 34.0, 12.0, fill);
             let title = format!("{} • {}", to_arabic_digits(&s.n.to_string()), clean_surah_title(&s.name));
             let meta = if avail {
                 format!("{} • {} آية", format_revelation_type(&s.rev_type), to_arabic_digits(&s.ayahs.len().to_string()))
@@ -783,48 +831,143 @@ fn draw_surah_picker_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, x: f
                 "غير مسجلة لهذا القارئ".into()
             };
             let t_col = if avail { ctx.theme.text_primary } else { ctx.theme.text_secondary };
-            ctx.gpu.draw_text(&title, x + 128.0, cy, pw - 152.0, 34.0, FontRole::CairoSemiBold, 12.5, t_col, HAlign::Right, VAlign::Center, false, true);
-            ctx.gpu.draw_text(&meta, x + 22.0, cy, 108.0, 34.0, FontRole::CairoRegular, 10.2, ctx.theme.text_secondary, HAlign::Left, VAlign::Center, false, true);
-            ctx.add_hit(HitId::DockSurahPick(s.n), x + 14.0, cy, pw - 28.0, 34.0, None, true);
+            let meta_w = 108.0f32.min(row_w * 0.42);
+            ctx.gpu.draw_text(&title, row_x + meta_w + 10.0, cy, (row_w - meta_w - 20.0).max(80.0), 34.0, FontRole::CairoSemiBold, 12.5, t_col, HAlign::Right, VAlign::Center, false, true);
+            ctx.gpu.draw_text(&meta, row_x + 8.0, cy, meta_w, 34.0, FontRole::CairoRegular, 10.2, ctx.theme.text_secondary, HAlign::Left, VAlign::Center, false, true);
+            ctx.add_hit(HitId::DockSurahPick(s.n), row_x, cy, row_w, 34.0, None, true);
         }
         cy += 40.0;
     }
     ctx.gpu.pop_clip();
+    ctx.draw_scrollbar(ScrollArea::SurahPicker, x + 7.0, list_y + 4.0, list_h - 8.0, state.surah_picker_scroll_y, state.surah_picker_max_scroll);
 }
 
-fn draw_reciter_styles_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32) {
-    let vars = state.current_variants();
-    let pw = 360.0;
-    let ph = 118.0;
-    ctx.draw_panel_surface(x, y, pw, ph, 20.0, 18.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
-    if ctx.pass_lenses_only { return; }
-    ctx.gpu.fill_rounded(x, y, pw, ph, 20.0, [0.04, 0.08, 0.14, 0.94]);
-    ctx.add_hit(HitId::None, x, y, pw, ph, None, false);
-    ctx.gpu.draw_text("أنواع قراءة القارئ والروايات", x + 16.0, y + 10.0, pw - 32.0, 22.0, FontRole::CairoBold, 12.5, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+#[derive(Debug, Clone, PartialEq)]
+struct ReciterStylesLayout {
+    x: f32,
+    y: f32,
+    pw: f32,
+    ph: f32,
+    inner_h: f32,
+    content_h: f32,
+    pills: Vec<(f32, f32, f32)>, // (rel_x, rel_y, width) relative to (x, inner_top)
+}
 
-    let mut px = x + pw - 14.0;
-    let mut py = y + 40.0;
-    for v in vars.iter().take(6) {
-        let lbl = get_variant_short_label(v);
-        let bw = (lbl.chars().count() as f32 * 6.8 + 24.0).clamp(88.0, 162.0);
-        if px - bw < x + 12.0 {
-            px = x + pw - 14.0;
-            py += 34.0;
+fn compute_reciter_styles_layout(
+    pill_widths: &[f32],
+    dock_x: f32,
+    dock_w: f32,
+    dock_y: f32,
+    win_w: f32,
+) -> ReciterStylesLayout {
+    let pw = 392.0f32.min((win_w - 32.0).max(290.0));
+    let left_pad = 22.0; // leaves clean gutter for left scrollbar
+    let right_pad = 14.0;
+    let max_pill_w = (pw - left_pad - right_pad).max(120.0);
+    let gap = 8.0;
+    let pill_h = 28.0;
+    let row_step = 34.0;
+
+    let mut rx = pw - right_pad;
+    let mut ry = 0.0f32;
+    let mut pills = Vec::with_capacity(pill_widths.len());
+    for &raw_w in pill_widths {
+        let bw = raw_w.clamp(76.0, max_pill_w);
+        if rx - bw < left_pad && (pw - right_pad - rx) > 1.0 {
+            rx = pw - right_pad;
+            ry += row_step;
         }
-        px -= bw;
-        ctx.draw_pill(HitId::DockVariantPick(v.id.clone()), px, py, bw, 28.0, &lbl, v.id == state.persisted.last_reciter_id, false, 11.0, Some(&v.style));
-        px -= 8.0;
+        rx -= bw;
+        pills.push((rx, ry, bw));
+        rx -= gap;
+    }
+
+    let content_h = if pills.is_empty() { 28.0 } else { ry + pill_h };
+    let header_h = 40.0;
+    let bottom_pad = 14.0;
+    let max_ph = (dock_y - 70.0).clamp(140.0, 340.0);
+    let ph = (header_h + content_h + bottom_pad).clamp(96.0, max_ph);
+    let inner_h = (ph - header_h - bottom_pad).max(40.0);
+    let x = (dock_x + dock_w - pw).clamp(14.0, (win_w - pw - 14.0).max(14.0));
+    let y = (dock_y - ph - 12.0).max(58.0);
+    ReciterStylesLayout {
+        x,
+        y,
+        pw,
+        ph,
+        inner_h,
+        content_h,
+        pills,
     }
 }
 
-fn draw_ambient_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32) {
-    let pw = 410.0;
-    let ph = 286.0;
+fn draw_reciter_styles_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, dock_x: f32, dock_w: f32, dock_y: f32, win_w: f32) {
+    let vars = state.current_variants();
+    let max_measure_w = (392.0f32.min((win_w - 32.0).max(290.0)) - 60.0).max(120.0);
+    let labels: Vec<String> = vars.iter().map(get_variant_short_label).collect();
+    let widths: Vec<f32> = labels
+        .iter()
+        .map(|lbl| {
+            let mw = ctx
+                .gpu
+                .typo
+                .create_layout(lbl, FontRole::CairoSemiBold, 11.0, HAlign::Center, VAlign::Center, false, true, max_measure_w, 32.0)
+                .as_ref()
+                .map(|l| TypographyEngine::measure_layout(l).0)
+                .unwrap_or_else(|| lbl.chars().count() as f32 * 6.8);
+            mw + 26.0
+        })
+        .collect();
+    let lay = compute_reciter_styles_layout(&widths, dock_x, dock_w, dock_y, win_w);
+    ctx.draw_panel_surface(lay.x, lay.y, lay.pw, lay.ph, 20.0, 18.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    if ctx.pass_lenses_only { return; }
+
+    ctx.gpu.fill_rounded(lay.x, lay.y, lay.pw, lay.ph, 20.0, [0.04, 0.08, 0.14, 0.94]);
+    ctx.gpu.stroke_rounded(lay.x, lay.y, lay.pw, lay.ph, 20.0, 1.0, ctx.theme.border_subtle);
+    ctx.add_hit(HitId::None, lay.x, lay.y, lay.pw, lay.ph, None, false);
+    ctx.gpu.draw_text("أنواع قراءة القارئ والروايات", lay.x + 16.0, lay.y + 10.0, lay.pw - 32.0, 22.0, FontRole::CairoBold, 12.5, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+
+    let inner_top = lay.y + 40.0;
+    state.reciter_styles_max_scroll = (lay.content_h - lay.inner_h).max(0.0);
+    state.reciter_styles_scroll_y = state.reciter_styles_scroll_y.clamp(0.0, state.reciter_styles_max_scroll);
+
+    ctx.gpu.push_clip(lay.x + 18.0, inner_top - 2.0, (lay.pw - 26.0).max(120.0), lay.inner_h + 4.0);
+    for (idx, v) in vars.iter().enumerate() {
+        let (rx, ry, bw) = lay.pills[idx];
+        let py = inner_top + ry - state.reciter_styles_scroll_y;
+        if py + 28.0 >= inner_top - 2.0 && py <= inner_top + lay.inner_h + 2.0 {
+            ctx.draw_pill(
+                HitId::DockVariantPick(v.id.clone()),
+                lay.x + rx,
+                py,
+                bw,
+                28.0,
+                &labels[idx],
+                v.id == state.persisted.last_reciter_id,
+                false,
+                11.0,
+                Some(&v.style),
+            );
+        }
+    }
+    ctx.gpu.pop_clip();
+    ctx.draw_scrollbar(
+        ScrollArea::ReciterStyles,
+        lay.x + 7.0,
+        inner_top,
+        lay.inner_h,
+        state.reciter_styles_scroll_y,
+        state.reciter_styles_max_scroll,
+    );
+}
+
+fn draw_ambient_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32, pw: f32, ph: f32) {
     ctx.draw_panel_surface(x, y, pw, ph, 22.0, 20.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
     ctx.gpu.fill_rounded(x, y, pw, ph, 22.0, [0.04, 0.08, 0.14, 0.94]);
+    ctx.gpu.stroke_rounded(x, y, pw, ph, 22.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, x, y, pw, ph, None, false);
-    ctx.gpu.draw_text("أصوات الطبيعة الهادئة (تسجيلات حقيقية)", x + 110.0, y + 12.0, pw - 126.0, 24.0, FontRole::CairoBold, 12.5, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+    ctx.gpu.draw_text("أصوات الطبيعة الهادئة (تسجيلات حقيقية)", x + 104.0, y + 12.0, (pw - 120.0).max(120.0), 24.0, FontRole::CairoBold, 12.5, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
     ctx.draw_pill(HitId::AmbientMuteAll, x + 14.0, y + 12.0, 82.0, 24.0, "إيقاف الكل", false, false, 11.0, None);
 
     let cw = (pw - 36.0) * 0.5;
@@ -851,12 +994,11 @@ fn draw_ambient_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f3
     }
 }
 
-fn draw_sleep_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32) {
-    let pw = 290.0;
-    let ph = 128.0;
+fn draw_sleep_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32, pw: f32, ph: f32) {
     ctx.draw_panel_surface(x, y, pw, ph, 20.0, 18.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
     ctx.gpu.fill_rounded(x, y, pw, ph, 20.0, [0.04, 0.08, 0.14, 0.94]);
+    ctx.gpu.stroke_rounded(x, y, pw, ph, 20.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, x, y, pw, ph, None, false);
     let status = if state.sleep_stop_end_of_surah {
         "يتوقف بنهاية السورة".into()
@@ -866,11 +1008,11 @@ fn draw_sleep_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32)
     } else {
         "غير مفعّل".into()
     };
-    ctx.gpu.draw_text("مؤقت النوم والتلاشي", x + 120.0, y + 10.0, pw - 134.0, 22.0, FontRole::CairoBold, 12.5, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
-    ctx.gpu.draw_text(&status, x + 14.0, y + 10.0, 110.0, 22.0, FontRole::CairoRegular, 10.5, ctx.theme.accent, HAlign::Left, VAlign::Center, false, true);
+    ctx.gpu.draw_text("مؤقت النوم والتلاشي", x + 120.0, y + 10.0, (pw - 134.0).max(90.0), 22.0, FontRole::CairoBold, 12.5, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+    ctx.gpu.draw_text(&status, x + 14.0, y + 10.0, 108.0, 22.0, FontRole::CairoRegular, 10.5, ctx.theme.accent, HAlign::Left, VAlign::Center, false, true);
 
     let items: [(u16, &str); 6] = [(15, "١٥ د"), (30, "٣٠ د"), (45, "٤٥ د"), (60, "٦٠ د"), (999, "آخر السورة"), (0, "إلغاء")];
-    let bw = 82.0;
+    let bw = ((pw - 28.0 - 16.0) / 3.0).clamp(64.0, 88.0);
     for (i, (mins, lbl)) in items.into_iter().enumerate() {
         let bx = x + 14.0 + (i % 3) as f32 * (bw + 8.0);
         let by = y + 44.0 + (i / 3) as f32 * 36.0;
@@ -879,14 +1021,13 @@ fn draw_sleep_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32)
     }
 }
 
-fn draw_download_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, x: f32, y: f32) {
-    let pw = 370.0;
-    let ph = 324.0;
+fn draw_download_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, x: f32, y: f32, pw: f32, ph: f32) {
     ctx.draw_panel_surface(x, y, pw, ph, 22.0, 20.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
     ctx.gpu.fill_rounded(x, y, pw, ph, 22.0, [0.04, 0.08, 0.14, 0.94]);
+    ctx.gpu.stroke_rounded(x, y, pw, ph, 22.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, x, y, pw, ph, None, false);
-    ctx.gpu.draw_text("التحميل للأوفلاين", x + 190.0, y + 12.0, pw - 204.0, 24.0, FontRole::CairoBold, 13.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+    ctx.gpu.draw_text("التحميل للأوفلاين", x + 190.0, y + 12.0, (pw - 204.0).max(90.0), 24.0, FontRole::CairoBold, 13.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
     ctx.draw_pill(HitId::DownloadOpenFolder, x + 14.0, y + 11.0, 62.0, 24.0, "فتح", false, false, 11.0, None);
     ctx.draw_pill(HitId::DownloadPickFolder, x + 82.0, y + 11.0, 102.0, 24.0, "تغيير المكان...", false, false, 10.5, None);
     ctx.draw_search_input(HitId::FocusInput(TextFocus::DlSurahSearch), x + 14.0, y + 44.0, pw - 28.0, 30.0, &state.dl_surah_query, "ابحث عن سورة للتحميل...", state.text_focus == TextFocus::DlSurahSearch);
@@ -905,37 +1046,41 @@ fn draw_download_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, x: f32, 
         })
         .cloned()
         .collect();
-    let list_h = ph - 92.0;
+    let list_y = y + 82.0;
+    let list_h = (ph - 92.0).max(60.0);
     let content_h = 8.0 + list.len() as f32 * 38.0;
     state.dl_max_scroll = (content_h - list_h).max(0.0);
     state.dl_scroll_y = state.dl_scroll_y.clamp(0.0, state.dl_max_scroll);
 
-    ctx.gpu.push_clip(x + 10.0, y + 82.0, pw - 20.0, list_h);
-    let mut cy = y + 86.0 - state.dl_scroll_y;
+    let row_x = x + 20.0;
+    let row_w = (pw - 34.0).max(180.0);
+    ctx.gpu.push_clip(x + 18.0, list_y, (pw - 26.0).max(180.0), list_h);
+    let mut cy = list_y + 4.0 - state.dl_scroll_y;
     for s in list {
-        if cy + 34.0 >= y + 82.0 && cy <= y + ph {
+        if cy + 34.0 >= list_y && cy <= list_y + list_h {
             let cached = state.cached_surahs.contains(&s.n);
             let k = crate::audio::downloads::DownloadManager::key(&rec_id, s.n);
             let dl_prog = state.downloads.states.get(&k);
-            ctx.gpu.fill_rounded(x + 14.0, cy, pw - 28.0, 32.0, 11.0, ctx.theme.pill_fill);
-            ctx.gpu.draw_text(&format!("{} • {}", to_arabic_digits(&s.n.to_string()), clean_surah_title(&s.name)), x + 134.0, cy, pw - 156.0, 32.0, FontRole::CairoSemiBold, 12.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+            ctx.gpu.fill_rounded(row_x, cy, row_w, 32.0, 11.0, ctx.theme.pill_fill);
+            ctx.gpu.draw_text(&format!("{} • {}", to_arabic_digits(&s.n.to_string()), clean_surah_title(&s.name)), row_x + 120.0, cy, (row_w - 132.0).max(80.0), 32.0, FontRole::CairoSemiBold, 12.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
             if cached {
-                ctx.draw_pill(HitId::DownloadDelete(s.n), x + 20.0, cy + 4.0, 62.0, 24.0, "حذف ✓", true, false, 10.5, None);
+                ctx.draw_pill(HitId::DownloadDelete(s.n), row_x + 6.0, cy + 4.0, 62.0, 24.0, "حذف ✓", true, false, 10.5, None);
             } else if let Some(p) = dl_prog {
                 if p.status == "downloading" {
                     let pct = format!("{}٪", to_arabic_digits(&((p.progress * 100.0).round() as u16).to_string()));
-                    ctx.draw_pill(HitId::DownloadPause(s.n), x + 56.0, cy + 4.0, 56.0, 24.0, &pct, true, false, 10.5, Some("إيقاف مؤقت"));
-                    ctx.draw_pill(HitId::DownloadCancel(s.n), x + 20.0, cy + 4.0, 32.0, 24.0, "✕", false, false, 10.5, Some("إلغاء"));
+                    ctx.draw_pill(HitId::DownloadPause(s.n), row_x + 42.0, cy + 4.0, 56.0, 24.0, &pct, true, false, 10.5, Some("إيقاف مؤقت"));
+                    ctx.draw_pill(HitId::DownloadCancel(s.n), row_x + 6.0, cy + 4.0, 32.0, 24.0, "✕", false, false, 10.5, Some("إلغاء"));
                 } else {
-                    ctx.draw_pill(HitId::DownloadStart(s.n), x + 20.0, cy + 4.0, 74.0, 24.0, "استئناف", false, true, 10.5, None);
+                    ctx.draw_pill(HitId::DownloadStart(s.n), row_x + 6.0, cy + 4.0, 74.0, 24.0, "استئناف", false, true, 10.5, None);
                 }
             } else {
-                ctx.draw_pill(HitId::DownloadStart(s.n), x + 20.0, cy + 4.0, 64.0, 24.0, "تحميل", false, false, 10.5, None);
+                ctx.draw_pill(HitId::DownloadStart(s.n), row_x + 6.0, cy + 4.0, 64.0, 24.0, "تحميل", false, false, 10.5, None);
             }
         }
         cy += 38.0;
     }
     ctx.gpu.pop_clip();
+    ctx.draw_scrollbar(ScrollArea::Downloads, x + 7.0, list_y + 4.0, list_h - 8.0, state.dl_scroll_y, state.dl_max_scroll);
 }
 
 fn draw_zen_overlay(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
@@ -1204,5 +1349,37 @@ fn draw_zen_overlay(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f3
             }
         }
         ctx.gpu.pop_clip();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_reciter_styles_popover_never_collides_with_dock() {
+        let scenarios: &[(f32, f32, &[f32])] = &[
+            (880.0, 600.0, &[120.0]),
+            (880.0, 600.0, &[112.0, 128.0, 124.0, 118.0, 146.0, 168.0]),
+            (880.0, 600.0, &[110.0, 122.0, 130.0, 118.0, 140.0, 152.0, 116.0, 134.0, 144.0, 126.0, 150.0, 120.0]),
+            (1440.0, 900.0, &[120.0]),
+            (1440.0, 900.0, &[112.0, 128.0, 124.0, 118.0, 146.0, 168.0]),
+            (1440.0, 900.0, &[110.0, 122.0, 130.0, 118.0, 140.0, 152.0, 116.0, 134.0, 144.0, 126.0, 150.0, 120.0]),
+        ];
+        for &(win_w, win_h, widths) in scenarios {
+            let dock_w = (win_w - 104.0).clamp(760.0, 1020.0);
+            let dock_x = (win_w - dock_w) * 0.5;
+            let dock_y = win_h - 84.0 - 14.0;
+            let lay = compute_reciter_styles_layout(widths, dock_x, dock_w, dock_y, win_w);
+            assert!(lay.y >= 58.0, "y={} clipped top at {}x{}", lay.y, win_w, win_h);
+            assert!(lay.y + lay.ph <= dock_y - 12.0, "bottom {} collided dock {} at {}x{}", lay.y + lay.ph, dock_y, win_w, win_h);
+            assert!(lay.x >= 14.0 && lay.x + lay.pw <= win_w - 14.0, "x bounds invalid at {}x{}", win_w, win_h);
+            assert_eq!(lay.pills.len(), widths.len());
+            if lay.content_h <= lay.inner_h {
+                for &(_, ry, _) in &lay.pills {
+                    assert!(ry + 28.0 <= lay.inner_h + 0.5, "pill overflowed popover height");
+                }
+            }
+        }
     }
 }

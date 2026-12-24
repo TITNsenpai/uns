@@ -130,6 +130,16 @@ export function initDragArrange({ getState, updateState }) {
     if (e.target.closest("input, select, textarea, .ayah-text, .tafsir-text, .hifz-ayah-preview")) return;
     const rawTarget = e.target.closest?.(DRAGGABLE_SELECTOR);
     if (!rawTarget) return;
+    // Ignore drags starting on scrollbar gutters inside scrollable elements
+    const scroller = e.target;
+    if (
+      scroller &&
+      scroller.clientWidth > 0 &&
+      scroller.scrollHeight > scroller.clientHeight &&
+      (e.offsetX > scroller.clientWidth || e.offsetX < 0)
+    ) {
+      return;
+    }
     // Allow normal vertical scroll inside scrollable panes unless grabbing their header or empty frame
     if (
       (rawTarget.matches?.("#reader-panel, #khatma-panel, #hifz-panel, #prayer-panel")) &&

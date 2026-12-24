@@ -53,6 +53,14 @@ class UnsMobileApp : Application() {
             scope = appScope,
             syncEngine = syncEngine,
             onTrackEnded = { handleTrackEnded() },
+            onSleepExpired = { ambientMixer.muteAll() },
+            onPersistPosition = { surahNum, posMs ->
+                appScope.launch {
+                    preferences.update { p ->
+                        if (p.lastSurah == surahNum) p.copy(lastPositionMs = posMs) else p
+                    }
+                }
+            },
         )
 
         appScope.launch {
@@ -69,8 +77,10 @@ class UnsMobileApp : Application() {
     private fun handleTrackEnded() {
         appScope.launch {
             val prefs = preferences.flow.first()
-            val curSurah = _surahs.value.firstOrNull { it.n == prefs.lastSurah } ?: return@launch
-            val curRec = _reciters.value.firstOrNull { it.id == prefs.lastReciterId } ?: _reciters.value.firstOrNull() ?: return@launch
+            val finishedSurahNum = playback.state.value.playingSurahNum ?: prefs.lastSurah
+            val curSurah = _surahs.value.firstOrNull { it.n == finishedSurahNum } ?: return@launch
+            val finishedRecId = playback.state.value.playingReciterId ?: prefs.lastReciterId
+            val curRec = _reciters.value.firstOrNull { it.id == finishedRecId } ?: _reciters.value.firstOrNull() ?: return@launch
             when (prefs.repeatMode) {
                 "repeat_one" -> {
                     playback.playRecitation(curRec, curSurah, offlineStorage.localSurahFile(curRec.id, curSurah.n), 0L, true)

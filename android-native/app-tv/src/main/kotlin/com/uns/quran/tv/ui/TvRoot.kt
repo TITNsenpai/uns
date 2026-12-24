@@ -46,6 +46,7 @@ fun TvRoot(app: UnsTvApp, prefs: UnsPreferences) {
 
     var tab by remember { mutableStateOf(TvTab.HOME) }
     var availableUpdate by remember { mutableStateOf<ReleaseUpdate?>(null) }
+    var hasFocusedHomeOnce by remember { mutableStateOf(false) }
 
     val currentSurah = surahs.firstOrNull { it.n == prefs.lastSurah } ?: surahs.firstOrNull()
     val currentReciter = reciters.firstOrNull { it.id == prefs.lastReciterId } ?: reciters.firstOrNull()
@@ -53,6 +54,14 @@ fun TvRoot(app: UnsTvApp, prefs: UnsPreferences) {
 
     LaunchedEffect(Unit) {
         availableUpdate = UpdateChecker.checkLatest(BuildConfig.VERSION_NAME, "Uns-Android-TV.apk")
+    }
+
+    LaunchedEffect(pb.errorMessage) {
+        val err = pb.errorMessage
+        if (!err.isNullOrBlank()) {
+            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+            app.playback.clearError()
+        }
     }
 
     // Pressing BACK on TV exits fullscreen Ayah stage or sub-tabs back to Home without stopping audio.
@@ -63,9 +72,23 @@ fun TvRoot(app: UnsTvApp, prefs: UnsPreferences) {
     fun playSurahNum(surahNum: Int, startMs: Long = 0L, jumpToStage: Boolean = false) {
         val s = surahs.firstOrNull { it.n == surahNum } ?: return
         val r = currentReciter ?: return
+        if (r.surahs.isNotEmpty() && !r.surahs.contains(surahNum)) {
+            Toast.makeText(context, "هذه السورة غير متوفرة لهذا القارئ", Toast.LENGTH_SHORT).show()
+            return
+        }
         scope.launch { app.preferences.update { it.copy(lastSurah = surahNum) } }
         app.playback.playRecitation(r, s, app.offlineStorage.localSurahFile(r.id, s.n), startMs, true)
         if (jumpToStage) tab = TvTab.AYAH_STAGE
+    }
+
+    fun playOrToggleCurrent() {
+        val target = currentSurah ?: return
+        if (pb.isRadio || pb.playingSurahNum != target.n || (!pb.isPlaying && pb.durationMs == 0L)) {
+            val start = if (pb.playingSurahNum == target.n && !pb.isRadio) pb.positionMs else prefs.lastPositionMs
+            playSurahNum(target.n, start)
+        } else {
+            app.playback.togglePlayPause()
+        }
     }
 
     fun stepSurah(delta: Int) {
@@ -101,16 +124,20 @@ fun TvRoot(app: UnsTvApp, prefs: UnsPreferences) {
                 reciter = currentReciter,
                 pb = pb,
                 prefs = prefs,
-                onTogglePlay = {
-                    if (!pb.isPlaying && pb.durationMs == 0L && !pb.isRadio) {
-                        currentSurah?.let { playSurahNum(it.n, prefs.lastPositionMs) }
-                    } else {
-                        app.playback.togglePlayPause()
+                isFavSurah = currentSurah?.let { prefs.favorites.contains(it.n) } == true,
+                onToggleFavSurah = {
+                    currentSurah?.let { s ->
+                        scope.launch {
+                            app.preferences.update { p ->
+                                p.copy(favorites = if (p.favorites.contains(s.n)) p.favorites - s.n else p.favorites + s.n)
+                            }
+                        }
                     }
                 },
+                onTogglePlay = { playOrToggleCurrent() },
                 onPrevSurah = { stepSurah(-1) },
                 onNextSurah = { stepSurah(1) },
-                onSeekBy = { app.playback.seekBy(it) },
+                onSeekBy = { if (!pb.isRadio) app.playback.seekBy(it) },
                 onExitStage = { tab = TvTab.HOME },
             )
         } else {
@@ -119,7 +146,7 @@ fun TvRoot(app: UnsTvApp, prefs: UnsPreferences) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 48.dp, vertical = 27.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TvTopBar(
                     hazeState = hazeState,
@@ -140,10 +167,9 @@ fun TvRoot(app: UnsTvApp, prefs: UnsPreferences) {
                             reciters = reciters,
                             pb = pb,
                             update = availableUpdate,
-                            onPlayCurrent = {
-                                if (pb.isPlaying || pb.durationMs > 0L) app.playback.togglePlayPause()
-                                else currentSurah?.let { playSurahNum(it.n, prefs.lastPositionMs) }
-                            },
+                            shouldRequestInitialFocus = !hasFocusedHomeOnce,
+                            onInitialFocusHandled = { hasFocusedHomeOnce = true },
+                            onPlayCurrent = { playOrToggleCurrent() },
                             onOpenAyahStage = { tab = TvTab.AYAH_STAGE },
                             onToggleRadio = { app.playback.toggleCairoRadio() },
                             onSelectReciter = { rec ->
@@ -161,6 +187,14 @@ fun TvRoot(app: UnsTvApp, prefs: UnsPreferences) {
                             surahs = surahs,
                             prefs = prefs,
                             onPlaySurah = { n -> playSurahNum(n, 0L, jumpToStage = true) },
+                            onToggleFavSurah = { n ->
+                                scope.launch {
+                                    app.preferences.update { p ->
+                                        p.copy(favorites = if (p.favorites.contains(n)) p.favorites - n else p.favorites + n)
+                                    }
+                                    Toast.makeText(context, "تم تحديث المفضلة", Toast.LENGTH_SHORT).show()
+                                }
+                            },
                         )
 
                         TvTab.RECITERS -> TvRecitersScreen(
@@ -174,6 +208,14 @@ fun TvRoot(app: UnsTvApp, prefs: UnsPreferences) {
                                     app.playback.playRecitation(rec, s, app.offlineStorage.localSurahFile(rec.id, s.n), 0L, true)
                                 }
                                 tab = TvTab.AYAH_STAGE
+                            },
+                            onToggleFavReciter = { rid ->
+                                scope.launch {
+                                    app.preferences.update { p ->
+                                        p.copy(favoriteReciters = if (p.favoriteReciters.contains(rid)) p.favoriteReciters - rid else p.favoriteReciters + rid)
+                                    }
+                                    Toast.makeText(context, "تم تحديث قرائك المفضلين", Toast.LENGTH_SHORT).show()
+                                }
                             },
                         )
 

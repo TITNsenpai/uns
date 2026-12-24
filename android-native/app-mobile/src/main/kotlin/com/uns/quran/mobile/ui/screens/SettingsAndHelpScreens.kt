@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -28,6 +31,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -45,6 +54,8 @@ import com.uns.core.theme.ALL_UNS_THEMES
 import com.uns.core.theme.GlassSurface
 import com.uns.core.theme.LocalUnsFonts
 import com.uns.core.theme.LocalUnsPalette
+import com.uns.core.updater.ReleaseUpdate
+import com.uns.quran.mobile.BuildConfig
 import com.uns.quran.mobile.ui.components.GlassChipPill
 import dev.chrisbanes.haze.HazeState
 
@@ -52,15 +63,20 @@ import dev.chrisbanes.haze.HazeState
 fun SettingsScreen(
     hazeState: HazeState,
     prefs: UnsPreferences,
+    update: ReleaseUpdate?,
     onSelectTheme: (String) -> Unit,
     onSelectBackground: (String) -> Unit,
     onFontScaleChange: (Float) -> Unit,
     onSyncOffsetChange: (Int) -> Unit,
     onCheckUpdates: () -> Unit,
+    onOpenUpdate: (ReleaseUpdate) -> Unit,
     onOpenHelp: () -> Unit,
 ) {
     val palette = LocalUnsPalette.current
     val fonts = LocalUnsFonts.current
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    var localFontScale by remember(prefs.fontScale) { mutableFloatStateOf(prefs.fontScale) }
+    var localSyncMs by remember(prefs.syncOffsetMs) { mutableIntStateOf(prefs.syncOffsetMs) }
 
     Column(
         modifier = Modifier
@@ -68,10 +84,32 @@ fun SettingsScreen(
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(top = 12.dp, bottom = 172.dp),
+            .padding(top = 12.dp, bottom = 172.dp + navBottom),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("الإعدادات والمظهر", fontFamily = fonts.cairo, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = palette.textPrimary)
+
+        if (update != null) {
+            GlassSurface(
+                hazeState = hazeState,
+                cornerRadius = 20.dp,
+                borderColor = palette.gold.copy(alpha = 0.6f),
+                modifier = Modifier.fillMaxWidth().clickable { onOpenUpdate(update) },
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("تحديث جديد متاح • ${update.tagName}", fontFamily = fonts.cairo, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = palette.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("الإصدار الحالي: v${BuildConfig.VERSION_NAME}", fontFamily = fonts.cairo, fontSize = 11.sp, color = palette.textSecondary)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    GlassChipPill("تحميل التحديث", true, cta = true, onClick = { onOpenUpdate(update) })
+                }
+            }
+        }
 
         GlassSurface(hazeState = hazeState, cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
@@ -98,7 +136,7 @@ fun SettingsScreen(
                                         .background(Brush.linearGradient(listOf(th.swatchA, th.swatchB))),
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(th.label, fontFamily = fonts.cairo, fontSize = 11.5.sp, color = palette.textPrimary, maxLines = 1)
+                                Text(th.label, fontFamily = fonts.cairo, fontSize = 11.5.sp, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -135,6 +173,8 @@ fun SettingsScreen(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .fillMaxWidth()
@@ -151,18 +191,21 @@ fun SettingsScreen(
 
         GlassSurface(hazeState = hazeState, cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
-                Text("حجم خط المصحف: ${toArabicDigits((prefs.fontScale * 100).toInt())}٪", fontFamily = fonts.cairo, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                Text("حجم خط المصحف: ${toArabicDigits((localFontScale * 100).toInt())}٪", fontFamily = fonts.cairo, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                 Slider(
-                    value = prefs.fontScale,
-                    onValueChange = onFontScaleChange,
+                    value = localFontScale,
+                    onValueChange = { localFontScale = it },
+                    onValueChangeFinished = { onFontScaleChange(localFontScale) },
                     valueRange = 0.75f..1.6f,
                     colors = SliderDefaults.colors(thumbColor = palette.ctaFill, activeTrackColor = palette.accent),
                 )
                 Spacer(Modifier.height(6.dp))
-                Text("معايرة التزامن: ${toArabicDigits(prefs.syncOffsetMs)} مللي ثانية", fontFamily = fonts.cairo, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                val sign = if (localSyncMs > 0) "+" else ""
+                Text("معايرة التزامن: \u200E${sign}${localSyncMs}\u200E مللي ثانية", fontFamily = fonts.cairo, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                 Slider(
-                    value = prefs.syncOffsetMs.toFloat(),
-                    onValueChange = { onSyncOffsetChange(it.toInt()) },
+                    value = localSyncMs.toFloat(),
+                    onValueChange = { localSyncMs = it.toInt() },
+                    onValueChangeFinished = { onSyncOffsetChange(localSyncMs) },
                     valueRange = -1500f..1500f,
                     colors = SliderDefaults.colors(thumbColor = palette.ctaFill, activeTrackColor = palette.gold),
                 )
@@ -184,13 +227,14 @@ fun HelpSupportScreen(
     val context = LocalContext.current
     val palette = LocalUnsPalette.current
     val fonts = LocalUnsFonts.current
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(top = 10.dp, bottom = 172.dp),
+            .padding(top = 10.dp, bottom = 172.dp + navBottom),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         GlassSurface(hazeState = hazeState, cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
@@ -202,7 +246,7 @@ fun HelpSupportScreen(
 
         GlassSurface(hazeState = hazeState, cornerRadius = 20.dp, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("عن تطبيق أُنس (Uns v2.5.0)", fontFamily = fonts.cairo, fontWeight = FontWeight.Bold, color = palette.gold)
+                Text("عن تطبيق أُنس (Uns v${BuildConfig.VERSION_NAME})", fontFamily = fonts.cairo, fontWeight = FontWeight.Bold, color = palette.gold)
                 Text(
                     "تطبيق قرآني مجاني ١٠٠٪ بلا إعلانات، مبني أصليًا بـ Kotlin Jetpack Compose مع Haze Liquid Glass وMedia3 لتشغيل الخلفية وشاشة القفل. يتوفر بنسخ منفصلة للموبايل والتابلت والتلفاز وWindows وLinux.",
                     fontFamily = fonts.cairo, fontSize = 12.sp, lineHeight = 20.sp, color = palette.textPrimary,

@@ -573,8 +573,8 @@ pub fn draw_settings_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
     state.settings_max_scroll = (content_h - sh).max(0.0);
     state.settings_scroll_y = state.settings_scroll_y.clamp(0.0, state.settings_max_scroll);
 
-    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Settings, pane_x + 2.0, sy + 4.0, sh - 8.0, state.settings_scroll_y, state.settings_max_scroll);
     ctx.gpu.pop_clip();
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Settings, pane_x + 2.0, sy + 4.0, sh - 8.0, state.settings_scroll_y, state.settings_max_scroll);
 }
 
 pub fn draw_ambient_lock_screen(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32) {

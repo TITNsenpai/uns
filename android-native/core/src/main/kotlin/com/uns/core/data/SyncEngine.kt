@@ -42,9 +42,14 @@ class SyncEngine {
         private set
 
     @Volatile
+    var surahNum: Int = 0
+        private set
+
+    @Volatile
     private var timings: List<AyahTiming> = emptyList()
 
-    fun currentTimings(): List<AyahTiming> = timings
+    fun currentTimings(forSurah: Int? = null): List<AyahTiming> =
+        if (forSurah == null || surahNum == forSurah) timings else emptyList()
 
     fun buildEstimated(surah: Surah, durationMs: Long) {
         if (surah.ayahs.isEmpty() || durationMs <= 1000L) return
@@ -58,6 +63,7 @@ class SyncEngine {
             cursor = end
             AyahTiming(a.n, start, end)
         }
+        surahNum = surah.n
         kind = SyncKind.ESTIMATED
     }
 
@@ -79,6 +85,7 @@ class SyncEngine {
             }.sortedBy { it.startMs }
             if (parsed.isNotEmpty()) {
                 timings = parsed
+                surahNum = surah
                 kind = SyncKind.AYAH
                 true
             } else {
@@ -87,7 +94,8 @@ class SyncEngine {
         }.getOrDefault(false)
     }
 
-    fun evaluate(posMs: Long, offsetMs: Int): ActiveSync? {
+    fun evaluate(posMs: Long, offsetMs: Int, forSurah: Int? = null): ActiveSync? {
+        if (forSurah != null && surahNum != forSurah) return null
         val list = timings
         if (list.isEmpty()) return null
         val t = (posMs + offsetMs).coerceAtLeast(0L)
@@ -101,6 +109,7 @@ class SyncEngine {
 
     fun clear() {
         timings = emptyList()
+        surahNum = 0
         kind = SyncKind.NONE
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +52,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -264,6 +270,13 @@ fun TabletPlayerDock(
 ) {
     val palette = LocalUnsPalette.current
     val fonts = LocalUnsFonts.current
+    var draggingSeek by remember { mutableStateOf(false) }
+    var dragPos by remember { mutableFloatStateOf(0f) }
+
+    val sleepText = pb.sleepRemainingSecs?.let { secs ->
+        val m = (secs + 59) / 60
+        "نوم ${toArabicDigits(m)}د"
+    }
 
     GlassSurface(
         hazeState = hazeState,
@@ -272,46 +285,46 @@ fun TabletPlayerDock(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // Zone Right (RTL start): Current Surah & Reciter
-            Row(
-                modifier = Modifier.weight(0.95f).clickable(onClick = onOpenReciters),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TabletReciterAvatar(reciter, size = 44.dp, borderColor = palette.accent.copy(alpha = 0.65f))
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = if (pb.isRadio) "إذاعة القرآن الكريم" else surah?.let { QuranRepository.cleanSurahTitle(it.name) } ?: "أُنس",
-                        color = palette.textPrimary,
-                        fontFamily = fonts.cairo,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = if (pb.isRadio) "القاهرة • بث مباشر" else "${reciter?.name.orEmpty()} • ${reciter?.riwaya.orEmpty()}",
-                        color = palette.gold,
-                        fontFamily = fonts.cairo,
-                        fontSize = 10.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 860.dp
+            val dur = pb.durationMs.coerceAtLeast(1L).toFloat()
+            val sliderVal = if (draggingSeek) dragPos.coerceIn(0f, dur) else pb.positionMs.toFloat().coerceIn(0f, dur)
+
+            val trackInfo: @Composable (Modifier) -> Unit = { m ->
+                Row(
+                    modifier = m.clickable(onClick = onOpenReciters),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TabletReciterAvatar(reciter, size = 42.dp, borderColor = palette.accent.copy(alpha = 0.65f))
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = if (pb.isRadio) "إذاعة القرآن الكريم" else surah?.let { QuranRepository.cleanSurahTitle(it.name) } ?: "أُنس",
+                            color = palette.textPrimary,
+                            fontFamily = fonts.cairo,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (pb.isRadio) "القاهرة • بث مباشر" else "${reciter?.name.orEmpty()} • ${reciter?.riwaya.orEmpty()}",
+                            color = palette.gold,
+                            fontFamily = fonts.cairo,
+                            fontSize = 10.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 
-            // Zone Center: Transport + Seek Bar
-            Column(modifier = Modifier.weight(1.45f), horizontalAlignment = Alignment.CenterHorizontally) {
+            val transportRow: @Composable () -> Unit = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     IconButton(onClick = onCycleRepeat, modifier = Modifier.size(34.dp)) {
                         Icon(
@@ -357,15 +370,23 @@ fun TabletPlayerDock(
                         Icon(Icons.Rounded.SkipPrevious, "التالية", tint = palette.textPrimary, modifier = Modifier.size(21.dp))
                     }
                 }
-                if (!pb.isRadio) {
-                    val dur = pb.durationMs.coerceAtLeast(1L).toFloat()
+            }
+
+            val seekRow: @Composable () -> Unit = {
+                if (pb.isRadio) {
+                    Text("● بث مباشر — إذاعة القرآن الكريم", fontFamily = fonts.cairo, fontSize = 10.5.sp, color = palette.accent, maxLines = 1)
+                } else {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text(formatDurationAr(pb.positionMs), fontFamily = fonts.cairo, fontSize = 10.sp, color = palette.textSecondary)
+                        Text(formatDurationAr(sliderVal.toLong()), fontFamily = fonts.cairo, fontSize = 10.sp, color = palette.textSecondary)
                         Slider(
-                            value = pb.positionMs.toFloat().coerceIn(0f, dur),
-                            onValueChange = { onSeek(it.toLong()) },
+                            value = sliderVal,
+                            onValueChange = { draggingSeek = true; dragPos = it },
+                            onValueChangeFinished = {
+                                onSeek(dragPos.toLong())
+                                draggingSeek = false
+                            },
                             valueRange = 0f..dur,
-                            modifier = Modifier.weight(1f).height(20.dp).padding(horizontal = 6.dp),
+                            modifier = Modifier.weight(1f).height(32.dp).padding(horizontal = 6.dp),
                             colors = SliderDefaults.colors(
                                 thumbColor = palette.ctaFill,
                                 activeTrackColor = palette.accent,
@@ -377,30 +398,72 @@ fun TabletPlayerDock(
                 }
             }
 
-            // Zone Left (RTL end): Utility controls
-            Row(
-                modifier = Modifier.weight(0.75f),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TabletPill("${toArabicDigits(pb.speed.toString().removeSuffix(".0"))}×", pb.speed != 1.0f, onClick = onCycleSpeed)
-                IconButton(onClick = onCycleAbLoop, modifier = Modifier.size(34.dp)) {
-                    Text(
-                        "أ-ب",
-                        fontFamily = fonts.cairo,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        color = if (pb.abLoopStartMs != null) palette.gold else palette.textSecondary,
-                    )
+            val utilityRow: @Composable (Modifier) -> Unit = { m ->
+                Row(
+                    modifier = m,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TabletPill("${toArabicDigits(pb.speed.toString().removeSuffix(".0"))}×", pb.speed != 1.0f, onClick = onCycleSpeed)
+                    IconButton(onClick = onCycleAbLoop, modifier = Modifier.size(32.dp)) {
+                        Text(
+                            if (pb.abLoopEndMs != null) "أ-ب" else if (pb.abLoopStartMs != null) "أ…" else "أ-ب",
+                            fontFamily = fonts.cairo,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp,
+                            color = if (pb.abLoopStartMs != null) palette.gold else palette.textSecondary,
+                        )
+                    }
+                    IconButton(onClick = onToggleRadio, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Rounded.Radio, "إذاعة القاهرة", tint = if (pb.isRadio) palette.accent else palette.textPrimary, modifier = Modifier.size(19.dp))
+                    }
+                    IconButton(onClick = onOpenAmbient, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Rounded.Spa, "أصوات الطبيعة", tint = if (ambientActive) palette.accent else palette.textPrimary, modifier = Modifier.size(19.dp))
+                    }
+                    if (sleepText != null) {
+                        TabletPill(sleepText, true, onClick = onOpenSleep)
+                    } else {
+                        IconButton(onClick = onOpenSleep, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.Bedtime, "مؤقت النوم", tint = palette.textPrimary, modifier = Modifier.size(19.dp))
+                        }
+                    }
                 }
-                IconButton(onClick = onToggleRadio, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Rounded.Radio, "إذاعة القاهرة", tint = if (pb.isRadio) palette.accent else palette.textPrimary, modifier = Modifier.size(20.dp))
+            }
+
+            if (compact) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        trackInfo(Modifier.weight(1f).padding(end = 8.dp))
+                        utilityRow(Modifier)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        transportRow()
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { seekRow() }
+                    }
                 }
-                IconButton(onClick = onOpenAmbient, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Rounded.Spa, "أصوات الطبيعة", tint = if (ambientActive) palette.accent else palette.textPrimary, modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = onOpenSleep, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Rounded.Bedtime, "مؤقت النوم", tint = if (pb.sleepRemainingSecs != null) palette.gold else palette.textPrimary, modifier = Modifier.size(20.dp))
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    trackInfo(Modifier.weight(0.95f))
+                    Column(modifier = Modifier.weight(1.45f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        transportRow()
+                        seekRow()
+                    }
+                    utilityRow(Modifier.weight(0.9f))
                 }
             }
         }

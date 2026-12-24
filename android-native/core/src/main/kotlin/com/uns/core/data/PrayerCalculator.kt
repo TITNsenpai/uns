@@ -169,16 +169,25 @@ object PrayerCalculator {
     }
 
     fun computeNow(cityId: String): DailyPrayerTimes {
-        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-        val year = cal.get(Calendar.YEAR)
-        val month = cal.get(Calendar.MONTH) + 1
-        val day = cal.get(Calendar.DAY_OF_MONTH)
-        val utcHour = cal.get(Calendar.HOUR_OF_DAY)
-        val utcMin = cal.get(Calendar.MINUTE)
-        val utcSec = cal.get(Calendar.SECOND)
-
         val city = cityById(cityId)
+        val nowMs = System.currentTimeMillis()
+        val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = nowMs }
+        val approxOffsetMs = (city.stdOffsetHours * 3_600_000.0).toLong()
+        val localCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = nowMs + approxOffsetMs }
+        var year = localCal.get(Calendar.YEAR)
+        var month = localCal.get(Calendar.MONTH) + 1
+        var day = localCal.get(Calendar.DAY_OF_MONTH)
         val tz = effectiveTzOffset(city, year, month, day)
+        val actualOffsetMs = (tz * 3_600_000.0).toLong()
+        if (actualOffsetMs != approxOffsetMs) {
+            localCal.timeInMillis = nowMs + actualOffsetMs
+            year = localCal.get(Calendar.YEAR)
+            month = localCal.get(Calendar.MONTH) + 1
+            day = localCal.get(Calendar.DAY_OF_MONTH)
+        }
+        val utcHour = utcCal.get(Calendar.HOUR_OF_DAY)
+        val utcMin = utcCal.get(Calendar.MINUTE)
+        val utcSec = utcCal.get(Calendar.SECOND)
         val jd = toJulian(year, month, day) - city.lng / (15.0 * 24.0)
         val shift = { h: Double -> fixHour(h + tz - city.lng / 15.0) }
         val (_, eqtNoon) = sunPosition(jd + 0.5)
@@ -237,7 +246,7 @@ object PrayerCalculator {
         val mins = mNorm % 60
         val suffix = if (h24 >= 12) "م" else "ص"
         val h12 = if (h24 % 12 == 0) 12 else h24 % 12
-        return toArabicDigits("%02d:%02d %s".format(h12, mins, suffix))
+        return toArabicDigits(String.format(java.util.Locale.US, "%02d:%02d %s", h12, mins, suffix))
     }
 
     fun formatCountdownAr(mins: Int): String {

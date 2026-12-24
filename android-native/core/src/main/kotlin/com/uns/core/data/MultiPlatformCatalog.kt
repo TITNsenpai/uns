@@ -15,6 +15,7 @@ import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 object MultiPlatformCatalog {
@@ -130,13 +131,14 @@ object MultiPlatformCatalog {
     fun formatSurahUrl(serverOrTemplate: String, surah: Int): String {
         val trimmed = serverOrTemplate.trim()
         if (trimmed.isEmpty()) return ""
-        if (trimmed.contains("{surah:03}")) return trimmed.replace("{surah:03}", "%03d".format(surah))
+        val padded = String.format(Locale.US, "%03d", surah)
+        if (trimmed.contains("{surah:03}")) return trimmed.replace("{surah:03}", padded)
         if (trimmed.contains("{surah}")) return trimmed.replace("{surah}", surah.toString())
         val base = if (trimmed.endsWith("/")) trimmed else "$trimmed/"
         val unpadded = base.contains("cdn.islamic.network/quran/audio-surah/") ||
             base.contains("The-Quran-Project/Quran-Audio-Chapters/") ||
             base.contains("download.quranicaudio.com/qdc/")
-        return if (unpadded) "$base$surah.mp3" else "$base%03d.mp3".format(surah)
+        return if (unpadded) "$base$surah.mp3" else "$base$padded.mp3"
     }
 
     fun buildSurahUrls(reciter: Reciter, surah: Int, localFile: File? = null): List<String> {
@@ -264,14 +266,16 @@ object MultiPlatformCatalog {
 
     suspend fun loadOrFetchCatalog(context: Context): List<Reciter> = withContext(Dispatchers.IO) {
         val cache = File(context.filesDir, CACHE_FILE)
-        if (cache.exists() && System.currentTimeMillis() - cache.lastModified() < 7L * 86_400_000L) {
-            runCatching {
-                val parsed = json.decodeFromString<List<Reciter>>(cache.readText())
-                if (parsed.size >= 150) return@withContext parsed
-            }
+        val staleCached = if (cache.exists()) {
+            runCatching { json.decodeFromString<List<Reciter>>(cache.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
+        if (staleCached != null && staleCached.size >= 150 && System.currentTimeMillis() - cache.lastModified() < 7L * 86_400_000L) {
+            return@withContext staleCached.distinctBy { it.id }
         }
 
-        val mp3Raw = fetchString(MP3QURAN_V3) ?: return@withContext fallbackReciters()
+        val mp3Raw = fetchString(MP3QURAN_V3) ?: return@withContext (staleCached?.distinctBy { it.id } ?: fallbackReciters())
         val readsRaw = fetchString(MP3QURAN_TIMING_READS)
         val v4Raw = fetchString(MP3QURAN_V4)
         val inRaw = fetchString(ISLAMIC_NETWORK_INFO)
@@ -332,18 +336,54 @@ object MultiPlatformCatalog {
         val results = ArrayList<Reciter>(360)
         val recitersArr = runCatching {
             json.parseToJsonElement(mp3Raw).jsonObject["reciters"]?.jsonArray
-        }.getOrNull() ?: return@withContext fallbackReciters()
+        }.getOrNull() ?: return@withContext (staleCached?.distinctBy { it.id } ?: fallbackReciters())
 
-        val nameMirrors = HashMap<String, MutableList<String>>()
+        fun classifyStyle(mName: String): Triple<String, String, String> {
+            val rt = when {
+                mName.contains("مجود") || mName.contains("المجود") -> "mujawwad"
+                mName.contains("معلم") || mName.contains("المعلم") -> "muallim"
+                mName.contains("تراويح") -> "taraweeh"
+                mName.contains("نادرة") || mName.contains("1967") -> "special"
+                else -> "murattal"
+            }
+            val rtLabel = when (rt) {
+                "mujawwad" -> "المصحف المجود"
+                "muallim" -> "المصحف المعلم"
+                "taraweeh" -> "تراويح"
+                "special" -> "تسجيلات نادرة"
+                else -> "المصحف المرتل"
+            }
+            val riwaya = when {
+                mName.contains("ورش") -> "ورش عن نافع"
+                mName.contains("قالون") -> "قالون عن نافع"
+                mName.contains("الدوري") -> "الدوري عن أبي عمرو"
+                mName.contains("السوسي") -> "السوسي عن أبي عمرو"
+                mName.contains("شعبة") -> "شعبة عن عاصم"
+                mName.contains("خلف") -> "خلف عن حمزة"
+                else -> "حفص عن عاصم"
+            }
+            return Triple(rt, rtLabel, riwaya)
+        }
+
+        val nameMirrors = HashMap<Triple<String, String, String>, MutableList<Pair<String, Set<Int>>>>()
         for (el in recitersArr) {
             val rObj = el.jsonObject
             val name = rObj["name"]?.jsonPrimitive?.content?.trim() ?: continue
             val norm = normalizeName(name)
             for (mEl in rObj["moshaf"]?.jsonArray.orEmpty()) {
-                val srv = mEl.jsonObject["server"]?.jsonPrimitive?.content?.trim() ?: continue
+                val mObj = mEl.jsonObject
+                val mName = mObj["name"]?.jsonPrimitive?.content?.trim().orEmpty()
+                val srv = mObj["server"]?.jsonPrimitive?.content?.trim() ?: continue
                 if (srv.startsWith("https://")) {
+                    val (rt, _, riwaya) = classifyStyle(mName)
+                    val surs = mObj["surah_list"]?.jsonPrimitive?.content.orEmpty()
+                        .split(",")
+                        .mapNotNull { it.trim().toIntOrNull()?.takeIf { n -> n in 1..114 } }
+                        .toSet()
                     val s = if (srv.endsWith("/")) srv else "$srv/"
-                    nameMirrors.getOrPut(norm) { mutableListOf() }.let { if (!it.contains(s)) it.add(s) }
+                    nameMirrors.getOrPut(Triple(norm, rt, riwaya)) { mutableListOf() }.let { list ->
+                        if (list.none { it.first == s }) list.add(s to surs)
+                    }
                 }
             }
         }
@@ -368,38 +408,23 @@ object MultiPlatformCatalog {
                     .sorted()
                 if (surahs.isEmpty()) continue
                 val primary = if (srv.endsWith("/")) srv else "$srv/"
-                val rt = when {
-                    mName.contains("مجود") || mName.contains("المجود") -> "mujawwad"
-                    mName.contains("معلم") || mName.contains("المعلم") -> "muallim"
-                    mName.contains("تراويح") -> "taraweeh"
-                    mName.contains("نادرة") || mName.contains("1967") -> "special"
-                    else -> "murattal"
-                }
-                val rtLabel = when (rt) {
-                    "mujawwad" -> "المصحف المجود"
-                    "muallim" -> "المصحف المعلم"
-                    "taraweeh" -> "تراويح"
-                    "special" -> "تسجيلات نادرة"
-                    else -> "المصحف المرتل"
-                }
-                val riwaya = when {
-                    mName.contains("ورش") -> "ورش عن نافع"
-                    mName.contains("قالون") -> "قالون عن نافع"
-                    mName.contains("الدوري") -> "الدوري عن أبي عمرو"
-                    mName.contains("السوسي") -> "السوسي عن أبي عمرو"
-                    mName.contains("شعبة") -> "شعبة عن عاصم"
-                    mName.contains("خلف") -> "خلف عن حمزة"
-                    else -> "حفص عن عاصم"
-                }
+                val (rt, rtLabel, riwaya) = classifyStyle(mName)
                 val fb = LinkedHashSet<String>()
-                v4Mirrors[norm]?.take(2)?.forEach { if (it != primary) fb.add(it) }
+                // Only attach v4 mirrors when reciter matches default Hafs Murattal to avoid cross-riwaya poisoning
+                if (rt == "murattal" && riwaya == "حفص عن عاصم") {
+                    v4Mirrors[norm]?.take(2)?.forEach { if (it != primary) fb.add(it) }
+                }
                 for ((ed, _) in inEditions) {
                     val mapHint = ISLAMIC_NETWORK_MAP[ed] ?: continue
-                    if (normalizeName(mapHint.first) == norm && (mapHint.second == rt || riwaya.contains(mapHint.second))) {
+                    if (normalizeName(mapHint.first) == norm && (mapHint.second == rt || (rt == "murattal" && riwaya.contains(mapHint.second)))) {
                         fb.add("https://cdn.islamic.network/quran/audio-surah/128/$ed/")
                     }
                 }
-                nameMirrors[norm]?.take(2)?.forEach { if (it != primary) fb.add(it) }
+                val surahSet = surahs.toSet()
+                nameMirrors[Triple(norm, rt, riwaya)]
+                    ?.filter { (u, cov) -> u != primary && cov.containsAll(surahSet) }
+                    ?.take(2)
+                    ?.forEach { (u, _) -> fb.add(u) }
                 fbById["${recId}_$mId"]?.fallbackServers?.forEach { if (it != primary) fb.add(it) }
 
                 results.add(
@@ -413,7 +438,7 @@ object MultiPlatformCatalog {
                         server = primary,
                         fallbackServers = fb.toList(),
                         surahs = surahs,
-                        timingId = timingMap[srv.trimEnd('/')],
+                        timingId = timingMap[srv.trimEnd('/')] ?: fbById["${recId}_$mId"]?.timingId,
                         quranComId = fbById["${recId}_$mId"]?.quranComId,
                         photoAsset = resolvePortraitAsset(name),
                     )
@@ -426,9 +451,10 @@ object MultiPlatformCatalog {
             fbById["cur_omar_hisham"]?.let(results::add)
         }
 
-        if (results.size >= 100) {
-            runCatching { cache.writeText(json.encodeToString(results)) }
+        val deduped = results.distinctBy { it.id }
+        if (deduped.size >= 100) {
+            runCatching { cache.writeText(json.encodeToString(deduped)) }
         }
-        if (results.isEmpty()) fallbackReciters() else results
+        if (deduped.isEmpty()) (staleCached?.distinctBy { it.id } ?: fallbackReciters()) else deduped
     }
 }

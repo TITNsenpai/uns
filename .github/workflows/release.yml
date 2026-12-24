@@ -97,6 +97,12 @@ jobs:
             libwebkit2gtk-4.1-dev \
             libappindicator3-dev \
             librsvg2-dev \
+            libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev \
+            gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good \
+            gstreamer1.0-libav \
+            gstreamer1.0-gl \
             patchelf \
             xdg-utils \
             curl \
@@ -105,9 +111,6 @@ jobs:
 
       - name: Install npm dependencies
         run: npm ci
-
-      - name: Prepare isolated Linux frontend dist
-        run: node linux/prepare_dist.mjs
 
       - name: Run Linux Rust unit tests (incl. shared catalog tests)
         run: cargo test --manifest-path linux/src-tauri/Cargo.toml
@@ -165,6 +168,9 @@ jobs:
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "UNS_KEYSTORE_PATH=$RUNNER_TEMP/uns-release.keystore" >> "$GITHUB_ENV"
             echo "UNS_KEYSTORE_PASS=$ANDROID_KEYSTORE_PASS" >> "$GITHUB_ENV"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASS secrets are required for tagged release builds."
+            exit 1
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi

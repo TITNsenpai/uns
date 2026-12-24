@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
@@ -48,7 +54,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,7 +81,7 @@ import dev.chrisbanes.haze.HazeState
 enum class MobileTab(val label: String, val icon: ImageVector) {
     HOME("الرئيسية", Icons.Rounded.Home),
     READER("المصحف", Icons.Rounded.MenuBook),
-    MUSHAF3D("3D", Icons.Rounded.AutoStories),
+    MUSHAF3D("المصحف ٣D", Icons.Rounded.AutoStories),
     TOOLS("الأدوات", Icons.Rounded.GridView),
     SETTINGS("الإعدادات", Icons.Rounded.Settings),
 }
@@ -205,6 +210,7 @@ fun FloatingBottomNav(
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                         color = if (active) palette.textPrimary else palette.textSecondary,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -247,7 +253,20 @@ fun MiniPlayerBar(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ReciterAvatar(reciter, size = 40.dp)
+                if (pb.isRadio) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent.copy(alpha = 0.22f))
+                            .border(BorderStroke(1.2.dp, palette.accent), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Radio, "إذاعة", tint = palette.accent, modifier = Modifier.size(20.dp))
+                    }
+                } else {
+                    ReciterAvatar(reciter, size = 40.dp)
+                }
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -340,6 +359,7 @@ fun FullPlayerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
@@ -350,7 +370,20 @@ fun FullPlayerSheet(
                 IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "إغلاق", tint = palette.textPrimary) }
             }
             Spacer(Modifier.height(6.dp))
-            ReciterAvatar(reciter, size = 104.dp, borderColor = palette.accent)
+            if (pb.isRadio) {
+                Box(
+                    modifier = Modifier
+                        .size(104.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent.copy(alpha = 0.22f))
+                        .border(BorderStroke(2.dp, palette.accent), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Radio, "إذاعة", tint = palette.accent, modifier = Modifier.size(48.dp))
+                }
+            } else {
+                ReciterAvatar(reciter, size = 104.dp, borderColor = palette.accent)
+            }
             Spacer(Modifier.height(14.dp))
             Text(
                 text = if (pb.isRadio) "إذاعة القرآن الكريم" else surah?.name ?: "",
@@ -369,9 +402,15 @@ fun FullPlayerSheet(
 
             if (!pb.isRadio) {
                 val dur = pb.durationMs.coerceAtLeast(1L).toFloat()
+                var dragPos by remember(pb.playingSurahNum) { mutableStateOf<Float?>(null) }
+                val shownPos = dragPos ?: pb.positionMs.toFloat().coerceIn(0f, dur)
                 Slider(
-                    value = pb.positionMs.toFloat().coerceIn(0f, dur),
-                    onValueChange = { onSeek(it.toLong()) },
+                    value = shownPos.coerceIn(0f, dur),
+                    onValueChange = { dragPos = it },
+                    onValueChangeFinished = {
+                        dragPos?.let { onSeek(it.toLong()) }
+                        dragPos = null
+                    },
                     valueRange = 0f..dur,
                     colors = SliderDefaults.colors(
                         thumbColor = palette.ctaFill,
@@ -380,7 +419,7 @@ fun FullPlayerSheet(
                     ),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatDurationAr(pb.positionMs), fontFamily = fonts.cairo, fontSize = 11.sp, color = palette.textSecondary)
+                    Text(formatDurationAr(shownPos.toLong()), fontFamily = fonts.cairo, fontSize = 11.sp, color = palette.textSecondary)
                     Text(formatDurationAr(pb.durationMs), fontFamily = fonts.cairo, fontSize = 11.sp, color = palette.textSecondary)
                 }
             }
@@ -430,24 +469,46 @@ fun FullPlayerSheet(
             Spacer(Modifier.height(14.dp))
 
             // Secondary tool pills
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                GlassChipPill("${toArabicDigits(pb.speed.toString().removeSuffix(".0"))}×", pb.speed != 1.0f, onClick = onCycleSpeed)
-                val abLabel = when {
-                    pb.abLoopStartMs != null && pb.abLoopEndMs != null -> "حلقة أ–ب ✓"
-                    pb.abLoopStartMs != null -> "حدّد ب"
-                    else -> "تكرار أ–ب"
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            ) {
+                if (!pb.isRadio) {
+                    GlassChipPill("${toArabicDigits(pb.speed.toString().removeSuffix(".0"))}×", pb.speed != 1.0f, onClick = onCycleSpeed)
+                    val abLabel = when {
+                        pb.abLoopStartMs != null && pb.abLoopEndMs != null -> "حلقة أ–ب ✓"
+                        pb.abLoopStartMs != null -> "حدّد ب"
+                        else -> "تكرار أ–ب"
+                    }
+                    GlassChipPill(abLabel, pb.abLoopStartMs != null, onClick = onCycleAbLoop)
                 }
-                GlassChipPill(abLabel, pb.abLoopStartMs != null, onClick = onCycleAbLoop)
                 GlassChipPill("إذاعة القاهرة", pb.isRadio, onClick = onToggleRadio)
             }
             Spacer(Modifier.height(16.dp))
 
-            // Sleep timer row
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.Bedtime, null, tint = palette.gold, modifier = Modifier.size(18.dp))
-                Text("مؤقت النوم:", fontFamily = fonts.cairo, fontSize = 12.sp, color = palette.textSecondary)
-                listOf(null to "إيقاف", 15 to "١٥ د", 30 to "٣٠ د", 60 to "٦٠ د").forEach { (mins, lbl) ->
-                    GlassChipPill(lbl, mins != null && pb.sleepRemainingSecs != null, onClick = { onSetSleep(mins) })
+            // Sleep timer header + scrollable chips (fixes 360dp overflow & multi-highlight!)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.Bedtime, null, tint = palette.gold, modifier = Modifier.size(18.dp))
+                    Text("مؤقت النوم:", fontFamily = fonts.cairo, fontSize = 12.sp, color = palette.textSecondary)
+                }
+                pb.sleepRemainingSecs?.let { rem ->
+                    Text(
+                        "المتبقي ${formatDurationAr(rem * 1000L)}",
+                        fontFamily = fonts.cairo,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.5.sp,
+                        color = palette.gold,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(null to "إيقاف", 15 to "١٥ د", 30 to "٣٠ د", 45 to "٤٥ د", 60 to "٦٠ د").forEach { (mins, lbl) ->
+                    GlassChipPill(lbl, mins != null && pb.selectedSleepMins == mins, onClick = { onSetSleep(mins) })
                 }
             }
             Spacer(Modifier.height(18.dp))

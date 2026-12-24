@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uns.core.data.QuranRepository
@@ -58,13 +60,14 @@ private data class MushafPalette(
 fun Mushaf3dMobileScreen(
     hazeState: HazeState,
     quranRepo: QuranRepository,
+    surahCount: Int,
     prefs: UnsPreferences,
     onCycleLightMode: () -> Unit,
 ) {
     val palette = LocalUnsPalette.current
     val fonts = LocalUnsFonts.current
     val scope = rememberCoroutineScope()
-    val startPage = remember { (quranRepo.firstPageForSurah(prefs.lastSurah) - 1).coerceIn(0, 603) }
+    val startPage = remember(surahCount) { (quranRepo.firstPageForSurah(prefs.lastSurah) - 1).coerceIn(0, 603) }
     val pagerState = rememberPagerState(initialPage = startPage, pageCount = { 604 })
 
     val mushaf = when (prefs.mushafLightMode) {
@@ -83,11 +86,12 @@ fun Mushaf3dMobileScreen(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(top = 10.dp, bottom = 152.dp),
     ) {
         // Serene mobile top bar
         val curPageNum = pagerState.currentPage + 1
-        val curItems = remember(curPageNum) { quranRepo.ayahsOnPage(curPageNum) }
+        val curItems = remember(curPageNum, surahCount) { quranRepo.ayahsOnPage(curPageNum) }
         val curSurahTitle = curItems.firstOrNull()?.first?.let { QuranRepository.cleanSurahTitle(it.name) } ?: "الفاتحة"
         val curJuz = curItems.firstOrNull()?.second?.j ?: 1
 
@@ -101,13 +105,15 @@ fun Mushaf3dMobileScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
                         "$curSurahTitle • ص ${toArabicDigits(curPageNum)} / ٦٠٤",
                         fontFamily = fonts.cairo,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text("الجزء ${toArabicDigits(curJuz)}", fontFamily = fonts.cairo, fontSize = 10.5.sp, color = palette.gold)
                 }
@@ -120,7 +126,7 @@ fun Mushaf3dMobileScreen(
                         val next = (curJuz + 1).coerceAtMost(30)
                         scope.launch { pagerState.animateScrollToPage((quranRepo.firstPageForJuz(next) - 1).coerceIn(0, 603)) }
                     })
-                    GlassChipPill(modeLabel as String, true, onClick = onCycleLightMode)
+                    GlassChipPill(modeLabel, true, onClick = onCycleLightMode)
                 }
             }
         }
@@ -133,7 +139,7 @@ fun Mushaf3dMobileScreen(
             modifier = Modifier.fillMaxWidth().weight(1f),
         ) { pageIdx ->
             val pageNumber = pageIdx + 1
-            val items = remember(pageNumber) { quranRepo.ayahsOnPage(pageNumber) }
+            val items = remember(pageNumber, surahCount) { quranRepo.ayahsOnPage(pageNumber) }
             val pageOffset = (pagerState.currentPage - pageIdx) + pagerState.currentPageOffsetFraction
             val bookmarkRibbon = items.firstNotNullOfOrNull { (s, a, _) ->
                 prefs.coloredBookmarks["${s.n}:${a.n}"]?.let { bookmarkColorCompose(it) }
@@ -152,18 +158,18 @@ fun Mushaf3dMobileScreen(
                         alpha = 1f - (pageOffset.absoluteValue.coerceIn(0f, 1f) * 0.18f)
                     }
                     .clip(RoundedCornerShape(18.dp))
-                    .background(leather as Color)
+                    .background(leather)
                     .padding(8.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(paperBg as Color)
+                        .background(paperBg)
                         .padding(6.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(innerBg as Color)
-                        .border(BorderStroke(1.3.dp, gold as Color), RoundedCornerShape(10.dp))
+                        .background(innerBg)
+                        .border(BorderStroke(1.3.dp, gold), RoundedCornerShape(10.dp))
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
                     if (bookmarkRibbon != null) {
@@ -182,7 +188,10 @@ fun Mushaf3dMobileScreen(
                     ) {
                         val headerSurah = items.firstOrNull()?.first?.let { QuranRepository.cleanSurahTitle(it.name) }.orEmpty()
                         val headerJuz = items.firstOrNull()?.second?.j ?: 1
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(end = if (bookmarkRibbon != null) 16.dp else 0.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                             Text(headerSurah, color = gold, fontFamily = fonts.cairo, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                             Text("الجزء ${toArabicDigits(headerJuz)}", color = gold, fontFamily = fonts.cairo, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                         }
@@ -190,27 +199,41 @@ fun Mushaf3dMobileScreen(
                         Box(Modifier.fillMaxWidth().height(1.dp).background(gold.copy(alpha = 0.4f)))
                         Spacer(Modifier.height(10.dp))
 
-                        val bodyText = remember(pageNumber) {
+                        val bodyText = remember(pageNumber, surahCount) {
                             buildString {
                                 items.forEachIndexed { idx, (s, a, isStart) ->
-                                    if (isStart && idx > 0) append("\n﴿ ${s.name} ﴾\n")
+                                    if (isStart && idx > 0) {
+                                        append("\n﴿ ${s.name} ﴾\n")
+                                        if (s.n != 1 && s.n != 9) append("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\n")
+                                    }
                                     append(QuranRepository.formatAyahText(s.n, a))
                                     append(" ﴿${toArabicDigits(a.n)}﴾ ")
                                 }
                             }
                         }
-                        if (items.firstOrNull()?.third == true) {
+                        val firstItem = items.firstOrNull()
+                        if (firstItem != null && firstItem.third) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 8.dp)
+                                    .padding(bottom = 6.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(gold.copy(alpha = 0.16f))
                                     .border(BorderStroke(1.dp, gold), RoundedCornerShape(8.dp))
                                     .padding(vertical = 4.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(items.first().first.name, color = ink as Color, fontFamily = fonts.amiriQuran, fontSize = 18.sp)
+                                Text(firstItem.first.name, color = ink, fontFamily = fonts.amiriQuran, fontSize = 18.sp)
+                            }
+                            if (firstItem.first.n != 1 && firstItem.first.n != 9) {
+                                Text(
+                                    "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+                                    color = gold,
+                                    fontFamily = fonts.amiriQuran,
+                                    fontSize = 17.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                )
                             }
                         }
                         Text(
@@ -218,9 +241,9 @@ fun Mushaf3dMobileScreen(
                             fontFamily = fonts.amiriQuran,
                             fontSize = (20f * prefs.fontScale.coerceIn(0.85f, 1.25f)).sp,
                             lineHeight = (38f * prefs.fontScale.coerceIn(0.85f, 1.25f)).sp,
-                            color = ink as Color,
+                            color = ink,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(toArabicDigits(pageNumber), color = gold, fontFamily = fonts.cairo, fontWeight = FontWeight.Bold, fontSize = 12.sp)

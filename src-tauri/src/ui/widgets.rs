@@ -241,7 +241,7 @@ impl<'a> DrawCtx<'a> {
         w: f32,
         state: &crate::ui::state_ui::AppUiState,
         show_hover_preview: bool,
-        preview_above: bool,
+        preview_offset_y: Option<f32>,
     ) {
         if self.pass_lenses_only {
             return;
@@ -331,17 +331,18 @@ impl<'a> DrawCtx<'a> {
                 };
                 let pw = (label.chars().count() as f32 * 6.8 + 20.0).clamp(54.0, 140.0);
                 let px = (x + w * preview_n - pw * 0.5).clamp(x, (x + w - pw).max(x));
-                let py = if preview_above { (y - 24.0).max(4.0) } else { y + 18.0 };
-                self.gpu.fill_rounded(px, py, pw, 21.0, 10.5, [0.04, 0.08, 0.14, 0.95]);
-                self.gpu.stroke_rounded(px, py, pw, 21.0, 10.5, 0.9, self.theme.accent);
+                let py = (y + preview_offset_y.unwrap_or(18.0)).max(4.0);
+                let ph = 19.0;
+                self.gpu.fill_rounded(px, py, pw, ph, ph * 0.5, [0.04, 0.08, 0.14, 0.96]);
+                self.gpu.stroke_rounded(px, py, pw, ph, ph * 0.5, 0.9, self.theme.accent);
                 self.gpu.draw_text(
                     &label,
                     px + 4.0,
                     py,
                     pw - 8.0,
-                    21.0,
+                    ph,
                     FontRole::CairoSemiBold,
-                    11.0,
+                    10.6,
                     self.theme.text_primary,
                     HAlign::Center,
                     VAlign::Center,

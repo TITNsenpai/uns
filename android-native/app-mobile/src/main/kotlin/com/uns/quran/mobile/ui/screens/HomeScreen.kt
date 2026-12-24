@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -32,6 +35,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +64,7 @@ import com.uns.core.updater.ReleaseUpdate
 import com.uns.quran.mobile.ui.components.GlassChipPill
 import com.uns.quran.mobile.ui.components.ReciterAvatar
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(
@@ -77,19 +86,28 @@ fun HomeScreen(
 ) {
     val palette = LocalUnsPalette.current
     val fonts = LocalUnsFonts.current
-    val prayer = PrayerCalculator.computeNow(prefs.prayerCity)
+    var nowTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            nowTick = System.currentTimeMillis()
+        }
+    }
+    val prayer = remember(prefs.prayerCity, nowTick) { PrayerCalculator.computeNow(prefs.prayerCity) }
     val nextPrayer = prayer.items[prayer.nextIndex]
-    val featured = reciters.distinctBy { it.name }.take(18)
+    val featured = remember(reciters) { reciters.distinctBy { it.name }.take(18) }
 
     val today = todayEpochDay()
     val readToday = if (prefs.dailyAyahsDate == today) prefs.dailyAyahsReadToday else 0
+    val effectiveStreak = if (prefs.dailyStreakLastDay >= today - 1) prefs.dailyStreakCount else 0
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(top = 12.dp, bottom = 166.dp),
+            .padding(top = 12.dp, bottom = 166.dp + navBottom),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Top Floating Glass Capsule
@@ -107,7 +125,7 @@ fun HomeScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable(onClick = onOpenReciters),
+                    modifier = Modifier.weight(1f).clickable(onClick = onOpenReciters),
                 ) {
                     ReciterAvatar(currentReciter, size = 32.dp)
                     Spacer(Modifier.width(8.dp))
@@ -121,6 +139,7 @@ fun HomeScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                Spacer(Modifier.width(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "${nextPrayer.label} • ${PrayerCalculator.formatCountdownAr(prayer.remainingMins)}",
@@ -128,6 +147,7 @@ fun HomeScreen(
                         fontFamily = fonts.cairo,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.5.sp,
+                        maxLines = 1,
                         modifier = Modifier.clickable(onClick = onOpenPrayer).padding(horizontal = 6.dp),
                     )
                     IconButton(onClick = onOpenReciters, modifier = Modifier.size(30.dp)) {
@@ -153,6 +173,8 @@ fun HomeScreen(
                     fontFamily = fonts.cairo,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
                 )
             }
@@ -227,6 +249,8 @@ fun HomeScreen(
                     lineHeight = 34.sp,
                     color = palette.textPrimary,
                     textAlign = TextAlign.Center,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
@@ -384,7 +408,7 @@ fun HomeScreen(
                     Column(Modifier.weight(1f)) {
                         Text("الورد والأذكار اليومية", fontFamily = fonts.cairo, fontSize = 11.sp, color = palette.gold)
                         Text(
-                            "الاستمرارية: ${toArabicDigits(prefs.dailyStreakCount)} يوم • ${toArabicDigits(readToday)} من ${toArabicDigits(prefs.dailyWirdGoalAyahs)} آية",
+                            "الاستمرارية: ${toArabicDigits(effectiveStreak)} يوم • ${toArabicDigits(readToday)} من ${toArabicDigits(prefs.dailyWirdGoalAyahs)} آية",
                             fontFamily = fonts.cairo,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,

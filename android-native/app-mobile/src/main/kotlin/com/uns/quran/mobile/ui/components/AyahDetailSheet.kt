@@ -15,18 +15,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -67,20 +74,26 @@ fun AyahDetailSheet(
 
     var tafsir by remember(surah.n, ayah.n) { mutableStateOf<String?>(null) }
     var failed by remember(surah.n, ayah.n) { mutableStateOf(false) }
+    var retryTick by remember(surah.n, ayah.n) { mutableIntStateOf(0) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    LaunchedEffect(surah.n, ayah.n) {
+    LaunchedEffect(surah.n, ayah.n, retryTick) {
+        failed = false
         val loaded = tafsirRepo.getAyahTafsir(surah.n, ayah.n)
         if (loaded != null) tafsir = loaded else failed = true
     }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = Color(0xFF0A1220),
         contentColor = palette.textPrimary,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
         ) {
@@ -118,12 +131,21 @@ fun AyahDetailSheet(
                     lineHeight = 23.sp,
                     color = palette.textPrimary,
                 )
-                failed -> Text(
-                    text = "تعذر تحميل التفسير — تحقق من الاتصال بالإنترنت.",
-                    fontFamily = fonts.cairo,
-                    fontSize = 12.5.sp,
-                    color = palette.textSecondary,
-                )
+                failed -> Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "تعذر تحميل التفسير — تحقق من الاتصال بالإنترنت.",
+                        fontFamily = fonts.cairo,
+                        fontSize = 12.5.sp,
+                        color = palette.textSecondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    GlassChipPill("إعادة المحاولة", false, onClick = { retryTick++ })
+                }
                 else -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(color = palette.accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
@@ -135,20 +157,28 @@ fun AyahDetailSheet(
             // Colored bookmark swatches
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("علامة ملوّنة:", fontFamily = fonts.cairo, fontSize = 12.sp, color = palette.textSecondary)
-                listOf("gold", "emerald", "sapphire", "crimson").forEach { key ->
+                listOf("gold" to "ذهبي", "emerald" to "زمردي", "sapphire" to "سماوي", "crimson" to "ياقوتي").forEach { (key, lbl) ->
                     val col = bookmarkColorCompose(key)
                     val active = currentBookmarkColor == key
                     Box(
                         modifier = Modifier
-                            .size(if (active) 30.dp else 26.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(col)
-                            .border(
-                                BorderStroke(if (active) 2.5.dp else 1.dp, if (active) Color.White else Color.Transparent),
-                                CircleShape,
-                            )
+                            .semantics { contentDescription = "علامة $lbl" }
                             .clickable { onSetBookmarkColor(if (active) null else key) },
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(if (active) 30.dp else 26.dp)
+                                .clip(CircleShape)
+                                .background(col)
+                                .border(
+                                    BorderStroke(if (active) 2.5.dp else 0.dp, if (active) Color.White else Color.Transparent),
+                                    CircleShape,
+                                ),
+                        )
+                    }
                 }
                 if (currentBookmarkColor != null) {
                     GlassChipPill("إزالة", false, onClick = { onSetBookmarkColor(null) })

@@ -78,12 +78,12 @@ class QuranRepository(private val context: Context) {
     }
 
     companion object {
-        private const val BISMILLAH_PREFIX = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ "
+        private val BISMILLAH_REGEX = Regex("^ب\\u0651?ِسْمِ ٱلل\\u0651?َهِ ٱلر\\u0651?َحْمَٰنِ ٱلر\\u0651?َحِيمِ\\s+")
 
         fun formatAyahText(surahNumber: Int, ayah: Ayah): String {
             var text = ayah.t.trimStart('\uFEFF')
-            if (surahNumber != 1 && surahNumber != 9 && ayah.n == 1 && text.startsWith(BISMILLAH_PREFIX)) {
-                text = text.removePrefix(BISMILLAH_PREFIX)
+            if (surahNumber != 1 && surahNumber != 9 && ayah.n == 1) {
+                text = text.replaceFirst(BISMILLAH_REGEX, "")
             }
             return text
         }
@@ -109,6 +109,7 @@ class QuranRepository(private val context: Context) {
                     'ة' -> 'ه'
                     'ى', 'ئ' -> 'ي'
                     'ؤ' -> 'و'
+                    in '٠'..'٩' -> ('0' + (ch - '٠'))
                     else -> ch
                 }
                 if (mapped.isWhitespace()) {

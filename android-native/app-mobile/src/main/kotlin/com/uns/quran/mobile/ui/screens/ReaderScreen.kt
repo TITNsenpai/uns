@@ -10,15 +10,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,7 +37,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uns.core.data.Ayah
@@ -72,6 +82,21 @@ fun ReaderScreen(
     val fonts = LocalUnsFonts.current
     var pickerOpen by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    LaunchedEffect(surah?.n) {
+        listState.scrollToItem(0)
+    }
+    LaunchedEffect(activeAyah, surah?.n) {
+        if (activeAyah != null && surah != null) {
+            val idx = surah.ayahs.indexOfFirst { it.n == activeAyah }
+            if (idx >= 0) {
+                val offset = if (surah.n != 1 && surah.n != 9) 1 else 0
+                listState.animateScrollToItem(idx + offset)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -91,21 +116,26 @@ fun ReaderScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(modifier = Modifier.clickable { pickerOpen = true }) {
+                Column(modifier = Modifier.weight(1f).clickable { pickerOpen = true }) {
                     Text(
                         "${QuranRepository.cleanSurahTitle(surah.name)} ▾",
                         fontFamily = fonts.cairo,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.5.sp,
                         color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         "${QuranRepository.revelationLabel(surah.revType)} • ${toArabicDigits(surah.ayahs.size)} آية",
                         fontFamily = fonts.cairo,
                         fontSize = 11.sp,
                         color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+                Spacer(Modifier.width(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     GlassChipPill("أ-", false, onClick = { onFontScaleChange((prefs.fontScale - 0.1f).coerceAtLeast(0.75f)) })
                     GlassChipPill("أ+", false, onClick = { onFontScaleChange((prefs.fontScale + 0.1f).coerceAtMost(1.6f)) })
@@ -123,8 +153,9 @@ fun ReaderScreen(
         Spacer(Modifier.height(10.dp))
 
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-            contentPadding = PaddingValues(bottom = 172.dp),
+            contentPadding = PaddingValues(bottom = 172.dp + navBottom),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (surah.n != 1 && surah.n != 9) {
@@ -186,12 +217,14 @@ fun ReaderScreen(
     }
 
     if (pickerOpen) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { pickerOpen = false },
+            sheetState = sheetState,
             containerColor = Color(0xFF0A1220),
             contentColor = palette.textPrimary,
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
                 Text("اختر السورة (${toArabicDigits(surahs.size)})", fontFamily = fonts.cairo, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = palette.textPrimary)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -207,7 +240,7 @@ fun ReaderScreen(
                     normQ.isEmpty() || QuranRepository.normalizeArabic(it.name).contains(normQ) || it.n.toString() == normQ
                 }
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().height(380.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(bottom = 24.dp),
                 ) {

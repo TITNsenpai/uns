@@ -18,6 +18,17 @@ use crate::ui::state_ui::{ActiveModal, AppUiState, AppView, HitZone};
 use crate::ui::theme::palette_for;
 use crate::ui::widgets::DrawCtx;
 
+pub fn update_banner_offset(state: &AppUiState) -> f32 {
+    if state.active_modal != ActiveModal::None {
+        return 0.0;
+    }
+    let Some(ref upd) = state.available_update else {
+        return 0.0;
+    };
+    let dismissed = state.persisted.dismissed_update_version.as_deref() == Some(upd.version.as_str());
+    if dismissed { 0.0 } else { 34.0 }
+}
+
 pub fn sync_kind_badge(kind: crate::audio::sync::SyncKind) -> Option<&'static str> {
     match kind {
         crate::audio::sync::SyncKind::Word => Some("تزامن كلمة بكلمة"),
@@ -117,8 +128,8 @@ pub fn render_main_window(
 fn draw_all_layers(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
     let settings_open = state.active_modal == ActiveModal::Settings;
     let blocking_modal = state.active_modal != ActiveModal::None && !settings_open;
-    // When sidebar drawer opens from the right, smoothly slide/shrink available stage width so nothing ever overlaps it
-    let stage_w = (w - state.sidebar_anim.value * 356.0).max(460.0).min(w);
+    // When sidebar drawer opens from the right (w - 82 - 330 = w - 412), shrink stage width to prevent any overlap
+    let stage_w = (w - state.sidebar_anim.value * 412.0).max(440.0).min(w);
 
     if !state.zen_mode && !blocking_modal {
         if settings_open {

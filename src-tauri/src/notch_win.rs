@@ -899,7 +899,7 @@ fn draw_notch_content(
                     ts_rtl,
                 );
                 if expanded_alpha > 0.45 {
-                    ctx.draw_seek_slider(HitId::NotchSeekSlider, px + 72.0, sy, pill_w - 144.0, state, true, true);
+                    ctx.draw_seek_slider(HitId::NotchSeekSlider, px + 72.0, sy, pill_w - 144.0, state, true, Some(-24.0));
                 }
                 ctx.gpu.draw_text(
                     &right_lbl,

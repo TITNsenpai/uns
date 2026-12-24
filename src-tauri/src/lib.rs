@@ -962,6 +962,9 @@ impl AppHost {
                 SmtcAction::Prev => self.step_surah(-1),
             }
         }
+        if self.hifz_recorder.poll_playback() {
+            self.state.hifz_playing_rec = false;
+        }
 
         // 3. Springs, Magnetic Proximity Physics, Async Thumbnails & Smooth Pointer Glide
         if let Some(enter_at) = self.state.notch_hover_enter_at {
@@ -1509,6 +1512,11 @@ impl AppHost {
                     crate::ui::state_ui::ScrollArea::Reader => self.state.reader_max_scroll,
                     crate::ui::state_ui::ScrollArea::Settings => self.state.settings_max_scroll,
                     crate::ui::state_ui::ScrollArea::Adhkar => self.state.adhkar_max_scroll,
+                    crate::ui::state_ui::ScrollArea::SurahPicker => self.state.surah_picker_max_scroll,
+                    crate::ui::state_ui::ScrollArea::Downloads => self.state.dl_max_scroll,
+                    crate::ui::state_ui::ScrollArea::ReciterStyles => self.state.reciter_styles_max_scroll,
+                    crate::ui::state_ui::ScrollArea::Tafsir => self.state.tafsir_max_scroll,
+                    crate::ui::state_ui::ScrollArea::Playlists => self.state.playlist_max_scroll,
                 };
                 if max_scroll > 0.0 {
                     let ratio = (sh / (sh + max_scroll)).clamp(0.12, 0.86);
@@ -1529,6 +1537,11 @@ impl AppHost {
                         }
                         crate::ui::state_ui::ScrollArea::Settings => self.state.settings_scroll_y = target,
                         crate::ui::state_ui::ScrollArea::Adhkar => self.state.adhkar_scroll_y = target,
+                        crate::ui::state_ui::ScrollArea::SurahPicker => self.state.surah_picker_scroll_y = target,
+                        crate::ui::state_ui::ScrollArea::Downloads => self.state.dl_scroll_y = target,
+                        crate::ui::state_ui::ScrollArea::ReciterStyles => self.state.reciter_styles_scroll_y = target,
+                        crate::ui::state_ui::ScrollArea::Tafsir => self.state.tafsir_scroll_y = target,
+                        crate::ui::state_ui::ScrollArea::Playlists => self.state.playlist_scroll_y = target,
                     }
                 }
             }
@@ -1787,6 +1800,7 @@ impl AppHost {
                 self.state.view = AppView::Reader;
             }
             HitId::ReaderAddToPlaylist => {
+                self.state.playlist_scroll_y = 0.0;
                 self.state.active_modal = ActiveModal::Playlist;
                 self.amb_sfx.play_sfx(SfxKind::Open, playing);
             }
@@ -1832,6 +1846,7 @@ impl AppHost {
                 {
                     self.state.tafsir_surah = self.state.reader_active_surah;
                     self.state.tafsir_ayah = ay;
+                    self.state.tafsir_scroll_y = 0.0;
                     self.state.active_modal = ActiveModal::Tafsir;
                     if !self.state.tafsir_cache.contains_key(&self.state.tafsir_surah) {
                         self.state.tafsir_failed_surahs.remove(&self.state.tafsir_surah);
@@ -1842,7 +1857,14 @@ impl AppHost {
             }
             HitId::TogglePopover(p) => {
                 self.state.active_popover = if self.state.active_popover == p { DockPopover::None } else { p };
+                if self.state.active_popover == DockPopover::ReciterStyles {
+                    self.state.reciter_styles_scroll_y = 0.0;
+                }
                 self.amb_sfx.play_sfx(if self.state.active_popover == DockPopover::None { SfxKind::Close } else { SfxKind::Open }, playing);
+            }
+            HitId::ClosePopover => {
+                self.state.active_popover = DockPopover::None;
+                self.amb_sfx.play_sfx(SfxKind::Close, playing);
             }
             HitId::DockVariantPick(rid) => {
                 self.select_reciter(&rid, true);
@@ -2754,18 +2776,23 @@ impl AppHost {
         let step = if delta > 0 { -54.0 } else { 54.0 };
         match self.state.active_modal {
             ActiveModal::Settings => {
-                let max_s = if self.state.settings_max_scroll > 1.0 { self.state.settings_max_scroll } else { 3200.0 };
-                self.state.settings_scroll_y = (self.state.settings_scroll_y + step).clamp(0.0, max_s);
+                self.state.settings_scroll_y = (self.state.settings_scroll_y + step).clamp(0.0, self.state.settings_max_scroll.max(0.0));
                 return;
             }
             ActiveModal::Reciters => {
-                let max_r = if self.state.reciters_max_scroll > 1.0 { self.state.reciters_max_scroll } else { 12000.0 };
-                self.state.reciters_scroll_y = (self.state.reciters_scroll_y + step).clamp(0.0, max_r);
+                self.state.reciters_scroll_y = (self.state.reciters_scroll_y + step).clamp(0.0, self.state.reciters_max_scroll.max(0.0));
                 return;
             }
             ActiveModal::HelpGuide => {
-                let max_h = if self.state.help_max_scroll > 1.0 { self.state.help_max_scroll } else { 1600.0 };
-                self.state.help_scroll_y = (self.state.help_scroll_y + step).clamp(0.0, max_h);
+                self.state.help_scroll_y = (self.state.help_scroll_y + step).clamp(0.0, self.state.help_max_scroll.max(0.0));
+                return;
+            }
+            ActiveModal::Tafsir => {
+                self.state.tafsir_scroll_y = (self.state.tafsir_scroll_y + step).clamp(0.0, self.state.tafsir_max_scroll.max(0.0));
+                return;
+            }
+            ActiveModal::Playlist => {
+                self.state.playlist_scroll_y = (self.state.playlist_scroll_y + step).clamp(0.0, self.state.playlist_max_scroll.max(0.0));
                 return;
             }
             _ => {}
@@ -2784,37 +2811,36 @@ impl AppHost {
                 return;
             }
             DockPopover::SurahPicker => {
-                let max_sp = if self.state.surah_picker_max_scroll > 1.0 { self.state.surah_picker_max_scroll } else { 4800.0 };
-                self.state.surah_picker_scroll_y = (self.state.surah_picker_scroll_y + step).clamp(0.0, max_sp);
+                self.state.surah_picker_scroll_y = (self.state.surah_picker_scroll_y + step).clamp(0.0, self.state.surah_picker_max_scroll.max(0.0));
                 return;
             }
             DockPopover::DownloadManager => {
-                let max_dl = if self.state.dl_max_scroll > 1.0 { self.state.dl_max_scroll } else { 4800.0 };
-                self.state.dl_scroll_y = (self.state.dl_scroll_y + step).clamp(0.0, max_dl);
+                self.state.dl_scroll_y = (self.state.dl_scroll_y + step).clamp(0.0, self.state.dl_max_scroll.max(0.0));
+                return;
+            }
+            DockPopover::ReciterStyles => {
+                self.state.reciter_styles_scroll_y = (self.state.reciter_styles_scroll_y + step).clamp(0.0, self.state.reciter_styles_max_scroll.max(0.0));
                 return;
             }
             _ => {}
         }
         let win_w_dip = self.main_target.width as f32 / self.main_target.dpr.max(0.5);
         if self.state.sidebar_open && self.state.pointer_dip[0] > (win_w_dip - 360.0) {
-            let max_sb = if self.state.sidebar_max_scroll > 1.0 { self.state.sidebar_max_scroll } else { 5600.0 };
-            self.state.sidebar_scroll_y = (self.state.sidebar_scroll_y + step).clamp(0.0, max_sb);
+            self.state.sidebar_scroll_y = (self.state.sidebar_scroll_y + step).clamp(0.0, self.state.sidebar_max_scroll.max(0.0));
             return;
         }
         match self.state.view {
             AppView::Reader => {
-                self.state.reader_scroll_y = (self.state.reader_scroll_y + step).clamp(0.0, self.state.reader_max_scroll.max(400.0));
+                self.state.reader_scroll_y = (self.state.reader_scroll_y + step).clamp(0.0, self.state.reader_max_scroll.max(0.0));
                 if self.state.is_playing {
                     self.state.reader_detached = true;
                 }
             }
             AppView::Khatma => {
-                let max_k = if self.state.khatma_max_scroll > 1.0 { self.state.khatma_max_scroll } else { 4200.0 };
-                self.state.khatma_scroll_y = (self.state.khatma_scroll_y + step).clamp(0.0, max_k);
+                self.state.khatma_scroll_y = (self.state.khatma_scroll_y + step).clamp(0.0, self.state.khatma_max_scroll.max(0.0));
             }
             AppView::Adhkar => {
-                let max_a = if self.state.adhkar_max_scroll > 1.0 { self.state.adhkar_max_scroll } else { 2200.0 };
-                self.state.adhkar_scroll_y = (self.state.adhkar_scroll_y + step).clamp(0.0, max_a);
+                self.state.adhkar_scroll_y = (self.state.adhkar_scroll_y + step).clamp(0.0, self.state.adhkar_max_scroll.max(0.0));
             }
             AppView::Home => {
                 if delta > 0 && self.state.coverflow_index + 1 < self.state.coverflow_list.len() {

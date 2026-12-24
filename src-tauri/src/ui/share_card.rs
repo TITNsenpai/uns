@@ -4,7 +4,7 @@
 use crate::data::quran::{clean_surah_title, QuranDataset};
 use crate::data::to_arabic_digits;
 use crate::gpu::renderer::GpuCore;
-use crate::gpu::typography::{FontRole, HAlign, VAlign};
+use crate::gpu::typography::{FontRole, HAlign, TypographyEngine, VAlign};
 use crate::ui::icons::{draw_icon_animated, IconKind};
 use crate::ui::state_ui::{AppUiState, HitId};
 use crate::ui::widgets::DrawCtx;
@@ -161,22 +161,23 @@ pub fn export_ayah_card_png(
         unsafe { gpu.d2d_rt.DrawTextLayout(Vector2 { X: 320.0, Y: 129.0 }, &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT); }
     }
 
-    // Dynamic font size so even long Ayahs fit cleanly inside the 1080x1080 sanctuary frame
-    let ch_len = verse_full.chars().count();
-    let v_fs = if ch_len > 360 {
-        30.0
-    } else if ch_len > 220 {
-        38.0
-    } else if ch_len > 120 {
-        46.0
-    } else {
-        56.0
-    };
-    if let (Some(l), Some(b)) = (
-        gpu.typo.create_layout(&verse_full, FontRole::AmiriQuran, v_fs, HAlign::Center, VAlign::Center, true, true, 820.0, 610.0),
-        gpu.brush(ink),
-    ) {
-        unsafe { gpu.d2d_rt.DrawTextLayout(Vector2 { X: 130.0, Y: 225.0 }, &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT); }
+    // Dynamic font size measured via DirectWrite so even Ayat Al-Kursi (2:255) fits inside the 1080x1080 frame
+    let mut v_fs = 56.0f32;
+    let mut v_layout = None;
+    let mut v_mh = 120.0f32;
+    for _ in 0..12 {
+        if let Some(l) = gpu.typo.create_layout(&verse_full, FontRole::AmiriQuran, v_fs, HAlign::Center, VAlign::Top, true, true, 820.0, 2000.0) {
+            v_mh = TypographyEngine::measure_layout(&l).1;
+            v_layout = Some(l);
+            if v_mh <= 590.0 || v_fs <= 20.0 {
+                break;
+            }
+        }
+        v_fs = (v_fs * 0.90).max(20.0);
+    }
+    if let (Some(l), Some(b)) = (v_layout, gpu.brush(ink)) {
+        let vy = 225.0 + ((610.0 - v_mh) * 0.5).max(0.0);
+        unsafe { gpu.d2d_rt.DrawTextLayout(Vector2 { X: 130.0, Y: vy }, &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT); }
     }
 
     // Footer emblem text
@@ -287,21 +288,31 @@ pub fn draw_share_card_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, 
         to_arabic_digits(&state.tafsir_ayah.to_string())
     );
     ctx.gpu.draw_text(&ref_str, px + 24.0, py + 26.0, preview_sz - 48.0, 22.0, FontRole::CairoBold, 11.2, gold, HAlign::Center, VAlign::Center, false, true);
-    ctx.gpu.push_clip(px + 26.0, py + 54.0, preview_sz - 52.0, preview_sz - 102.0);
-    ctx.gpu.draw_text(
-        &format!("{ayah_txt} ﴿{}﴾", to_arabic_digits(&state.tafsir_ayah.to_string())),
-        px + 26.0,
-        py + 56.0,
-        preview_sz - 52.0,
-        preview_sz - 104.0,
-        FontRole::AmiriQuran,
-        15.5,
-        ink,
-        HAlign::Center,
-        VAlign::Center,
-        true,
-        true,
-    );
+    let full_preview = format!("{ayah_txt} ﴿{}﴾", to_arabic_digits(&state.tafsir_ayah.to_string()));
+    let pv_w = (preview_sz - 52.0).max(120.0);
+    let pv_h = (preview_sz - 108.0).max(80.0);
+    let mut pv_fs = 16.0f32;
+    let mut pv_layout = None;
+    let mut pv_mh = 40.0f32;
+    for _ in 0..8 {
+        if let Some(l) = ctx.gpu.typo.create_layout(&full_preview, FontRole::AmiriQuran, pv_fs, HAlign::Center, VAlign::Top, true, true, pv_w, 1200.0) {
+            pv_mh = TypographyEngine::measure_layout(&l).1;
+            pv_layout = Some(l);
+            if pv_mh <= pv_h || pv_fs <= 9.0 {
+                break;
+            }
+        }
+        pv_fs = (pv_fs * 0.90).max(9.0);
+    }
+    ctx.gpu.push_clip(px + 26.0, py + 54.0, pv_w, preview_sz - 102.0);
+    if let (Some(l), Some(b)) = (&pv_layout, ctx.gpu.brush(ink)) {
+        let pvy = py + 56.0 + ((pv_h - pv_mh) * 0.5).max(0.0);
+        unsafe {
+            ctx.gpu.d2d_rt.DrawTextLayout(Vector2 { X: px + 26.0, Y: pvy }, l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+        }
+    } else {
+        ctx.gpu.draw_text(&full_preview, px + 26.0, py + 56.0, pv_w, preview_sz - 104.0, FontRole::AmiriQuran, pv_fs, ink, HAlign::Center, VAlign::Center, true, true);
+    }
     ctx.gpu.pop_clip();
     ctx.gpu.draw_text("أُنس | Uns — مجاني بلا إعلانات", px + 24.0, py + preview_sz - 38.0, preview_sz - 48.0, 18.0, FontRole::CairoSemiBold, 9.2, [ink[0], ink[1], ink[2], 0.62], HAlign::Center, VAlign::Center, false, true);
 

@@ -32,23 +32,35 @@ class MainActivity : ComponentActivity() {
         val app = application as UnsTvApp
         when (keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                app.playback.togglePlayPause()
+                app.playLastOrToggle()
                 return true
             }
             KeyEvent.KEYCODE_MEDIA_PLAY -> {
-                if (!app.playback.state.value.isPlaying) app.playback.togglePlayPause()
+                if (!app.playback.state.value.isPlaying) app.playLastOrToggle()
                 return true
             }
             KeyEvent.KEYCODE_MEDIA_PAUSE -> {
                 app.playback.pause()
                 return true
             }
+            KeyEvent.KEYCODE_MEDIA_STOP -> {
+                app.playback.pause()
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                app.stepSurah(1)
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                app.stepSurah(-1)
+                return true
+            }
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-                app.playback.seekBy(10_000L)
+                if (!app.playback.state.value.isRadio) app.playback.seekBy(10_000L)
                 return true
             }
             KeyEvent.KEYCODE_MEDIA_REWIND -> {
-                app.playback.seekBy(-10_000L)
+                if (!app.playback.state.value.isRadio) app.playback.seekBy(-10_000L)
                 return true
             }
         }

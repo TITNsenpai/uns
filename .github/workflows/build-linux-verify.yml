@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - 'linux/**'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'src-tauri/src/catalog.rs'
       - '.github/workflows/build-linux-verify.yml'
 
@@ -34,6 +37,12 @@ jobs:
             libwebkit2gtk-4.1-dev \
             libappindicator3-dev \
             librsvg2-dev \
+            libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev \
+            gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good \
+            gstreamer1.0-libav \
+            gstreamer1.0-gl \
             patchelf \
             xdg-utils \
             curl \
@@ -42,9 +51,6 @@ jobs:
 
       - name: Install npm dependencies
         run: npm ci
-
-      - name: Prepare isolated Linux frontend dist
-        run: node linux/prepare_dist.mjs
 
       - name: Run Linux Rust unit tests (incl. shared catalog tests)
         run: cargo test --manifest-path linux/src-tauri/Cargo.toml

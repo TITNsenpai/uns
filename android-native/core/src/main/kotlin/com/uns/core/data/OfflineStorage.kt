@@ -5,15 +5,21 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
 
 data class DownloadTaskState(
     val key: String,
@@ -31,7 +37,7 @@ class OfflineStorage(private val context: Context, private val scope: CoroutineS
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    private val jobs = HashMap<String, Job>()
+    private val jobs = ConcurrentHashMap<String, Job>()
 
     private val _active = MutableStateFlow<Map<String, DownloadTaskState>>(emptyMap())
     val active: StateFlow<Map<String, DownloadTaskState>> = _active.asStateFlow()
@@ -44,7 +50,7 @@ class OfflineStorage(private val context: Context, private val scope: CoroutineS
     private fun sanitize(id: String): String = id.replace(Regex("[^a-zA-Z0-9_-]"), "")
 
     fun localSurahFile(reciterId: String, surah: Int): File =
-        File(File(rootDir(), sanitize(reciterId)), "%03d.mp3".format(surah.coerceIn(1, 114)))
+        File(File(rootDir(), sanitize(reciterId)), String.format(Locale.US, "%03d.mp3", surah.coerceIn(1, 114)))
 
     fun isCached(reciterId: String, surah: Int): Boolean {
         val f = localSurahFile(reciterId, surah)
@@ -70,20 +76,29 @@ class OfflineStorage(private val context: Context, private val scope: CoroutineS
     }
 
     fun deleteReciterCache(reciterId: String) {
+        val prefix = "${reciterId}:"
+        jobs.keys.filter { it.startsWith(prefix) }.forEach { k ->
+            jobs.remove(k)?.cancel()
+            _active.update { it - k }
+        }
         File(rootDir(), sanitize(reciterId)).deleteRecursively()
-        _cachedRevision.value++
+        _cachedRevision.update { it + 1 }
     }
 
     fun clearAll() {
+        jobs.keys.toList().forEach { k ->
+            jobs.remove(k)?.cancel()
+        }
+        _active.value = emptyMap()
         rootDir().deleteRecursively()
         rootDir().mkdirs()
-        _cachedRevision.value++
+        _cachedRevision.update { it + 1 }
     }
 
     fun cancel(reciterId: String, surah: Int) {
         val key = "${reciterId}:$surah"
         jobs.remove(key)?.cancel()
-        _active.value = _active.value - key
+        _active.update { it - key }
     }
 
     fun downloadSurah(reciter: Reciter, surah: Int) {
@@ -98,53 +113,69 @@ class OfflineStorage(private val context: Context, private val scope: CoroutineS
             val part = File(target.parentFile, "${target.name}.part")
             var succeeded = false
 
-            for (url in urls) {
-                try {
-                    _active.value = _active.value + (key to DownloadTaskState(key, reciter.id, surah, 0f, 0L, 0L, "downloading"))
-                    val req = Request.Builder().url(url).build()
-                    http.newCall(req).execute().use { resp ->
-                        if (!resp.isSuccessful) return@use
-                        val body = resp.body ?: return@use
-                        val total = body.contentLength().coerceAtLeast(0L)
-                        var copied = 0L
-                        body.byteStream().use { input ->
-                            FileOutputStream(part).use { out ->
-                                val buf = ByteArray(16 * 1024)
-                                var lastEmit = 0L
-                                while (true) {
-                                    val n = input.read(buf)
-                                    if (n < 0) break
-                                    out.write(buf, 0, n)
-                                    copied += n
-                                    val now = System.currentTimeMillis()
-                                    if (now - lastEmit > 180L) {
-                                        lastEmit = now
-                                        val pct = if (total > 0L) (copied.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
-                                        _active.value = _active.value + (key to DownloadTaskState(key, reciter.id, surah, pct, copied, total, "downloading"))
+            try {
+                for (url in urls) {
+                    coroutineContext.ensureActive()
+                    var call: okhttp3.Call? = null
+                    val handle = coroutineContext.job.invokeOnCompletion {
+                        if (it != null) runCatching { call?.cancel() }
+                    }
+                    try {
+                        _active.update { it + (key to DownloadTaskState(key, reciter.id, surah, 0f, 0L, 0L, "downloading")) }
+                        val req = Request.Builder().url(url).build()
+                        val c = http.newCall(req)
+                        call = c
+                        c.execute().use { resp ->
+                            if (!resp.isSuccessful) return@use
+                            val body = resp.body ?: return@use
+                            val total = body.contentLength().coerceAtLeast(0L)
+                            var copied = 0L
+                            body.byteStream().use { input ->
+                                FileOutputStream(part).use { out ->
+                                    val buf = ByteArray(16 * 1024)
+                                    var lastEmit = 0L
+                                    while (true) {
+                                        coroutineContext.ensureActive()
+                                        val n = input.read(buf)
+                                        if (n < 0) break
+                                        out.write(buf, 0, n)
+                                        copied += n
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastEmit > 180L) {
+                                            lastEmit = now
+                                            val pct = if (total > 0L) (copied.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+                                            _active.update { it + (key to DownloadTaskState(key, reciter.id, surah, pct, copied, total, "downloading")) }
+                                        }
                                     }
                                 }
                             }
+                            if (copied > 1024L) {
+                                if (target.exists()) target.delete()
+                                if (part.renameTo(target)) {
+                                    succeeded = true
+                                    _cachedRevision.update { it + 1 }
+                                    _active.update { it - key }
+                                }
+                            }
                         }
-                        if (copied > 1024L && part.renameTo(target)) {
-                            succeeded = true
-                            _cachedRevision.value++
-                            _active.value = _active.value - key
-                        }
+                        if (succeeded) break
+                    } catch (ce: CancellationException) {
+                        part.delete()
+                        _active.update { it - key }
+                        throw ce
+                    } catch (_: Exception) {
+                        part.delete()
+                    } finally {
+                        handle.dispose()
                     }
-                    if (succeeded) break
-                } catch (ce: CancellationException) {
-                    part.delete()
-                    _active.value = _active.value - key
-                    throw ce
-                } catch (_: Exception) {
-                    part.delete()
                 }
+                if (!succeeded) {
+                    part.delete()
+                    _active.update { it + (key to DownloadTaskState(key, reciter.id, surah, 0f, 0L, 0L, "error")) }
+                }
+            } finally {
+                jobs.remove(key)
             }
-            if (!succeeded) {
-                part.delete()
-                _active.value = _active.value + (key to DownloadTaskState(key, reciter.id, surah, 0f, 0L, 0L, "error"))
-            }
-            jobs.remove(key)
         }
         jobs[key] = job
     }
