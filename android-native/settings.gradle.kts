@@ -18,3 +18,4 @@ rootProject.name = "UnsAndroidNative"
 include(":core")
 include(":app-mobile")
 include(":app-tablet")
+include(":app-tv")
