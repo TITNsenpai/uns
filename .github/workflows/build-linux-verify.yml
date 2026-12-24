@@ -1,0 +1,71 @@
+name: Build Linux Desktop (Tauri v2 Verification)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'linux/**'
+      - 'src-tauri/src/catalog.rs'
+      - '.github/workflows/build-linux-verify.yml'
+
+jobs:
+  build-linux:
+    name: Build Uns Linux (.AppImage & .deb)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux WebKit2GTK 4.1 & bundler dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils \
+            curl \
+            wget \
+            file
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Prepare isolated Linux frontend dist
+        run: node linux/prepare_dist.mjs
+
+      - name: Run Linux Rust unit tests (incl. shared catalog tests)
+        run: cargo test --manifest-path linux/src-tauri/Cargo.toml
+
+      - name: Build Tauri v2 Linux packages (.AppImage & .deb)
+        working-directory: linux
+        run: ../node_modules/.bin/tauri build --bundles deb,appimage
+
+      - name: Normalize Linux artifact names
+        run: |
+          mkdir -p dist-linux
+          cp linux/src-tauri/target/release/bundle/appimage/*.AppImage dist-linux/Uns-Linux-x86_64.AppImage
+          cp linux/src-tauri/target/release/bundle/deb/*.deb dist-linux/Uns-Linux-amd64.deb
+          ls -lh dist-linux/
+          sha256sum dist-linux/*
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Uns-Linux-Desktop-v2.5.0
+          path: |
+            dist-linux/Uns-Linux-x86_64.AppImage
+            dist-linux/Uns-Linux-amd64.deb
+          retention-days: 30

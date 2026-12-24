@@ -1,6 +1,6 @@
 [package]
 name = "uns-linux"
-version = "2.4.0"
+version = "2.5.0"
 description = "أُنس | Uns — Free, ad-free Quran companion for Linux Desktop (Tauri v2)"
 authors = ["Uns Contributors"]
 edition = "2024"
@@ -9,9 +9,11 @@ edition = "2024"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["protocol-asset"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util"] }
 
 [profile.release]
 codegen-units = 1
