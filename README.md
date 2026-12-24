@@ -48,6 +48,8 @@
   - **التلفاز (`com.uns.quran.tv`):** [Uns-Android-TV.apk](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Android-TV.apk) — Leanback 10-Foot UI بالريموت فقط.
 - **التحقق والدليل المصوّر:** [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/SHA256SUMS.txt) • صفحة الإصدار [`v2.4.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.4.0) • الدليل المصور [`docs/index.html`](docs/index.html) • دليل الاختبار [`docs/TESTING.md`](docs/TESTING.md).
 
+> **تطوير `v2.5.0` (مكتمل على فرع `main` — قيد الاختبار قبل النشر الرسمي):** أُعيد بناء تطبيقات Android الثلاثة (**Mobile / Tablet / TV**) بلغة **Kotlin + Jetpack Compose** الأصلية (`Haze` Liquid Glass + `Media3` + `androidx.tv.material3`، بحجم `~57 MB`)، وتفعيل **Rust backend كامل لـ Linux (`linux/src-tauri/`)** مع نفس المصادر الصوتية الأربعة (`catalog.rs`)، وإضافة الأذكار والورد اليومي (Streak)، بطاقات مشاركة الآيات `1080×1080 PNG`، العلامات الملوّنة، وإخفاء الكلمات التدريجي + التسجيل الصوتي للمقارنة في الحفظ على Windows PC. روابط التحميل أعلاه تشير إلى آخر إصدار منشور (`v2.4.0`) حتى اعتماد tag `v2.5.0`.
+
 ## معاينة المنصات والمصحف ثلاثي الأبعاد
 
 </div>
@@ -143,7 +145,9 @@ uns/
 ├── src/                  # الواجهة المشتركة (HTML/CSS/JS + 3D Mushaf + Android TV D-Pad)
 ├── src-tauri/            # نواة Rust لنظام Windows (Direct3D11/Direct2D + Audio + Sync + Island)
 ├── installer/            # المثبّت ومزيل التثبيت المستقل (uns-setup.exe)
-├── android/              # مشروع Android & Android TV الأصلي (MainActivity + WebView + Leanback)
+├── android-native/       # نسخ Android الأصلية (Kotlin Compose + Haze + Media3 + TV Material 3)
+├── linux/                # نسخة Linux المستقلة (Tauri v2 + Rust backend كامل + catalog.rs المشترك)
+├── android/              # مشروع Android WebView القديم (مرجع / متوافق مع v2.4.0)
 ├── docs/                 # بوابة التحميل والدليل المصوّر (docs/index.html) ولقطات الشاشة
 ├── assets/readme/        # كروت SVG المتحركة (Dark + Light)
 ├── repo-cards.json       # إعدادات توليد الكروت عبر repo-style-kit

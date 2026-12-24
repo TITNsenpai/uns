@@ -42,6 +42,8 @@ Free, open-source, **100% ad-free** Quran companion with an interactive **Liquid
   - **Android TV (`com.uns.quran.tv`):** [Uns-Android-TV.apk](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/Uns-Android-TV.apk) — 10-Foot Leanback UI, D-Pad only.
 - **Checksums, Visual Guide & Real-Device Testing:** [`SHA256SUMS.txt`](https://github.com/TITNsenpai/uns/releases/download/v2.4.0/SHA256SUMS.txt) • [Release `v2.4.0`](https://github.com/TITNsenpai/uns/releases/tag/v2.4.0) • [`docs/index.html`](docs/index.html) • [`docs/TESTING.md`](docs/TESTING.md).
 
+> **`v2.5.0` Development (complete on `main` — awaiting device testing before tagging):** All three Android apps (**Mobile / Tablet / TV**) have been rebuilt natively with **Kotlin + Jetpack Compose** (`Haze` Liquid Glass + `Media3` + `androidx.tv.material3`, `~57 MB`), **Linux Desktop (`linux/src-tauri/`)** now ships a full Tauri v2 Rust backend sharing the 4-platform audio mirror `catalog.rs`, and Windows PC adds Adhkar, Daily Streak/Wird goals, `1080×1080 PNG` Ayah Share Cards, Colored Bookmarks, and Hifz progressive word hiding + mic comparison. Download links above point to the latest published release (`v2.4.0`) until `v2.5.0` is tagged.
+
 ## Platform Preview
 
 <table>
@@ -131,7 +133,9 @@ uns/
 ├── src/                  # Shared UI (HTML/CSS/JS + 3D Mushaf + Android TV D-Pad)
 ├── src-tauri/            # Windows Rust core (Direct3D11/Direct2D + Audio + Sync + Island)
 ├── installer/            # Standalone Liquid Glass installer/uninstaller (uns-setup.exe)
-├── android/              # Android & Android TV native shell (MainActivity + WebView + Leanback)
+├── android-native/       # Native Android apps (Kotlin Compose + Haze + Media3 + TV Material 3)
+├── linux/                # Standalone Linux Desktop (Tauri v2 + full Rust backend + shared catalog.rs)
+├── android/              # Legacy Android WebView shell (v2.4.0 compatibility)
 ├── docs/                 # Download portal (docs/index.html) & real screenshots
 ├── assets/readme/        # Self-contained animated SVG cards (Dark + Light)
 ├── repo-cards.json       # Card generator config (repo-style-kit)
