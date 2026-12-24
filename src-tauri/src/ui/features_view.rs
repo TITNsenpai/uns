@@ -159,9 +159,10 @@ pub fn draw_khatma_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
     let schedule = state.current_khatma_schedule();
     let done_cnt = state.persisted.khatma.as_ref().map(|k| k.done_days.len()).unwrap_or(0);
     let meta = format!(
-        "تم إنجاز {} من {} يوم • {} صفحة لكل يوم",
+        "تم إنجاز {} من {} يوم • استمرارية {} ي • {} ص/يوم",
         to_arabic_digits(&done_cnt.to_string()),
         to_arabic_digits(&schedule.len().to_string()),
+        to_arabic_digits(&state.persisted.daily_streak_count.to_string()),
         to_arabic_digits(&(604 / schedule.len().max(1)).to_string())
     );
     ctx.gpu.draw_text(&meta, px + pad, py + 19.0, (pw - pad * 2.0 - 246.0).max(140.0), 24.0, FontRole::CairoRegular, 12.0, ctx.theme.text_secondary, HAlign::Left, VAlign::Center, false, true);
@@ -298,7 +299,7 @@ pub fn draw_hifz_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
         ctx.draw_pill(HitId::HifzStart, ax, act_y, ab_w, 30.0, "ابدأ جلسة الحفظ", false, true, 11.2, None);
     }
     ax -= ab_w + ab_gap;
-    ctx.draw_pill(HitId::HifzToggleHide, ax, act_y, ab_w, 30.0, if state.hifz.hide_text { "إظهار النص" } else { "إخفاء النص" }, state.hifz.hide_text, false, 11.0, None);
+    ctx.draw_pill(HitId::HifzToggleHide, ax, act_y, ab_w, 30.0, state.hifz.hide_mode.label_ar(), state.hifz.hide_mode != crate::audio::hifz::HifzHideMode::Off, false, 10.8, Some("تبديل: إظهار كامل ← تدريجي ← كامل"));
     ax -= ab_w + ab_gap;
     ctx.draw_pill(HitId::HifzMarkMemorized, ax, act_y, ab_w, 30.0, "حفظت المقطع", false, false, 11.0, None);
     ax -= ab_w + ab_gap;
@@ -332,19 +333,32 @@ pub fn draw_hifz_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
     ctx.gpu.draw_text(&status_line, px + pad + 128.0, st_y + 10.0, pw - pad * 2.0 - 256.0, 26.0, FontRole::CairoSemiBold, 12.5, ctx.theme.accent, HAlign::Center, VAlign::Center, false, true);
 
     let show_ayah_num = if state.hifz.active { state.hifz.current_ayah } else { state.hifz.from_ayah };
-    let preview = if state.hifz.hide_text {
-        "اختبار الحفظ نشط — استمع وردد من الذاكرة".to_string()
-    } else {
-        hs.ayahs
-            .iter()
-            .find(|a| a.n == show_ayah_num)
-            .map(|a| format!("{} ﴿{}﴾", QuranDataset::format_ayah_text(hs.n, a), to_arabic_digits(&a.n.to_string())))
-            .unwrap_or_else(|| "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ".into())
-    };
+    let raw_verse = hs
+        .ayahs
+        .iter()
+        .find(|a| a.n == show_ayah_num)
+        .map(|a| format!("{} ﴿{}﴾", QuranDataset::format_ayah_text(hs.n, a), to_arabic_digits(&a.n.to_string())))
+        .unwrap_or_else(|| "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ".into());
+    let preview = crate::audio::hifz::format_ayah_for_hifz(
+        &raw_verse,
+        state.hifz.hide_mode,
+        state.hifz.hide_ratio,
+    );
     let ay_fs = if st_h < 140.0 { 22.0 } else { 27.0 };
-    ctx.gpu.push_clip(px + pad + 12.0, st_y + 38.0, pw - pad * 2.0 - 24.0, (st_h - 46.0).max(40.0));
-    ctx.gpu.draw_text(&preview, px + pad + 20.0, st_y + 40.0, pw - pad * 2.0 - 40.0, (st_h - 52.0).max(40.0), FontRole::AmiriQuran, ay_fs, ctx.theme.text_primary, HAlign::Center, VAlign::Center, true, true);
+    ctx.gpu.push_clip(px + pad + 12.0, st_y + 38.0, pw - pad * 2.0 - 24.0, (st_h - 86.0).max(36.0));
+    ctx.gpu.draw_text(&preview, px + pad + 20.0, st_y + 40.0, pw - pad * 2.0 - 40.0, (st_h - 90.0).max(36.0), FontRole::AmiriQuran, ay_fs, ctx.theme.text_primary, HAlign::Center, VAlign::Center, true, true);
     ctx.gpu.pop_clip();
+
+    // Voice Recording & Progressive Ratio Footer inside Hifz Ayah Card
+    let ft_y = st_y + st_h - 40.0;
+    let rec_lbl = if state.hifz_recording { "إيقاف التسجيل ●" } else { "سجّل تلاوتك للمقارنة" };
+    ctx.draw_pill(HitId::HifzRecordToggle, px + pw - pad - 166.0, ft_y, 152.0, 28.0, rec_lbl, state.hifz_recording, state.hifz_recording, 10.6, Some("تسجيل WAV محلي للمقارنة مع القارئ"));
+    let play_lbl = if state.hifz_playing_rec { "إيقاف تسجيلي" } else { "استمع لتسجيلي" };
+    ctx.draw_pill(HitId::HifzPlayRecording, px + pw - pad - 294.0, ft_y, 118.0, 28.0, play_lbl, state.hifz_playing_rec, false, 10.6, Some("مقارنة تلاوتك بتلاوة الشيخ"));
+    if state.hifz.hide_mode == crate::audio::hifz::HifzHideMode::PartialWords {
+        let pct_lbl = format!("نسبة الإخفاء: {}٪", to_arabic_digits(&(state.hifz.hide_ratio * 100.0).round().to_string()));
+        ctx.draw_pill(HitId::HifzHideRatioCycle, px + pad + 14.0, ft_y, 128.0, 28.0, &pct_lbl, false, false, 10.4, Some("تبديل نسبة إخفاء الكلمات"));
+    }
 }
 
 pub fn draw_prayer_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32) {
@@ -614,14 +628,20 @@ pub fn draw_reciters_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
         ctx.gpu.draw_text(&r.name, cx + 38.0, cy + 10.0, col_w - 94.0, 22.0, FontRole::CairoBold, 13.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
         ctx.gpu.draw_text(&get_variant_short_label(r), cx + 38.0, cy + 34.0, col_w - 94.0, 18.0, FontRole::CairoRegular, 10.5, ctx.theme.text_secondary, HAlign::Right, VAlign::Center, false, true);
 
-        let badge = if r.quran_com_id.is_some() {
+        let base_badge = if r.quran_com_id.is_some() {
             "تزامن كلمة بكلمة"
         } else if r.timing_id.is_some() {
             "تتبع الآيات"
         } else {
             &r.riwaya
         };
-        ctx.gpu.draw_text(badge, cx + 38.0, cy + 54.0, col_w - 94.0, 18.0, FontRole::CairoSemiBold, 10.0, ctx.theme.gold, HAlign::Right, VAlign::Center, false, true);
+        let badge = match r.fallback_servers.len() {
+            0 => base_badge.to_string(),
+            1 => format!("{base_badge} • +مصدر احتياطي"),
+            2 => format!("{base_badge} • +مصدران احتياطيان"),
+            n => format!("{base_badge} • +{} مصادر", to_arabic_digits(&n.to_string())),
+        };
+        ctx.gpu.draw_text(&badge, cx + 38.0, cy + 54.0, col_w - 94.0, 18.0, FontRole::CairoSemiBold, 10.0, ctx.theme.gold, HAlign::Right, VAlign::Center, false, true);
 
         let fav = state.persisted.favorite_reciters.contains(&r.id);
         let fav_hit = HitId::ReciterFavToggle(r.id.clone());

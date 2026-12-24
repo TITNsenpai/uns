@@ -41,6 +41,7 @@ pub enum IconKind {
     Check,
     Book3d,
     Help,
+    Adhkar,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -583,6 +584,21 @@ pub fn draw_icon_animated(
             let pop = 1.0 + 0.08 * anim.hover + 0.12 * anim.impulse;
             gpu.stroke_circle(cx, cy, s * 0.84 * pop, sw, col);
             gpu.draw_text("؟", cx - s * 0.7, cy - s * 0.85, s * 1.4, s * 1.65, FontRole::CairoBold, (size * 0.66).max(10.0), col, HAlign::Center, VAlign::Center, false, true);
+        }
+        IconKind::Adhkar => {
+            // Distinct Prayer Beads (Tasbih) ring with hanging tassel — unmistakably Adhkar, never confused with Settings gear!
+            let ang = anim.hover * 0.25 + anim.impulse * 0.45 + if anim.active { anim.time * 0.35 } else { 0.0 };
+            let ring_r = s * 0.56;
+            let cy_ring = cy - s * 0.08;
+            for i in 0..8 {
+                let a = (i as f32) * std::f32::consts::FRAC_PI_4 + ang;
+                let bx = cx + ring_r * a.cos();
+                let by = cy_ring + ring_r * a.sin();
+                gpu.fill_circle(bx, by, (s * 0.14).max(1.2), col);
+            }
+            // Bottom imam bead & tassel tail
+            gpu.draw_line(cx, cy_ring + ring_r, cx, cy + s * 0.80, sw * 1.1, col);
+            gpu.fill_circle(cx, cy + s * 0.82, (s * 0.11).max(1.0), col);
         }
     }
 }

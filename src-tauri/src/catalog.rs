@@ -5,7 +5,10 @@ use std::path::Path;
 
 const MP3QURAN_RECITERS_API: &str = "https://www.mp3quran.net/api/v3/reciters?language=ar";
 const MP3QURAN_TIMING_READS_API: &str = "https://www.mp3quran.net/api/v3/ayat_timing/reads";
+const MP3QURAN_V4_RECITATIONS_API: &str = "https://api.mp3quran.net/v4/recitations";
 const QURANICAUDIO_QARIS_API: &str = "https://quranicaudio.com/api/qaris";
+const ISLAMIC_NETWORK_BY_SURAH_API: &str = "https://cdn.islamic.network/quran/info/by-surah/info.json";
+const ALQURAN_AUDIO_EDITIONS_API: &str = "https://api.alquran.cloud/v1/edition/format/audio";
 
 pub async fn fetch_json(url: &str) -> Result<Value, String> {
     let resp = reqwest::get(url).await.map_err(|e| e.to_string())?;
@@ -482,13 +485,143 @@ fn map_quranicaudio_metadata(
     None
 }
 
-/// Fetches and caches the unified 440+ reciter, reading-style, riwaya & historical-era catalog.
-pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
-    let legacy_v7 = cache_dir.join("reciters_catalog_v7.json");
-    if legacy_v7.exists() {
-        let _ = fs::remove_file(&legacy_v7);
+/// Parsed full-surah edition from Islamic Network CDN (`by-surah/info.json`).
+#[derive(Debug, Clone)]
+pub struct IslamicNetworkEdition {
+    pub edition: String,
+    pub server: String,
+    pub surahs: Vec<u16>,
+}
+
+/// Extracts all verified Arabic full-surah 128kbps editions and exact surah lists
+/// from `https://cdn.islamic.network/quran/info/by-surah/info.json`.
+pub fn parse_islamic_network_editions(info_json: &Value) -> Vec<IslamicNetworkEdition> {
+    let mut out = Vec::new();
+    let Some(root_arr) = info_json.as_array() else {
+        return out;
+    };
+    let Some(top_contents) = root_arr.first().and_then(|v| v["contents"].as_array()) else {
+        return out;
+    };
+    let Some(dir_128) = top_contents.iter().find(|e| {
+        e["type"].as_str() == Some("directory") && e["name"].as_str() == Some("128")
+    }) else {
+        return out;
+    };
+    for ed in dir_128["contents"].as_array().into_iter().flatten() {
+        if ed["type"].as_str() != Some("directory") {
+            continue;
+        }
+        let Some(name) = ed["name"].as_str().map(str::trim) else {
+            continue;
+        };
+        if !name.starts_with("ar.") || name.contains("translation") || name.contains("english") {
+            continue;
+        }
+        let mut surahs: Vec<u16> = ed["contents"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|f| f["type"].as_str() == Some("file"))
+            .filter_map(|f| f["name"].as_str())
+            .filter_map(|fname| fname.strip_suffix(".mp3"))
+            .filter_map(|num| num.parse::<u16>().ok())
+            .filter(|n| (1..=114).contains(n))
+            .collect();
+        surahs.sort_unstable();
+        surahs.dedup();
+        if surahs.len() >= 10 {
+            out.push(IslamicNetworkEdition {
+                edition: name.to_string(),
+                server: format!("https://cdn.islamic.network/quran/audio-surah/128/{name}/"),
+                surahs,
+            });
+        }
     }
-    let cache_path = cache_dir.join("reciters_catalog_v8.json");
+    out
+}
+
+/// Maps well-known Islamic Network edition slugs to normalized Arabic reciter name + style hint.
+fn map_islamic_network_reciter(edition: &str) -> Option<(&'static str, &'static str)> {
+    match edition {
+        "ar.alafasy" | "ar.misharyrashidalafasy" => Some(("مشاري العفاسي", "murattal")),
+        "ar.abdulbasitmurattal" => Some(("عبدالباسط عبدالصمد", "murattal")),
+        "ar.abdulbasitmujawwad" => Some(("عبدالباسط عبدالصمد", "mujawwad")),
+        "ar.muhammadsiddiqalminshawimujawwad" => Some(("محمد صديق المنشاوي", "mujawwad")),
+        "ar.mohamedtablawi" => Some(("محمد الطبلاوي", "murattal")),
+        "ar.saudalshuraim" => Some(("سعود الشريم", "murattal")),
+        "ar.nasseralqatami" => Some(("ناصر القطامي", "murattal")),
+        "ar.ahmedalajmi" => Some(("أحمد بن علي العجمي", "murattal")),
+        "ar.ahmadalnufais" => Some(("أحمد النفيس", "murattal")),
+        "ar.abdullahalmatrood" => Some(("عبدالله المطرود", "murattal")),
+        "ar.abdullahawadaljuhani" => Some(("عبدالله عواد الجهني", "murattal")),
+        "ar.abdullahbasfar" => Some(("عبدالله بصفر", "murattal")),
+        "ar.abdullahkhayat" => Some(("عبدالله خياط", "murattal")),
+        "ar.abdulmuhsinalqasim" => Some(("عبدالمحسن القاسم", "murattal")),
+        "ar.abdulbariaththubaity" => Some(("عبدالباري الثبيتي", "murattal")),
+        "ar.abdulwadoodhaneef" => Some(("عبدالودود حنيف", "murattal")),
+        "ar.adilkalbani" => Some(("عادل الكلباني", "murattal")),
+        "ar.abdurrasheedsufisoosi" => Some(("عبدالرشيد صوفي", "السوسي")),
+        "ar.abdurrasheedsufiaddoorianabiamr" => Some(("عبدالرشيد صوفي", "الدوري")),
+        "ar.abdurrasheedsufishubahanasim" => Some(("عبدالرشيد صوفي", "شعبة")),
+        "ar.abdurrasheedsufiabialhaarithanalkasaaee" => Some(("عبدالرشيد صوفي", "أبو الحارث")),
+        _ => None,
+    }
+}
+
+/// Extracts alternate `audio.base` server URLs keyed by normalized reciter name from mp3quran API v4.
+pub fn extract_mp3quran_v4_mirrors(v4_json: &Value) -> HashMap<String, Vec<String>> {
+    let mut map: HashMap<String, Vec<String>> = HashMap::new();
+    for item in v4_json["data"].as_array().into_iter().flatten() {
+        let Some(raw_name) = item["reciter"]["name"].as_str() else {
+            continue;
+        };
+        let norm = normalize_reciter_display_name(raw_name);
+        let Some(base) = item["audio"]["base"].as_str().map(str::trim) else {
+            continue;
+        };
+        if norm.is_empty() || !base.starts_with("https://") {
+            continue;
+        }
+        let with_slash = format!("{}/", base.trim_end_matches('/'));
+        let list = map.entry(norm).or_default();
+        if !list.contains(&with_slash) {
+            list.push(with_slash);
+        }
+    }
+    map
+}
+
+fn quran_audio_chapters_mirror(norm_name: &str, reading_type: &str) -> Option<&'static str> {
+    if reading_type != "murattal" {
+        return None;
+    }
+    if norm_name.contains("العفاسي") {
+        Some("https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/1/")
+    } else if norm_name.contains("الشاطري") {
+        Some("https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/2/")
+    } else if norm_name.contains("القطامي") {
+        Some("https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/3/")
+    } else if norm_name.contains("الدوسري") {
+        Some("https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/4/")
+    } else if norm_name.contains("هاني الرفاعي") {
+        Some("https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/5/")
+    } else {
+        None
+    }
+}
+
+/// Fetches and caches the unified multi-platform reciter catalog (mp3quran v3 + v4,
+/// QuranicAudio + QuranCDN exact surah maps, Islamic Network 128kbps CDN,
+/// The-Quran-Project GitHub mirrors, and curated Archive.org collections).
+pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
+    for old_name in ["reciters_catalog_v7.json", "reciters_catalog_v8.json"] {
+        let old = cache_dir.join(old_name);
+        if old.exists() {
+            let _ = fs::remove_file(&old);
+        }
+    }
+    let cache_path = cache_dir.join("reciters_catalog_v9.json");
     if cache_path.exists() {
         if let Ok(raw) = fs::read_to_string(&cache_path) {
             if let Ok(parsed) = serde_json::from_str::<Value>(&raw) {
@@ -502,10 +635,33 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
     let h_mp3 = tokio::spawn(fetch_json(MP3QURAN_RECITERS_API));
     let h_reads = tokio::spawn(fetch_json(MP3QURAN_TIMING_READS_API));
     let h_qa = tokio::spawn(fetch_json(QURANICAUDIO_QARIS_API));
+    let h_v4 = tokio::spawn(fetch_json(MP3QURAN_V4_RECITATIONS_API));
+    let h_in = tokio::spawn(fetch_json(ISLAMIC_NETWORK_BY_SURAH_API));
+    let h_alq = tokio::spawn(fetch_json(ALQURAN_AUDIO_EDITIONS_API));
 
     let mp3_res = h_mp3.await.map_err(|e| e.to_string())?;
     let reads_res = h_reads.await.map_err(|e| e.to_string()).and_then(|r| r);
     let qa_res = h_qa.await.map_err(|e| e.to_string()).and_then(|r| r);
+    let v4_res = h_v4.await.map_err(|e| e.to_string()).and_then(|r| r);
+    let in_res = h_in.await.map_err(|e| e.to_string()).and_then(|r| r);
+    let alq_res = h_alq.await.map_err(|e| e.to_string()).and_then(|r| r);
+
+    let v4_mirrors = v4_res
+        .as_ref()
+        .map(extract_mp3quran_v4_mirrors)
+        .unwrap_or_default();
+    let in_editions = in_res
+        .as_ref()
+        .map(parse_islamic_network_editions)
+        .unwrap_or_default();
+    let mut alq_names: HashMap<String, String> = HashMap::new();
+    if let Ok(alq) = &alq_res {
+        for ed in alq["data"].as_array().into_iter().flatten() {
+            if let (Some(id), Some(name)) = (ed["identifier"].as_str(), ed["name"].as_str()) {
+                alq_names.insert(id.to_string(), name.to_string());
+            }
+        }
+    }
 
     let reciters_resp = mp3_res?;
     let mut timing_map: HashMap<String, i64> = HashMap::new();
@@ -574,16 +730,25 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
             let (reading_type, reading_type_label, riwaya) =
                 classify_reading_metadata(m_name, m_type, None);
             let timing_id = timing_map.get(&normalized_server).copied();
-            let fallback_servers: Vec<String> = name_mirrors
-                .get(&rec_name)
-                .map(|list| {
-                    list.iter()
-                        .filter(|s| *s != &primary_server)
-                        .take(3)
-                        .cloned()
-                        .collect()
-                })
-                .unwrap_or_default();
+            let mut fallback_servers: Vec<String> = Vec::new();
+            let mut push_fb = |srv: String| {
+                if !srv.is_empty() && srv != primary_server && !fallback_servers.contains(&srv) {
+                    fallback_servers.push(srv);
+                }
+            };
+            if let Some(v4_list) = v4_mirrors.get(&rec_name) {
+                for s in v4_list.iter().take(2) {
+                    push_fb(s.clone());
+                }
+            }
+            if let Some(qac) = quran_audio_chapters_mirror(&rec_name, reading_type) {
+                push_fb(qac.to_string());
+            }
+            if let Some(list) = name_mirrors.get(&rec_name) {
+                for s in list.iter().filter(|s| *s != &primary_server).take(2) {
+                    push_fb(s.clone());
+                }
+            }
 
             compact.push(json!({
                 "id": format!("{}_{}", rec_id, m_id),
@@ -639,21 +804,11 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
 
             let (reading_type, reading_type_label, riwaya) =
                 classify_reading_metadata(&style_ar, None, Some(section_id));
-            let is_likely_partial = matches!(
-                qa_id,
-                31 | 32 | 35 | 51 | 52 | 56 | 74 | 75 | 85 | 96 | 105 | 113 | 117 | 119 | 140
-            ) || en_name.to_ascii_lowercase().contains("partial")
-                || ar_name.contains("غير مكتمل")
-                || rel_path.contains("taraweeh")
-                || rel_path.contains("year")
-                || rel_path.contains("collection");
-
-            if is_likely_partial {
-                partial_qa_tasks.push((
-                    qa_entries.len(),
-                    qa_id,
-                    tokio::spawn(fetch_qa_surahs_map(qa_id)),
-                ));
+            // Resolve exact available surah lists for all QuranicAudio entries so partial
+            // collections never advertise missing surahs as 1..=114 and trigger 404s.
+            let check_exact = true;
+            if check_exact {
+                partial_qa_tasks.push((qa_entries.len(), qa_id));
             }
 
             let fallback_servers: Vec<String> = name_mirrors
@@ -679,21 +834,28 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
         }
     }
 
-    for (idx, _qa_id, handle) in partial_qa_tasks {
-        if let Ok(Ok(map_val)) = handle.await {
-            if let Some(obj) = map_val.as_object() {
-                let mut surs: Vec<u16> = obj
-                    .keys()
-                    .filter_map(|k| k.parse::<u16>().ok())
-                    .filter(|n| (1..=114).contains(n))
-                    .collect();
-                surs.sort_unstable();
-                surs.dedup();
-                if !surs.is_empty() {
-                    qa_entries[idx]["surahs"] = json!(surs);
-                    qa_entries[idx]["qaFileMap"] = map_val;
-                } else {
-                    qa_entries[idx]["surahs"] = json!([]);
+    // Fetch exact QuranicAudio surah maps in bounded batches of 8 to avoid hammering the API
+    for chunk in partial_qa_tasks.chunks(8) {
+        let mut batch = Vec::with_capacity(chunk.len());
+        for &(idx, qa_id) in chunk {
+            batch.push((idx, tokio::spawn(fetch_qa_surahs_map(qa_id))));
+        }
+        for (idx, handle) in batch {
+            if let Ok(Ok(map_val)) = handle.await {
+                if let Some(obj) = map_val.as_object() {
+                    let mut surs: Vec<u16> = obj
+                        .keys()
+                        .filter_map(|k| k.parse::<u16>().ok())
+                        .filter(|n| (1..=114).contains(n))
+                        .collect();
+                    surs.sort_unstable();
+                    surs.dedup();
+                    if !surs.is_empty() {
+                        qa_entries[idx]["surahs"] = json!(surs);
+                        qa_entries[idx]["qaFileMap"] = map_val;
+                    } else {
+                        qa_entries[idx]["surahs"] = json!([]);
+                    }
                 }
             }
         }
@@ -702,6 +864,73 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
     for entry in qa_entries {
         if entry["surahs"].as_array().map(|a| !a.is_empty()).unwrap_or(false) {
             compact.push(entry);
+        }
+    }
+
+    // Attach Islamic Network 128kbps CDN as high-availability fallback mirrors on matching reciters,
+    // and expose standalone full-surah editions not already covered by mp3quran/QuranicAudio.
+    let mut matched_in_editions = HashSet::new();
+    for ed in &in_editions {
+        if let Some((ar_name, hint)) = map_islamic_network_reciter(&ed.edition) {
+            let norm_target = normalize_reciter_display_name(ar_name);
+            let mut attached = false;
+            for item in &mut compact {
+                let item_name = normalize_reciter_display_name(item["name"].as_str().unwrap_or(""));
+                if item_name != norm_target {
+                    continue;
+                }
+                let rt = item["readingType"].as_str().unwrap_or("");
+                let rw = item["riwaya"].as_str().unwrap_or("");
+                let matches_style = hint == rt || rw.contains(hint);
+                if matches_style {
+                    let fb = item["fallbackServers"]
+                        .as_array_mut()
+                        .expect("fallbackServers array");
+                    let srv_val = Value::String(ed.server.clone());
+                    if !fb.contains(&srv_val) {
+                        fb.insert(0, srv_val);
+                    }
+                    attached = true;
+                }
+            }
+            if attached {
+                matched_in_editions.insert(ed.edition.clone());
+            }
+        }
+    }
+    for ed in in_editions {
+        if matched_in_editions.contains(&ed.edition) || seen_servers.contains(ed.server.trim_end_matches('/')) {
+            continue;
+        }
+        let known_ar = map_islamic_network_reciter(&ed.edition).map(|(n, _)| n.to_string());
+        let display_name = known_ar
+            .or_else(|| alq_names.get(&ed.edition).cloned())
+            .unwrap_or_else(|| ed.edition.trim_start_matches("ar.").to_string());
+        let lower_ed = ed.edition.to_ascii_lowercase();
+        let (reading_type, reading_type_label, riwaya) = classify_reading_metadata(&lower_ed, None, None);
+        // Only add as standalone entry if no identical name+readingType+riwaya already exists
+        let norm_disp = normalize_reciter_display_name(&display_name);
+        let duplicate = compact.iter().any(|item| {
+            normalize_reciter_display_name(item["name"].as_str().unwrap_or("")) == norm_disp
+                && item["readingType"].as_str() == Some(reading_type)
+                && item["riwaya"].as_str() == Some(riwaya)
+        });
+        if !duplicate {
+            compact.push(json!({
+                "id": format!("in_{}", ed.edition.trim_start_matches("ar.").replace('.', "_")),
+                "name": display_name,
+                "style": format!("{} — Islamic Network CDN", reading_type_label),
+                "readingType": reading_type,
+                "readingTypeLabel": reading_type_label,
+                "riwaya": riwaya,
+                "server": ed.server,
+                "fallbackServers": [],
+                "surahs": ed.surahs,
+                "timingId": Value::Null,
+                "era": "",
+                "eraLabel": "Islamic Network",
+                "qaQariId": Value::Null
+            }));
         }
     }
 
@@ -851,5 +1080,50 @@ mod tests {
 
         let (rt_spec, _, _) = classify_reading_metadata("تسجيل الإذاعة النادر ١٩٦٧", None, Some(10));
         assert_eq!(rt_spec, "special");
+    }
+
+    #[test]
+    fn test_parse_islamic_network_and_v4_mirrors() {
+        let info = json!([
+            {
+                "type": "directory",
+                "name": "/mnt/cdn/islamic-network-cdn/quran/audio-surah",
+                "contents": [
+                    {
+                        "type": "directory",
+                        "name": "128",
+                        "contents": [
+                            {
+                                "type": "directory",
+                                "name": "ar.alafasy",
+                                "contents": (1..=114).map(|n| json!({"type": "file", "name": format!("{n}.mp3")})).collect::<Vec<_>>()
+                            },
+                            {
+                                "type": "directory",
+                                "name": "en.misharytranslation",
+                                "contents": (1..=114).map(|n| json!({"type": "file", "name": format!("{n}.mp3")})).collect::<Vec<_>>()
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]);
+        let eds = parse_islamic_network_editions(&info);
+        assert_eq!(eds.len(), 1);
+        assert_eq!(eds[0].edition, "ar.alafasy");
+        assert_eq!(eds[0].surahs.len(), 114);
+        assert_eq!(eds[0].server, "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/");
+
+        let v4 = json!({
+            "data": [{
+                "reciter": { "name": "محمود خليل الحصري" },
+                "audio": { "base": "https://server13.mp3quran.net/husr/" }
+            }]
+        });
+        let mirrors = extract_mp3quran_v4_mirrors(&v4);
+        assert_eq!(
+            mirrors.get("محمود خليل الحصري").and_then(|v| v.first()).map(String::as_str),
+            Some("https://server13.mp3quran.net/husr/")
+        );
     }
 }

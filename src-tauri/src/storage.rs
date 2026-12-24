@@ -44,6 +44,18 @@ pub struct PersistedState {
     pub favorite_reciters: Vec<String>,
     pub playlists: Vec<Playlist>,
     pub bookmarks: Vec<String>,
+    #[serde(default)]
+    pub colored_bookmarks: HashMap<String, String>,
+    #[serde(default = "default_wird_goal")]
+    pub daily_wird_goal_ayahs: u32,
+    #[serde(default)]
+    pub daily_ayahs_read_today: u32,
+    #[serde(default)]
+    pub daily_ayahs_date: i64,
+    #[serde(default)]
+    pub daily_streak_count: u32,
+    #[serde(default)]
+    pub daily_streak_last_day: i64,
     pub background_id: String,
     pub custom_background_path: Option<String>,
     pub glass_intensity: f64,
@@ -81,6 +93,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_wird_goal() -> u32 {
+    20
+}
+
 impl Default for PersistedState {
     fn default() -> Self {
         Self {
@@ -105,6 +121,12 @@ impl Default for PersistedState {
                 },
             ],
             bookmarks: Vec::new(),
+            colored_bookmarks: HashMap::new(),
+            daily_wird_goal_ayahs: 20,
+            daily_ayahs_read_today: 0,
+            daily_ayahs_date: 0,
+            daily_streak_count: 0,
+            daily_streak_last_day: 0,
             background_id: "space_jwst_nebula".to_string(),
             custom_background_path: None,
             glass_intensity: 0.55,
@@ -166,16 +188,24 @@ pub fn validate_audio_url(url: &str) -> Result<(), String> {
         return Err("Only HTTPS audio URLs are permitted".to_string());
     }
     let host = parsed.host_str().unwrap_or("");
+    let path = parsed.path();
     let allowed = host == "mp3quran.net"
         || host.ends_with(".mp3quran.net")
         || host == "download.quranicaudio.com"
+        || host == "mirrors.quranicaudio.com"
         || host == "verses.quran.com"
         || host == "audio.qurancdn.com"
+        || host == "cdn.islamic.network"
+        || host == "quranapi.pages.dev"
         || host == "everyayah.com"
         || host.ends_with(".everyayah.com")
         || host == "media.quranify.pro"
         || host == "archive.org"
-        || host.ends_with(".archive.org");
+        || host.ends_with(".archive.org")
+        || (host == "raw.githubusercontent.com"
+            && path.starts_with("/The-Quran-Project/Quran-Audio-Chapters/"))
+        || (host == "github.com"
+            && path.starts_with("/The-Quran-Project/Quran-Audio-Chapters/"));
     if !allowed {
         return Err(format!("Untrusted audio host: {}", host));
     }
@@ -354,6 +384,10 @@ mod tests {
         assert!(validate_audio_url("https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/1.mp3").is_ok());
         assert!(validate_audio_url("https://everyayah.com/data/Husary_128kbps/001001.mp3").is_ok());
         assert!(validate_audio_url("https://audio.qurancdn.com/Alafasy/mp3/001.mp3").is_ok());
+        assert!(validate_audio_url("https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/1.mp3").is_ok());
+        assert!(validate_audio_url("https://mirrors.quranicaudio.com/quran/mishary_rashid_al_afasy/001.mp3").is_ok());
+        assert!(validate_audio_url("https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/1/1.mp3").is_ok());
+        assert!(validate_audio_url("https://raw.githubusercontent.com/evil/repo/main/001.mp3").is_err());
         assert!(validate_audio_url("http://cdn.mp3quran.net/audio/mahmoud-husary/r1/001.mp3").is_err());
         assert!(validate_audio_url("http://everyayah.com/data/Husary_128kbps/001001.mp3").is_err());
         assert!(validate_audio_url("https://evil.example.com/001.mp3").is_err());

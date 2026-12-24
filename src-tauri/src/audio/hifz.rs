@@ -8,6 +8,66 @@ pub enum HifzAction {
     ResumeAndSeekMs(f64),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HifzHideMode {
+    Off,
+    PartialWords,
+    FullHide,
+}
+
+impl HifzHideMode {
+    pub fn cycle(self) -> Self {
+        match self {
+            Self::Off => Self::PartialWords,
+            Self::PartialWords => Self::FullHide,
+            Self::FullHide => Self::Off,
+        }
+    }
+
+    pub fn label_ar(self) -> &'static str {
+        match self {
+            Self::Off => "إظهار كامل",
+            Self::PartialWords => "إخفاء تدريجي",
+            Self::FullHide => "إخفاء كامل",
+        }
+    }
+}
+
+/// Formats an ayah for Hifz practice: keeps the first word as a cue in `PartialWords`
+/// and masks subsequent words deterministically based on `hide_ratio` (`0.3` / `0.6` / `0.85`).
+pub fn format_ayah_for_hifz(ayah_text: &str, mode: HifzHideMode, hide_ratio: f32) -> String {
+    match mode {
+        HifzHideMode::Off => ayah_text.to_string(),
+        HifzHideMode::FullHide => "اختبار الحفظ نشط — استمع وردد من الذاكرة".to_string(),
+        HifzHideMode::PartialWords => {
+            let ratio = hide_ratio.clamp(0.2, 0.95);
+            let words: Vec<&str> = ayah_text.split_whitespace().collect();
+            if words.len() <= 2 {
+                return ayah_text.to_string();
+            }
+            let total_maskable = words.len() - 1;
+            let hide_count = ((total_maskable as f32) * ratio).round().clamp(1.0, total_maskable as f32) as usize;
+            let mut out = Vec::with_capacity(words.len());
+            for (i, w) in words.iter().enumerate() {
+                if i == 0 {
+                    out.push((*w).to_string());
+                } else {
+                    // Spread masked words smoothly from the end toward the start
+                    let rank_from_end = words.len() - 1 - i;
+                    let should_hide = rank_from_end < hide_count;
+                    if should_hide {
+                        let blanks = "ـ".repeat((w.chars().count() / 2).clamp(3, 6));
+                        out.push(blanks);
+                    } else {
+                        out.push((*w).to_string());
+                    }
+                }
+            }
+            out.join(" ")
+        }
+    }
+}
+
 pub struct HifzTrainer {
     pub active: bool,
     pub surah: u16,
@@ -16,6 +76,8 @@ pub struct HifzTrainer {
     pub ayah_repeat: u16,
     pub pause_seconds: u16,
     pub hide_text: bool,
+    pub hide_mode: HifzHideMode,
+    pub hide_ratio: f32,
     pub current_ayah: u16,
     pub current_rep: u16,
     pub waiting_delay: bool,
@@ -33,12 +95,29 @@ impl HifzTrainer {
             ayah_repeat: 3,
             pause_seconds: 2,
             hide_text: false,
+            hide_mode: HifzHideMode::Off,
+            hide_ratio: 0.45,
             current_ayah: 1,
             current_rep: 1,
             waiting_delay: false,
             delay_until: None,
             timings: Vec::new(),
         }
+    }
+
+    pub fn cycle_hide_mode(&mut self) {
+        self.hide_mode = self.hide_mode.cycle();
+        self.hide_text = self.hide_mode == HifzHideMode::FullHide;
+    }
+
+    pub fn cycle_hide_ratio(&mut self) {
+        self.hide_ratio = if self.hide_ratio < 0.4 {
+            0.6
+        } else if self.hide_ratio < 0.75 {
+            0.85
+        } else {
+            0.3
+        };
     }
 
     pub fn configure(&mut self, surah: u16, from_ayah: u16, to_ayah: u16, repeat: u16, pause_secs: u16) {
@@ -123,5 +202,20 @@ impl HifzTrainer {
         self.timing_for_ayah(self.current_ayah)
             .map(|t| t.start_time)
             .unwrap_or(0.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_progressive_word_hiding() {
+        let verse = "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ";
+        assert_eq!(format_ayah_for_hifz(verse, HifzHideMode::Off, 0.5), verse);
+        assert!(format_ayah_for_hifz(verse, HifzHideMode::FullHide, 0.5).contains("استمع وردد"));
+        let partial = format_ayah_for_hifz(verse, HifzHideMode::PartialWords, 0.65);
+        assert!(partial.starts_with("الْحَمْدُ"));
+        assert!(partial.contains('ـ'));
     }
 }

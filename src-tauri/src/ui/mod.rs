@@ -1,3 +1,4 @@
+pub mod adhkar_view;
 pub mod chrome;
 pub mod features_view;
 pub mod help_modal;
@@ -6,6 +7,7 @@ pub mod icons;
 pub mod mushaf3d_view;
 pub mod reader_view;
 pub mod settings_modal;
+pub mod share_card;
 pub mod state_ui;
 pub mod theme;
 pub mod widgets;
@@ -128,6 +130,7 @@ fn draw_all_layers(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32
                 AppView::Mushaf3D => mushaf3d_view::draw_mushaf3d_view(ctx, state, stage_w, h),
                 AppView::Khatma => features_view::draw_khatma_view(ctx, state, stage_w, h),
                 AppView::Hifz => features_view::draw_hifz_view(ctx, state, stage_w, h),
+                AppView::Adhkar => adhkar_view::draw_adhkar_view(ctx, state, stage_w, h),
                 AppView::Prayer => features_view::draw_prayer_view(ctx, state, stage_w, h),
             }
         }
@@ -145,5 +148,6 @@ fn draw_all_layers(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32
         ActiveModal::Playlist => reader_view::draw_playlist_modal(ctx, state, w, h),
         ActiveModal::AmbientLock => settings_modal::draw_ambient_lock_screen(ctx, state, w, h),
         ActiveModal::HelpGuide => help_modal::draw_help_guide_modal(ctx, state, w, h),
+        ActiveModal::ShareCard => share_card::draw_share_card_modal(ctx, state, w, h),
     }
 }

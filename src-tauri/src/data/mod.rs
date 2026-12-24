@@ -1,3 +1,4 @@
+pub mod adhkar;
 pub mod backgrounds_meta;
 pub mod khatma;
 pub mod prayer;

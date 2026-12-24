@@ -131,6 +131,7 @@ struct AppHost {
     last_resume_save: Instant,
     auto_rotate_last: Instant,
     last_drag_seek_at: Instant,
+    hifz_recorder: crate::audio::recorder::HifzRecorder,
 }
 
 pub fn run() {
@@ -367,6 +368,7 @@ pub fn run() {
         last_resume_save: Instant::now(),
         auto_rotate_last: Instant::now(),
         last_drag_seek_at: Instant::now(),
+        hifz_recorder: crate::audio::recorder::HifzRecorder::new(),
     };
 
     // Load initial track paused cleanly at saved resume position
@@ -1506,6 +1508,7 @@ impl AppHost {
                     crate::ui::state_ui::ScrollArea::Help => self.state.help_max_scroll,
                     crate::ui::state_ui::ScrollArea::Reader => self.state.reader_max_scroll,
                     crate::ui::state_ui::ScrollArea::Settings => self.state.settings_max_scroll,
+                    crate::ui::state_ui::ScrollArea::Adhkar => self.state.adhkar_max_scroll,
                 };
                 if max_scroll > 0.0 {
                     let ratio = (sh / (sh + max_scroll)).clamp(0.12, 0.86);
@@ -1525,6 +1528,7 @@ impl AppHost {
                             }
                         }
                         crate::ui::state_ui::ScrollArea::Settings => self.state.settings_scroll_y = target,
+                        crate::ui::state_ui::ScrollArea::Adhkar => self.state.adhkar_scroll_y = target,
                     }
                 }
             }
@@ -1988,6 +1992,21 @@ impl AppHost {
                         k.done_days.remove(pos);
                     } else {
                         k.done_days.push(d);
+                        let today = crate::data::khatma::today_epoch_day();
+                        let goal = self.state.persisted.daily_wird_goal_ayahs;
+                        let (ns, nld, nt, ntd) = crate::data::adhkar::update_daily_streak_and_wird(
+                            today,
+                            self.state.persisted.daily_streak_count,
+                            self.state.persisted.daily_streak_last_day,
+                            self.state.persisted.daily_ayahs_read_today,
+                            self.state.persisted.daily_ayahs_date,
+                            goal.max(10),
+                            goal,
+                        );
+                        self.state.persisted.daily_streak_count = ns;
+                        self.state.persisted.daily_streak_last_day = nld;
+                        self.state.persisted.daily_ayahs_read_today = nt;
+                        self.state.persisted.daily_ayahs_date = ntd;
                     }
                     self.state.mark_dirty();
                 }
@@ -2070,7 +2089,125 @@ impl AppHost {
                 self.state.pending_hifz_start = false;
                 self.state.hifz.stop();
             }
-            HitId::HifzToggleHide => self.state.hifz.hide_text = !self.state.hifz.hide_text,
+            HitId::HifzToggleHide => {
+                self.state.hifz.cycle_hide_mode();
+            }
+            HitId::HifzHideRatioCycle => {
+                self.state.hifz.cycle_hide_ratio();
+            }
+            HitId::HifzRecordToggle => {
+                if self.hifz_recorder.is_recording {
+                    match self.hifz_recorder.stop() {
+                        Ok(Some(_)) => {
+                            self.state.hifz_recording = false;
+                            self.state.hifz_has_recording = true;
+                            self.state.show_toast("تم حفظ تسجيلك للمقارنة ✓");
+                        }
+                        Ok(None) => {
+                            self.state.hifz_recording = false;
+                        }
+                        Err(e) => {
+                            self.state.hifz_recording = false;
+                            self.state.show_toast(e);
+                        }
+                    }
+                } else {
+                    self.pause_all_playback();
+                    let ay = if self.state.hifz.active {
+                        self.state.hifz.current_ayah
+                    } else {
+                        parse_arabic_or_ascii_u16(&self.state.hifz_from_text).unwrap_or(self.state.hifz.from_ayah).max(1)
+                    };
+                    let path = crate::audio::recorder::recording_path(&self.state.data_dir, self.state.hifz.surah, ay);
+                    match self.hifz_recorder.start(path) {
+                        Ok(()) => {
+                            self.state.hifz_recording = true;
+                            self.state.hifz_playing_rec = false;
+                            self.state.show_toast("بدأ التسجيل — اتلُ الآية ثم اضغط إيقاف");
+                        }
+                        Err(e) => {
+                            self.state.hifz_recording = false;
+                            self.state.show_toast(e);
+                        }
+                    }
+                }
+            }
+            HitId::HifzPlayRecording => {
+                if self.hifz_recorder.is_playing_back {
+                    self.hifz_recorder.stop_playback();
+                    self.state.hifz_playing_rec = false;
+                } else {
+                    self.pause_all_playback();
+                    let ay = if self.state.hifz.active {
+                        self.state.hifz.current_ayah
+                    } else {
+                        parse_arabic_or_ascii_u16(&self.state.hifz_from_text).unwrap_or(self.state.hifz.from_ayah).max(1)
+                    };
+                    let path = crate::audio::recorder::recording_path(&self.state.data_dir, self.state.hifz.surah, ay);
+                    match self.hifz_recorder.play_recording(&path) {
+                        Ok(()) => {
+                            self.state.hifz_playing_rec = true;
+                            self.state.show_toast("جاري تشغيل تسجيلك للمقارنة");
+                        }
+                        Err(e) => {
+                            self.state.hifz_playing_rec = false;
+                            self.state.show_toast(e);
+                        }
+                    }
+                }
+            }
+            HitId::AdhkarCategory(cat) => {
+                self.state.adhkar_category = cat;
+                self.state.adhkar_scroll_y = 0.0;
+            }
+            HitId::AdhkarTap(id) => {
+                let target = crate::data::adhkar::ADHKAR_LIST
+                    .iter()
+                    .find(|d| d.id == id)
+                    .map(|d| d.target_count)
+                    .unwrap_or(1);
+                let entry = self.state.adhkar_counts.entry(id).or_insert(0);
+                if *entry < target {
+                    *entry += 1;
+                    if *entry == target {
+                        self.amb_sfx.play_sfx(SfxKind::Complete, playing);
+                        let today = crate::data::khatma::today_epoch_day();
+                        let goal = self.state.persisted.daily_wird_goal_ayahs;
+                        let (ns, nld, nt, ntd) = crate::data::adhkar::update_daily_streak_and_wird(
+                            today,
+                            self.state.persisted.daily_streak_count,
+                            self.state.persisted.daily_streak_last_day,
+                            self.state.persisted.daily_ayahs_read_today,
+                            self.state.persisted.daily_ayahs_date,
+                            1,
+                            goal,
+                        );
+                        self.state.persisted.daily_streak_count = ns;
+                        self.state.persisted.daily_streak_last_day = nld;
+                        self.state.persisted.daily_ayahs_read_today = nt;
+                        self.state.persisted.daily_ayahs_date = ntd;
+                        self.state.mark_dirty();
+                    } else {
+                        self.amb_sfx.play_sfx(SfxKind::Tap, playing);
+                    }
+                }
+            }
+            HitId::AdhkarResetCategory => {
+                let cat = self.state.adhkar_category;
+                for item in crate::data::adhkar::items_for_category(cat) {
+                    self.state.adhkar_counts.remove(item.id);
+                }
+                self.state.show_toast("تم تصفير عدّاد القسم");
+            }
+            HitId::WirdGoalCycle => {
+                self.state.persisted.daily_wird_goal_ayahs = match self.state.persisted.daily_wird_goal_ayahs {
+                    10 => 20,
+                    20 => 40,
+                    40 => 100,
+                    _ => 10,
+                };
+                self.state.mark_dirty();
+            }
             HitId::HifzMarkMemorized => {
                 let s = self.state.hifz.surah;
                 let from_a = parse_arabic_or_ascii_u16(&self.state.hifz_from_text).unwrap_or(1).max(1);
@@ -2319,11 +2456,75 @@ impl AppHost {
             }
             HitId::TafsirBookmark => {
                 let bm = format!("{}:{}", self.state.tafsir_surah, self.state.tafsir_ayah);
+                self.state.persisted.colored_bookmarks.insert(bm.clone(), "gold".into());
                 if !self.state.persisted.bookmarks.contains(&bm) {
                     self.state.persisted.bookmarks.push(bm);
-                    self.state.mark_dirty();
                 }
-                self.state.show_toast("تم حفظ العلامة المرجعية ✓");
+                self.state.mark_dirty();
+                self.state.show_toast("تم حفظ العلامة المرجعية الذهبية ✓");
+            }
+            HitId::TafsirBookmarkColor(color_key) => {
+                let bm = format!("{}:{}", self.state.tafsir_surah, self.state.tafsir_ayah);
+                self.state.persisted.colored_bookmarks.insert(bm.clone(), color_key.into());
+                if !self.state.persisted.bookmarks.contains(&bm) {
+                    self.state.persisted.bookmarks.push(bm);
+                }
+                self.state.mark_dirty();
+                self.amb_sfx.play_sfx(SfxKind::Complete, playing);
+                self.state.show_toast("تم حفظ العلامة المرجعية الملوّنة ✓");
+            }
+            HitId::TafsirRemoveBookmark => {
+                let bm = format!("{}:{}", self.state.tafsir_surah, self.state.tafsir_ayah);
+                self.state.persisted.colored_bookmarks.remove(&bm);
+                self.state.persisted.bookmarks.retain(|b| b != &bm);
+                self.state.mark_dirty();
+                self.state.show_toast("تمت إزالة العلامة المرجعية");
+            }
+            HitId::TafsirOpenShareCard => {
+                self.state.active_modal = ActiveModal::ShareCard;
+            }
+            HitId::TafsirCopyAyah | HitId::ShareCardCopyText => {
+                let s = self.state.quran.surah_by_number(self.state.tafsir_surah);
+                if let Some(ay) = s.ayahs.iter().find(|a| a.n == self.state.tafsir_ayah) {
+                    let txt = format!(
+                        "{} ﴿{}﴾ — {} ({})",
+                        crate::data::quran::QuranDataset::format_ayah_text(s.n, ay),
+                        to_arabic_digits(&ay.n.to_string()),
+                        crate::data::quran::clean_surah_title(&s.name),
+                        to_arabic_digits(&s.n.to_string())
+                    );
+                    if updater::copy_text_to_clipboard(&txt) {
+                        self.state.show_toast("تم نسخ الآية للحافظة ✓");
+                    }
+                }
+            }
+            HitId::ShareCardStyle(style_id) => {
+                self.state.share_card_style = style_id;
+            }
+            HitId::ShareCardExportPng => {
+                let s = self.state.quran.surah_by_number(self.state.tafsir_surah).clone();
+                if let Some(ay) = s.ayahs.iter().find(|a| a.n == self.state.tafsir_ayah) {
+                    let ay_txt = crate::data::quran::QuranDataset::format_ayah_text(s.n, ay);
+                    let out = crate::ui::share_card::default_share_output_path(s.n, ay.n);
+                    match crate::ui::share_card::export_ayah_card_png(
+                        &mut self.gpu,
+                        &s.name,
+                        s.n,
+                        ay.n,
+                        &ay_txt,
+                        self.state.share_card_style,
+                        &out,
+                    ) {
+                        Ok(saved) => {
+                            if let Some(dir) = saved.parent() {
+                                open_folder_in_explorer(dir);
+                            }
+                            self.amb_sfx.play_sfx(SfxKind::Complete, playing);
+                            self.state.show_toast("تم حفظ بطاقة الآية في Pictures/Uns-Cards ✓");
+                        }
+                        Err(e) => self.state.show_toast(e),
+                    }
+                }
             }
             HitId::CreatePlaylist => {
                 let nm = self.state.new_playlist_name.clone();
@@ -2610,6 +2811,10 @@ impl AppHost {
             AppView::Khatma => {
                 let max_k = if self.state.khatma_max_scroll > 1.0 { self.state.khatma_max_scroll } else { 4200.0 };
                 self.state.khatma_scroll_y = (self.state.khatma_scroll_y + step).clamp(0.0, max_k);
+            }
+            AppView::Adhkar => {
+                let max_a = if self.state.adhkar_max_scroll > 1.0 { self.state.adhkar_max_scroll } else { 2200.0 };
+                self.state.adhkar_scroll_y = (self.state.adhkar_scroll_y + step).clamp(0.0, max_a);
             }
             AppView::Home => {
                 if delta > 0 && self.state.coverflow_index + 1 < self.state.coverflow_list.len() {

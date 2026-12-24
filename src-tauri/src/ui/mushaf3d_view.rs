@@ -106,25 +106,25 @@ pub fn draw_mushaf3d_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32,
     };
 
     if !ctx.pass_lenses_only {
-        // Right side: Navigation steppers for Page & Surah (8px gap rhythm)
+        // Right side: Navigation steppers for Page & Surah (serene Arabic labels)
         let py_btn = bar_y + 6.0;
         let rx_end = bar_x + bar_w - 10.0;
-        ctx.draw_pill(HitId::Mushaf3dPrevPage, rx_end - 68.0, py_btn, 68.0, 28.0, "السابقة ›", false, false, 10.5, Some("الصفحة السابقة"));
-        ctx.draw_pill(HitId::Mushaf3dStepSurah(-1), rx_end - 68.0 - 8.0 - 40.0, py_btn, 40.0, 28.0, "سورة-", false, false, 9.8, None);
-        ctx.draw_pill(HitId::Mushaf3dStepSurah(1), rx_end - 68.0 - 8.0 - 40.0 - 8.0 - 40.0, py_btn, 40.0, 28.0, "سورة+", false, false, 9.8, None);
+        ctx.draw_pill(HitId::Mushaf3dPrevPage, rx_end - 72.0, py_btn, 72.0, 28.0, "السابقة ›", false, false, 10.5, Some("الصفحة السابقة"));
+        ctx.draw_pill(HitId::Mushaf3dStepSurah(-1), rx_end - 72.0 - 8.0 - 52.0, py_btn, 52.0, 28.0, "سورة ›", false, false, 9.8, Some("السورة السابقة"));
+        ctx.draw_pill(HitId::Mushaf3dStepSurah(1), rx_end - 72.0 - 8.0 - 52.0 - 8.0 - 52.0, py_btn, 52.0, 28.0, "‹ سورة", false, false, 9.8, Some("السورة التالية"));
 
-        // Left side: Next Page, Juz steppers & Lighting mode (8px gap rhythm)
+        // Left side: Next Page, Juz steppers & Lighting mode (serene Arabic labels)
         let mut lx_btn = bar_x + 10.0;
-        ctx.draw_pill(HitId::Mushaf3dNextPage, lx_btn, py_btn, 68.0, 28.0, "‹ التالية", false, false, 10.5, Some("الصفحة التالية"));
-        lx_btn += 68.0 + 8.0;
-        ctx.draw_pill(HitId::Mushaf3dStepJuz(-1), lx_btn, py_btn, 38.0, 28.0, "جزء-", false, false, 9.8, None);
-        lx_btn += 38.0 + 8.0;
-        ctx.draw_pill(HitId::Mushaf3dStepJuz(1), lx_btn, py_btn, 38.0, 28.0, "جزء+", false, false, 9.8, None);
-        lx_btn += 38.0 + 8.0;
+        ctx.draw_pill(HitId::Mushaf3dNextPage, lx_btn, py_btn, 72.0, 28.0, "‹ التالية", false, false, 10.5, Some("الصفحة التالية"));
+        lx_btn += 72.0 + 8.0;
+        ctx.draw_pill(HitId::Mushaf3dStepJuz(-1), lx_btn, py_btn, 48.0, 28.0, "جزء ›", false, false, 9.8, Some("الجزء السابق"));
+        lx_btn += 48.0 + 8.0;
+        ctx.draw_pill(HitId::Mushaf3dStepJuz(1), lx_btn, py_btn, 48.0, 28.0, "‹ جزء", false, false, 9.8, Some("الجزء التالي"));
+        lx_btn += 48.0 + 8.0;
         ctx.draw_pill(HitId::Mushaf3dCycleLight, lx_btn, py_btn, 78.0, 28.0, light_lbl, false, true, 10.0, Some("إضاءة المصحف"));
         lx_btn += 78.0 + 8.0;
 
-        let mid_right = rx_end - 172.0;
+        let mid_right = rx_end - 196.0;
         let mid_w = (mid_right - lx_btn).max(0.0);
         if mid_w >= 64.0 {
             let title_str = format!(
@@ -137,21 +137,9 @@ pub fn draw_mushaf3d_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32,
         }
     }
 
-    // 3D Antique Leather Book Container (>= 16px clearance above subtitle strip / dock)
-    let subtitle_visible = state.persisted.show_subtitle_ayah
-        && state.active_modal == ActiveModal::None
-        && state.active_popover == DockPopover::None
-        && (state.active_sync.is_some()
-            || state
-                .sync_engine
-                .evaluate(
-                    state.persisted.last_surah,
-                    state.position_secs,
-                    state.persisted.sync_offset_ms,
-                )
-                .is_some());
+    // 3D Antique Leather Book Container (>= 16px clearance above player dock — no duplicate bottom ayah bar!)
     let top_y = bar_y + bar_h + 14.0;
-    let bot_limit = if subtitle_visible { h - 160.0 } else { h - 114.0 };
+    let bot_limit = h - 114.0;
     let book_h = (bot_limit - top_y).clamp(240.0, 560.0);
     let book_w = if w < 680.0 {
         (w - 32.0).clamp(440.0, 940.0)
@@ -336,14 +324,20 @@ fn draw_mushaf_leaf(
         font_sz = (font_sz * 0.91).max(8.0);
     }
 
-    // Subtle crimson/gold bookmark ribbon if any ayah on this page is bookmarked
-    let has_bookmark = items.iter().any(|it| {
+    let _ = (ActiveModal::None, DockPopover::None);
+    let bookmark_col = items.iter().find_map(|it| {
         let key = format!("{}:{}", it.surah.n, it.ayah_num);
-        state.persisted.bookmarks.contains(&key)
+        if let Some(c) = state.persisted.colored_bookmarks.get(&key) {
+            Some(crate::ui::state_ui::bookmark_color_rgba(c))
+        } else if state.persisted.bookmarks.contains(&key) {
+            Some([0.78, 0.22, 0.24, 0.92])
+        } else {
+            None
+        }
     });
-    if has_bookmark {
+    if let Some(rib_col) = bookmark_col {
         let rx_rib = if is_right_leaf { fx + fw - 26.0 } else { fx + 14.0 };
-        ctx.gpu.fill_rounded(rx_rib, ly - 2.0, 12.0, 32.0, 3.0, [0.78, 0.22, 0.24, 0.92]);
+        ctx.gpu.fill_rounded(rx_rib, ly - 2.0, 12.0, 32.0, 3.0, rib_col);
         ctx.gpu.stroke_rounded(rx_rib, ly - 2.0, 12.0, 32.0, 3.0, 0.8, gold);
     }
 

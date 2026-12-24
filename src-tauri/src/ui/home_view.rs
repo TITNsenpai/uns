@@ -31,6 +31,12 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
     let sub_y = title_y + 52.0 * ui_scale + 4.0 * ui_scale;
     let sub_h = (22.0 * ui_scale).max(18.0);
     if !ctx.pass_lenses_only {
+        let sub = format!("{} — {}", cur_rec.name, cur_rec.style);
+        // Subtle contrast scrim behind hero title + subtitle so bright backgrounds never hurt readability
+        let scrim_w = (sub.chars().count() as f32 * 7.8 + 110.0).clamp(320.0, (w - 180.0).max(320.0));
+        let scrim_x = (w - scrim_w) * 0.5;
+        ctx.gpu.fill_rounded(scrim_x - 16.0, title_y - 6.0, scrim_w + 32.0, (sub_y + sub_h) - title_y + 16.0, 30.0, [0.02, 0.05, 0.09, 0.22]);
+        ctx.gpu.fill_rounded(scrim_x + 12.0, sub_y - 2.0, (scrim_w - 24.0).max(160.0), sub_h + 6.0, 14.0, [0.02, 0.05, 0.09, 0.34]);
         ctx.gpu.draw_text_glow(
             &cur_surah.name,
             70.0,
@@ -43,7 +49,6 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
             HAlign::Center,
             VAlign::Center,
         );
-        let sub = format!("{} — {}", cur_rec.name, cur_rec.style);
         ctx.gpu.draw_text(
             &sub,
             80.0,
@@ -52,7 +57,7 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
             sub_h,
             FontRole::CairoSemiBold,
             (13.0 * ui_scale).max(10.8),
-            ctx.theme.text_secondary,
+            [ctx.theme.text_primary[0], ctx.theme.text_primary[1], ctx.theme.text_primary[2], 0.92],
             HAlign::Center,
             VAlign::Center,
             false,
@@ -192,8 +197,8 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
         let btn_x = cx + (cw - btn_w) * 0.5;
         let btn_y = cy + ch - btn_h - 12.0 * s;
         let bio_y = prof_title_y + prof_title_h + 3.0 * s;
-        let bio_h = (btn_y - 6.0 * s - bio_y).max(0.0);
-        if bio_h >= 26.0 && abs_d < 1.25 {
+        let bio_h = (btn_y - 10.0 * s - bio_y).max(0.0);
+        if bio_h >= 34.0 && abs_d < 0.95 {
             ctx.gpu.push_clip(cx + 12.0 * s, bio_y, cw - 24.0 * s, bio_h);
             ctx.gpu.draw_text(
                 &prof.bio,

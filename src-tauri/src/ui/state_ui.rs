@@ -19,6 +19,7 @@ pub enum AppView {
     Mushaf3D,
     Khatma,
     Hifz,
+    Adhkar,
     Prayer,
 }
 
@@ -58,6 +59,7 @@ pub enum ActiveModal {
     Playlist,
     AmbientLock,
     HelpGuide,
+    ShareCard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -68,6 +70,7 @@ pub enum ScrollArea {
     Help,
     Reader,
     Settings,
+    Adhkar,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -192,6 +195,14 @@ pub enum HitId {
     HifzMarkMemorized,
     HifzDownloadSurah,
     HifzSpeed(u8),
+    HifzHideRatioCycle,
+    HifzRecordToggle,
+    HifzPlayRecording,
+    // Adhkar & Daily Streak
+    AdhkarCategory(crate::data::adhkar::DhikrCategory),
+    AdhkarTap(&'static str),
+    AdhkarResetCategory,
+    WirdGoalCycle,
     // Prayer
     PrayerCityStep(i16),
     PrayerCitySelect(usize),
@@ -239,6 +250,14 @@ pub enum HitId {
     // Tafsir modal
     TafsirListenFromHere,
     TafsirBookmark,
+    TafsirBookmarkColor(&'static str),
+    TafsirRemoveBookmark,
+    TafsirOpenShareCard,
+    TafsirCopyAyah,
+    // Share Card modal
+    ShareCardStyle(u8),
+    ShareCardExportPng,
+    ShareCardCopyText,
     // Playlist modal
     CreatePlaylist,
     ToggleSurahInPlaylist(usize),
@@ -461,6 +480,16 @@ pub struct AppUiState {
     pub help_scroll_y: f32,
     pub help_max_scroll: f32,
 
+    // Adhkar, Share Card & Hifz Voice Comparison state
+    pub adhkar_category: crate::data::adhkar::DhikrCategory,
+    pub adhkar_counts: HashMap<&'static str, u8>,
+    pub adhkar_scroll_y: f32,
+    pub adhkar_max_scroll: f32,
+    pub share_card_style: u8,
+    pub hifz_recording: bool,
+    pub hifz_has_recording: bool,
+    pub hifz_playing_rec: bool,
+
     // Dynamic Island UI state
     pub notch_expanded: bool,
     pub notch_pinned: bool,
@@ -626,6 +655,15 @@ impl AppUiState {
             help_tab: 0,
             help_scroll_y: 0.0,
             help_max_scroll: 0.0,
+
+            adhkar_category: crate::data::adhkar::DhikrCategory::Morning,
+            adhkar_counts: HashMap::new(),
+            adhkar_scroll_y: 0.0,
+            adhkar_max_scroll: 0.0,
+            share_card_style: 0,
+            hifz_recording: false,
+            hifz_has_recording: false,
+            hifz_playing_rec: false,
 
             notch_expanded: false,
             notch_pinned: false,
@@ -895,6 +933,15 @@ impl AppUiState {
                 true
             })
             .collect()
+    }
+}
+
+pub fn bookmark_color_rgba(key: &str) -> [f32; 4] {
+    match key {
+        "emerald" => [0.20, 0.83, 0.60, 0.94],
+        "sapphire" => [0.34, 0.72, 0.98, 0.94],
+        "crimson" => [0.88, 0.28, 0.34, 0.94],
+        _ => [0.95, 0.78, 0.34, 0.94],
     }
 }
 

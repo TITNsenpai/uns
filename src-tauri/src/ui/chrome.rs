@@ -123,7 +123,7 @@ pub fn draw_chrome_and_dock(
 
     // 3. Right Vertical Glass Ornament Rail (Viscous Magnetic Dock Magnification!)
     let rail_w = 50.0;
-    let rail_h = 414.0;
+    let rail_h = 446.0;
     let rail_x = w - rail_w - 18.0;
     let rail_y = ((h - 96.0) - rail_h) * 0.50;
     ctx.draw_panel_surface(rail_x, rail_y, rail_w, rail_h, 25.0, 18.0, 0.14, 1.0, [-1e4, -1e4, 1e4, 1e4]);
@@ -143,18 +143,19 @@ pub fn draw_chrome_and_dock(
             Default::default(),
         );
 
-        let nav_items: [(HitId, IconKind, bool, &str); 7] = [
+        let nav_items: [(HitId, IconKind, bool, &str); 8] = [
             (HitId::SwitchView(AppView::Home), IconKind::Home, state.view == AppView::Home, "الرئيسية والمختارات"),
             (HitId::SwitchView(AppView::Reader), IconKind::Book, state.view == AppView::Reader, "المصحف الشريف والقراءة الحرة"),
             (HitId::SwitchView(AppView::Mushaf3D), IconKind::Book3d, state.view == AppView::Mushaf3D, "المصحف الكلاسيكي 3D وتقليب الصفحات"),
             (HitId::ToggleSidebar, IconKind::Search, state.sidebar_open, "فهرس السور الـ ١١٤ والبحث"),
             (HitId::SwitchView(AppView::Khatma), IconKind::Calendar, state.view == AppView::Khatma, "خطة الختمة اليومية"),
             (HitId::SwitchView(AppView::Hifz), IconKind::Pen, state.view == AppView::Hifz, "مُدرّب الحفظ والمراجعة"),
+            (HitId::SwitchView(AppView::Adhkar), IconKind::Adhkar, state.view == AppView::Adhkar, "أذكار الصباح والمساء والورد اليومي"),
             (HitId::SwitchView(AppView::Prayer), IconKind::Clock, state.view == AppView::Prayer, "مواعيد الصلوات — ساعة الأفق"),
         ];
 
         for (i, (hit, icon, active, tip)) in nav_items.into_iter().enumerate() {
-            let cy = rail_y + 56.0 + i as f32 * 36.0;
+            let cy = rail_y + 56.0 + i as f32 * 35.5;
             let bx = b_cx - 16.0;
             let by = cy - 16.0;
             let hovered = ctx.is_hovered(bx, by, 32.0, 32.0);
@@ -181,11 +182,11 @@ pub fn draw_chrome_and_dock(
         }
 
         // Separator + Settings Gear + Help/FAQ Guide
-        let sep_y = rail_y + 306.0;
+        let sep_y = rail_y + 340.0;
         ctx.gpu.draw_line(rail_x + 12.0, sep_y, rail_x + rail_w - 12.0, sep_y, 1.0, ctx.theme.border_subtle);
         let bottom_btns: [(f32, HitId, IconKind, bool, &str); 2] = [
-            (rail_y + 336.0, HitId::OpenSettings, IconKind::Settings, state.active_modal == ActiveModal::Settings, "الإعدادات والمظهر والخلفيات"),
-            (rail_y + 378.0, HitId::OpenHelpGuide, IconKind::Help, state.active_modal == ActiveModal::HelpGuide, "المساعدة والتثبيت والأسئلة الشائعة"),
+            (rail_y + 370.0, HitId::OpenSettings, IconKind::Settings, state.active_modal == ActiveModal::Settings, "الإعدادات والمظهر والخلفيات"),
+            (rail_y + 412.0, HitId::OpenHelpGuide, IconKind::Help, state.active_modal == ActiveModal::HelpGuide, "المساعدة والتثبيت والأسئلة الشائعة"),
         ];
         for (by_c, hid, icon, is_act, tip) in bottom_btns {
             let (stx, sty, ssc, sgl) = ctx.eval_magnetic(&hid, b_cx - 16.0, by_c - 16.0, 32.0, 32.0, 7.5, 0.22);
@@ -252,10 +253,11 @@ pub fn draw_chrome_and_dock(
         }
     }
 
-    // 4. Synced Ayah Subtitle Strip above Player Dock (hidden when dock popover or modal is open to avoid overlap!)
+    // 4. Synced Ayah Subtitle Strip above Player Dock (hidden when popover, modal, or 3D Mushaf is open to avoid overlap/duplication!)
     if state.persisted.show_subtitle_ayah
         && state.active_popover == DockPopover::None
         && state.active_modal == ActiveModal::None
+        && state.view != AppView::Mushaf3D
     {
         let actual_dur = if state.has_exact_duration { Some(state.duration_secs) } else { None };
         let eff_sub = state.active_sync.or_else(|| {

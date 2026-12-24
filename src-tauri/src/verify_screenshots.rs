@@ -201,11 +201,22 @@ pub(crate) fn run_screenshot_verification(ctx: &mut VerifyContext<'_>, out_dir: 
     ctx.state.sidebar_anim.value = 0.0;
     ctx.state.sidebar_anim.target = 0.0;
 
-    // Khatma & Hifz views
+    // Khatma & Hifz views (+ Progressive Word Hiding, Adhkar, and Share Ayah Card!)
     ctx.state.view = AppView::Khatma;
     ctx.render_and_capture(&out_dir.join("khatma.png"));
     ctx.state.view = AppView::Hifz;
+    ctx.state.hifz.hide_mode = crate::audio::hifz::HifzHideMode::PartialWords;
+    ctx.state.hifz.hide_ratio = 0.6;
     ctx.render_and_capture(&out_dir.join("hifz.png"));
+    ctx.state.hifz.hide_mode = crate::audio::hifz::HifzHideMode::Off;
+    ctx.state.view = AppView::Adhkar;
+    ctx.render_and_capture(&out_dir.join("adhkar.png"));
+    ctx.state.view = AppView::Reader;
+    ctx.state.tafsir_surah = 18;
+    ctx.state.tafsir_ayah = 10;
+    ctx.state.active_modal = ActiveModal::ShareCard;
+    ctx.render_and_capture(&out_dir.join("share_card.png"));
+    ctx.state.active_modal = ActiveModal::None;
 
     // Prayer Horizon Dial screenshot
     ctx.state.view = AppView::Prayer;

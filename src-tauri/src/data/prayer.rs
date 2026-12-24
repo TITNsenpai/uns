@@ -142,21 +142,99 @@ pub fn current_utc_ymd_hms() -> (i32, i32, i32, i32, i32, i32, i32, i32, i32) {
 
 #[cfg(not(target_os = "windows"))]
 pub fn current_utc_ymd_hms() -> (i32, i32, i32, i32, i32, i32, i32, i32, i32) {
-    (2026, 12, 7, 1, 12, 0, 0, 14, 0)
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let days = secs.div_euclid(86400);
+    let tod = secs.rem_euclid(86400);
+    let (y, m, d) = civil_from_days(days);
+    // 1970-01-01 was Thursday (4); Sunday=0..Saturday=6 matches Win32 wDayOfWeek
+    let dow = (days + 4).rem_euclid(7) as i32;
+    let uh = (tod / 3600) as i32;
+    let um = ((tod % 3600) / 60) as i32;
+    let us = (tod % 60) as i32;
+    (y, m, d, dow, uh, um, us, uh, um)
 }
 
-fn effective_tz_offset_hours(city: &PrayerCity, month: i32) -> f64 {
-    // Approximate DST rules for Cairo/Jerusalem/London/Europe where DST applies seasonally
-    let in_dst = (4..=10).contains(&month);
-    match city.id {
-        "cairo" | "alexandria" | "jerusalem" | "london" => {
-            if in_dst {
-                city.std_offset_hours + 1.0
+/// Howard Hinnant's civil-from-days algorithm (days since 1970-01-01 -> Y, M, D).
+#[cfg(not(target_os = "windows"))]
+fn civil_from_days(z: i64) -> (i32, i32, i32) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    (y as i32, m as i32, d as i32)
+}
+
+fn days_in_month(year: i32, month: i32) -> i32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+                29
             } else {
-                city.std_offset_hours
+                28
             }
         }
-        _ => city.std_offset_hours,
+        _ => 30,
+    }
+}
+
+/// Day-of-week (0=Sun..6=Sat) via Sakamoto's formula.
+fn day_of_week(year: i32, month: i32, day: i32) -> i32 {
+    const T: [i32; 12] = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+    let y = if month < 3 { year - 1 } else { year };
+    (y + y / 4 - y / 100 + y / 400 + T[(month - 1).clamp(0, 11) as usize] + day).rem_euclid(7)
+}
+
+/// Finds the last occurrence of `target_dow` (0=Sun..6=Sat) in a given `(year, month)`.
+fn last_weekday_of_month(year: i32, month: i32, target_dow: i32) -> i32 {
+    let last_day = days_in_month(year, month);
+    let last_dow = day_of_week(year, month, last_day);
+    let diff = (last_dow - target_dow).rem_euclid(7);
+    last_day - diff
+}
+
+fn effective_tz_offset_hours(city: &PrayerCity, year: i32, month: i32, day: i32) -> f64 {
+    let in_dst = match city.id {
+        // Egypt (Law No. 24 of 2023): last Friday of April through last Thursday of October
+        "cairo" | "alexandria" => {
+            let start_day = last_weekday_of_month(year, 4, 5); // Friday
+            let end_day = last_weekday_of_month(year, 10, 4); // Thursday
+            (month > 4 && month < 10)
+                || (month == 4 && day >= start_day)
+                || (month == 10 && day <= end_day)
+        }
+        // UK BST: last Sunday of March through last Sunday of October (approx day-level)
+        "london" => {
+            let start_day = last_weekday_of_month(year, 3, 0);
+            let end_day = last_weekday_of_month(year, 10, 0);
+            (month > 3 && month < 10)
+                || (month == 3 && day >= start_day)
+                || (month == 10 && day < end_day)
+        }
+        // Jerusalem IDT: Friday before last Sunday of March through last Sunday of October
+        "jerusalem" => {
+            let start_day = (last_weekday_of_month(year, 3, 0) - 2).max(1);
+            let end_day = last_weekday_of_month(year, 10, 0);
+            (month > 3 && month < 10)
+                || (month == 3 && day >= start_day)
+                || (month == 10 && day < end_day)
+        }
+        _ => false,
+    };
+    if in_dst {
+        city.std_offset_hours + 1.0
+    } else {
+        city.std_offset_hours
     }
 }
 
@@ -170,7 +248,7 @@ pub fn compute_prayer_times_for_date(
     utc_sec: i32,
 ) -> DailyPrayerTimes {
     let city = get_city_config(city_id);
-    let tz_offset = effective_tz_offset_hours(city, month);
+    let tz_offset = effective_tz_offset_hours(city, year, month, day);
     let jd = to_julian(year, month, day) - city.lng / (15.0 * 24.0);
     let shift = |h: f64| fix_hour(h + tz_offset - city.lng / 15.0);
     let (_, eqt_noon) = sun_position(jd + 0.5);
@@ -274,5 +352,21 @@ mod tests {
         }
         assert!(p.items[0].minutes >= 240 && p.items[0].minutes <= 360); // Fajr 4:00-6:00 AM
         assert!(p.items[2].minutes >= 690 && p.items[2].minutes <= 780); // Dhuhr 11:30-13:00
+    }
+
+    #[test]
+    fn test_egypt_dst_exact_boundaries_2026() {
+        let cairo = get_city_config("cairo");
+        // In 2026: last Friday of April is April 24; last Thursday of October is October 29.
+        assert_eq!(effective_tz_offset_hours(cairo, 2026, 4, 23), 2.0);
+        assert_eq!(effective_tz_offset_hours(cairo, 2026, 4, 24), 3.0);
+        assert_eq!(effective_tz_offset_hours(cairo, 2026, 10, 29), 3.0);
+        assert_eq!(effective_tz_offset_hours(cairo, 2026, 10, 30), 2.0);
+        // London 2026: last Sunday of March is 29, last Sunday of October is 25.
+        let london = get_city_config("london");
+        assert_eq!(effective_tz_offset_hours(london, 2026, 3, 28), 0.0);
+        assert_eq!(effective_tz_offset_hours(london, 2026, 3, 29), 1.0);
+        assert_eq!(effective_tz_offset_hours(london, 2026, 10, 24), 1.0);
+        assert_eq!(effective_tz_offset_hours(london, 2026, 10, 25), 0.0);
     }
 }

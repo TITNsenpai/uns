@@ -64,11 +64,11 @@ export class AnimatedBookStage {
     while (this.floatLayer.children.length > Math.max(0, 3 - count)) {
       this.floatLayer.firstElementChild?.remove();
     }
-    // Fan 3 vertical Liquid Glass Coverflow cards out from the center spine of the open 3D book
+    // Fan 3 calm, non-overlapping Liquid Glass cards gently above the open book spine
     const fanSlots = [
-      { endX: "-176px", rot: "-9deg", ry: "14deg" },
+      { endX: "-250px", rot: "-4deg", ry: "8deg" },
       { endX: "0px", rot: "0deg", ry: "0deg" },
-      { endX: "176px", rot: "9deg", ry: "-14deg" },
+      { endX: "250px", rot: "4deg", ry: "-8deg" },
     ];
     const waveIdx = this.waveIdx;
     this.waveIdx = (this.waveIdx + 1) % fanSlots.length;

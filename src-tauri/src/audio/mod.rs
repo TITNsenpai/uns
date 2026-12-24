@@ -2,6 +2,7 @@ pub mod ambient_sfx;
 pub mod downloads;
 pub mod hifz;
 pub mod media_player;
+pub mod recorder;
 pub mod sync;
 pub mod vad;
 

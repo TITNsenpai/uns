@@ -483,15 +483,59 @@ pub fn fallback_reciters() -> Vec<ReciterEntry> {
             era_label: eral.into(),
             server: srv.into(),
             fallback_servers: match id {
-                "118_118" => vec!["https://server13.mp3quran.net/husr/".into()],
-                "123_123" => vec!["https://server8.mp3quran.net/afs/".into()],
+                "118_118" => vec![
+                    "https://server13.mp3quran.net/husr/".into(),
+                    "https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/".into(),
+                ],
+                "123_123" => vec![
+                    "https://server8.mp3quran.net/afs/".into(),
+                    "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/".into(),
+                    "https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/1/".into(),
+                ],
+                "112_112" => vec![
+                    "https://server10.mp3quran.net/minsh/".into(),
+                    "https://download.quranicaudio.com/qdc/siddiq_minshawi/murattal/".into(),
+                ],
+                "112_113" => vec![
+                    "https://cdn.islamic.network/quran/audio-surah/128/ar.muhammadsiddiqalminshawimujawwad/".into(),
+                    "https://download.quranicaudio.com/qdc/siddiq_minshawi/mujawwad/".into(),
+                ],
                 "112_10924" => vec!["https://server10.mp3quran.net/minsh/".into()],
-                "51_51" => vec!["https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/".into()],
-                "92_92" => vec!["https://server11.mp3quran.net/yasser/".into()],
-                "31_31" => vec!["https://server7.mp3quran.net/shur/".into()],
+                "51_51" => vec![
+                    "https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/".into(),
+                    "https://cdn.islamic.network/quran/audio-surah/128/ar.abdulbasitmujawwad/".into(),
+                ],
+                "51_53" => vec![
+                    "https://server7.mp3quran.net/basit/".into(),
+                    "https://cdn.islamic.network/quran/audio-surah/128/ar.abdulbasitmurattal/".into(),
+                ],
+                "92_92" => vec![
+                    "https://server11.mp3quran.net/yasser/".into(),
+                    "https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/4/".into(),
+                ],
+                "86_86" => vec![
+                    "https://server6.mp3quran.net/qtm/".into(),
+                    "https://cdn.islamic.network/quran/audio-surah/128/ar.nasseralqatami/".into(),
+                    "https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/3/".into(),
+                ],
+                "31_31" => vec![
+                    "https://server7.mp3quran.net/shur/".into(),
+                    "https://cdn.islamic.network/quran/audio-surah/128/ar.saudalshuraim/".into(),
+                ],
                 "54_54" => vec!["https://server11.mp3quran.net/sds/".into()],
                 "102_102" => vec!["https://server12.mp3quran.net/maher/".into()],
                 "12_12" => vec!["https://server6.mp3quran.net/abkr/".into()],
+                "4_4" => vec![
+                    "https://server11.mp3quran.net/shatri/".into(),
+                    "https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/2/".into(),
+                ],
+                "89_89" => vec![
+                    "https://server8.mp3quran.net/hani/".into(),
+                    "https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/5/".into(),
+                ],
+                "106_106" => vec![
+                    "https://cdn.islamic.network/quran/audio-surah/128/ar.mohamedtablawi/".into(),
+                ],
                 "cur_omar_hisham" => vec!["https://archive.org/download/omar-hisham-al-arabi/".into()],
                 _ => Vec::new(),
             },
@@ -504,6 +548,36 @@ pub fn fallback_reciters() -> Vec<ReciterEntry> {
         .collect()
 }
 
+/// Formats a Surah MP3 URL for any supported hosting platform:
+/// - `{surah:03}` / `{surah}` explicit templates
+/// - Unpadded (`1.mp3`): `cdn.islamic.network/quran/audio-surah/`, `Quran-Audio-Chapters/`, `download.quranicaudio.com/qdc/`
+/// - Zero-padded 3-digit (`001.mp3`): `mp3quran.net`, `download.quranicaudio.com/quran/`, `archive.org`
+pub fn format_surah_url(server_or_template: &str, surah: u16) -> String {
+    let trimmed = server_or_template.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    if trimmed.contains("{surah:03}") {
+        return trimmed.replace("{surah:03}", &format!("{surah:03}"));
+    }
+    if trimmed.contains("{surah}") {
+        return trimmed.replace("{surah}", &surah.to_string());
+    }
+    let base = if trimmed.ends_with('/') {
+        trimmed.to_string()
+    } else {
+        format!("{trimmed}/")
+    };
+    let use_unpadded = base.contains("cdn.islamic.network/quran/audio-surah/")
+        || base.contains("The-Quran-Project/Quran-Audio-Chapters/")
+        || base.contains("download.quranicaudio.com/qdc/");
+    if use_unpadded {
+        format!("{base}{surah}.mp3")
+    } else {
+        format!("{base}{surah:03}.mp3")
+    }
+}
+
 pub fn build_surah_urls(reciter: &ReciterEntry, surah: u16) -> Vec<String> {
     let mut urls = Vec::new();
     let mut push = |u: String| {
@@ -513,14 +587,17 @@ pub fn build_surah_urls(reciter: &ReciterEntry, surah: u16) -> Vec<String> {
     };
     if let Some(map) = &reciter.qa_file_map {
         if let Some(file) = map.get(&surah) {
-            push(format!("{}{}", reciter.server, file));
+            let base = if reciter.server.ends_with('/') {
+                reciter.server.clone()
+            } else {
+                format!("{}/", reciter.server)
+            };
+            push(format!("{base}{file}"));
         }
     }
-    let padded = format!("{:03}.mp3", surah);
-    push(format!("{}{}", reciter.server, padded));
+    push(format_surah_url(&reciter.server, surah));
     for srv in &reciter.fallback_servers {
-        let base = if srv.ends_with('/') { srv.clone() } else { format!("{srv}/") };
-        push(format!("{base}{padded}"));
+        push(format_surah_url(srv, surah));
     }
     urls
 }
@@ -586,5 +663,29 @@ mod tests {
             "quranComId": 173
         }]));
         assert_eq!(parsed[0].quran_com_id, None);
+    }
+
+    #[test]
+    fn test_format_surah_url_padded_vs_unpadded() {
+        assert_eq!(
+            format_surah_url("https://cdn.mp3quran.net/audio/mahmoud-husary/r1/", 1),
+            "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/001.mp3"
+        );
+        assert_eq!(
+            format_surah_url("https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/", 1),
+            "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/1.mp3"
+        );
+        assert_eq!(
+            format_surah_url("https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/1/", 18),
+            "https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/1/18.mp3"
+        );
+        assert_eq!(
+            format_surah_url("https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/", 2),
+            "https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/2.mp3"
+        );
+        assert_eq!(
+            format_surah_url("https://example.org/r/{surah:03}.mp3", 9),
+            "https://example.org/r/009.mp3"
+        );
     }
 }

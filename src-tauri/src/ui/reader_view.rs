@@ -329,10 +329,26 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
                     if cy + ch >= body_y && cy <= body_y + body_h {
                         if let Some(sp) = ch_item.spans.first() {
                             let is_act = active_ayah == Some(sp.ayah_num);
+                            let bm_key = format!("{}:{}", surah.n, sp.ayah_num);
+                            let bm_col = state
+                                .persisted
+                                .colored_bookmarks
+                                .get(&bm_key)
+                                .map(|c| crate::ui::state_ui::bookmark_color_rgba(c))
+                                .or_else(|| {
+                                    state
+                                        .persisted
+                                        .bookmarks
+                                        .contains(&bm_key)
+                                        .then_some([0.95, 0.78, 0.34, 0.94])
+                                });
                             let bg = if is_act { [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.20] } else { [1.0, 1.0, 1.0, 0.05] };
                             ctx.gpu.fill_rounded(card_x, cy, card_w, ch, 16.0, bg);
                             if is_act {
                                 ctx.gpu.stroke_rounded(card_x, cy, card_w, ch, 16.0, 1.0, [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.50]);
+                            }
+                            if let Some(bc) = bm_col {
+                                ctx.gpu.fill_circle(card_x + card_w - 11.0, cy + 16.0, 4.5, bc);
                             }
                             if let Some(l) = &ch_item.layout {
                                 if is_act {
@@ -366,9 +382,28 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
                         if let Some(l) = &ch_item.layout {
                             for sp in &ch_item.spans {
                                 let is_act = active_ayah == Some(sp.ayah_num);
-                                for b in &sp.boxes {
+                                let bm_key = format!("{}:{}", surah.n, sp.ayah_num);
+                                let bm_col = state
+                                    .persisted
+                                    .colored_bookmarks
+                                    .get(&bm_key)
+                                    .map(|c| crate::ui::state_ui::bookmark_color_rgba(c))
+                                    .or_else(|| {
+                                        state
+                                            .persisted
+                                            .bookmarks
+                                            .contains(&bm_key)
+                                            .then_some([0.95, 0.78, 0.34, 0.94])
+                                    });
+                                for (bi, b) in sp.boxes.iter().enumerate() {
                                     if is_act {
                                         ctx.gpu.fill_rounded(para_x + b.left - 3.0, cy + b.top - 2.0, b.width + 6.0, b.height + 4.0, 8.0, [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.14]);
+                                    }
+                                    if let Some(bc) = bm_col {
+                                        ctx.gpu.fill_rounded(para_x + b.left, cy + b.top + b.height - 2.0, b.width, 2.2, 1.1, [bc[0], bc[1], bc[2], 0.78]);
+                                        if bi == 0 {
+                                            ctx.gpu.fill_circle(para_x + b.left + b.width + 3.0, cy + b.top + 8.0, 3.2, bc);
+                                        }
                                     }
                                     state.reader_click_ayahs.push((para_x + b.left, cy + b.top, b.width, b.height, sp.ayah_num));
                                 }
@@ -458,8 +493,8 @@ pub fn draw_tafsir_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f
         ctx.gpu.fill_rounded(0.0, 0.0, w, h, 0.0, [0.0, 0.0, 0.0, 0.45]);
         ctx.add_hit(HitId::CloseModal, 0.0, 0.0, w, h, None, false);
     }
-    let mw = 540.0f32.min(w - 80.0);
-    let mh = 410.0f32.min(h - 100.0);
+    let mw = 580.0f32.min(w - 64.0);
+    let mh = 452.0f32.min(h - 84.0);
     let mx = (w - mw) * 0.5;
     let my = (h - mh) * 0.5;
     ctx.draw_panel_surface(mx, my, mw, mh, 26.0, 24.0, 0.24, 1.0, [-1e4, -1e4, 1e4, 1e4]);
@@ -491,7 +526,7 @@ pub fn draw_tafsir_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f
         ),
         None => ("جاري تحميل التفسير الميسر...", ctx.theme.text_secondary),
     };
-    let clip_h = (mh - 210.0).max(24.0);
+    let clip_h = (mh - 248.0).max(24.0);
     ctx.gpu.push_clip(mx + 22.0, my + 144.0, mw - 44.0, clip_h);
     ctx.gpu.draw_text(
         tafsir_text,
@@ -509,8 +544,38 @@ pub fn draw_tafsir_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f
     );
     ctx.gpu.pop_clip();
 
-    ctx.draw_pill(HitId::TafsirListenFromHere, mx + mw - 186.0, my + mh - 52.0, 164.0, 34.0, "استمع من هذه الآية", false, true, 12.5, None);
-    ctx.draw_pill(HitId::TafsirBookmark, mx + mw - 350.0, my + mh - 52.0, 152.0, 34.0, "حفظ علامة مرجعية", false, false, 12.5, None);
+    // Colored Bookmarks row
+    let bm_key = format!("{}:{}", state.tafsir_surah, state.tafsir_ayah);
+    let cur_bm_col = state.persisted.colored_bookmarks.get(&bm_key).map(String::as_str);
+    let bm_y = my + mh - 92.0;
+    ctx.gpu.draw_text("علامة ملوّنة:", mx + mw - 102.0, bm_y, 80.0, 28.0, FontRole::CairoSemiBold, 11.2, ctx.theme.text_secondary, HAlign::Right, VAlign::Center, false, true);
+    let swatches: [(&str, &str); 4] = [
+        ("gold", "ذهبي"),
+        ("emerald", "زمردي"),
+        ("sapphire", "سماوي"),
+        ("crimson", "ياقوتي"),
+    ];
+    let mut sx = mx + mw - 110.0;
+    for (ck, lbl) in swatches {
+        sx -= 28.0;
+        let rgba = crate::ui::state_ui::bookmark_color_rgba(ck);
+        let active = cur_bm_col == Some(ck);
+        ctx.gpu.fill_circle(sx + 12.0, bm_y + 14.0, if active { 11.5 } else { 9.5 }, rgba);
+        if active {
+            ctx.gpu.stroke_circle(sx + 12.0, bm_y + 14.0, 13.0, 1.5, [1.0, 1.0, 1.0, 0.95]);
+        }
+        ctx.add_hit(HitId::TafsirBookmarkColor(ck), sx, bm_y + 1.0, 24.0, 26.0, Some(lbl), true);
+        sx -= 8.0;
+    }
+    if cur_bm_col.is_some() || state.persisted.bookmarks.contains(&bm_key) {
+        ctx.draw_pill(HitId::TafsirRemoveBookmark, sx - 86.0, bm_y + 1.0, 78.0, 26.0, "إزالة العلامة", false, false, 10.2, None);
+    }
+
+    // Bottom Actions Row: Listen / Share Card / Copy Ayah
+    let act_y = my + mh - 50.0;
+    ctx.draw_pill(HitId::TafsirListenFromHere, mx + mw - 178.0, act_y, 156.0, 34.0, "استمع من هذه الآية", false, true, 12.0, None);
+    ctx.draw_pill(HitId::TafsirOpenShareCard, mx + mw - 332.0, act_y, 144.0, 34.0, "مشاركة كصورة", false, false, 11.6, Some("إنشاء بطاقة PNG ١٠٨٠×١٠٨٠"));
+    ctx.draw_pill(HitId::TafsirCopyAyah, mx + mw - 442.0, act_y, 100.0, 34.0, "نسخ الآية", false, false, 11.4, None);
 }
 
 pub fn draw_playlist_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32) {
