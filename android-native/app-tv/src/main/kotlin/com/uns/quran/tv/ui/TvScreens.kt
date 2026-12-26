@@ -300,12 +300,13 @@ fun TvHomeScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        val mirrorCount = rec.fallbackServers.size + if (rec.qfServer != null) 1 else 0
                         Text(
-                            when (rec.fallbackServers.size) {
+                            when (mirrorCount) {
                                 0 -> rec.readingTypeLabel
                                 1 -> "+مصدر احتياطي"
                                 2 -> "+مصدران احتياطيان"
-                                else -> "+${toArabicDigits(rec.fallbackServers.size)} مصادر"
+                                else -> "+${toArabicDigits(mirrorCount)} مصادر"
                             },
                             fontFamily = fonts.cairo,
                             fontSize = 10.5.sp,
@@ -504,12 +505,13 @@ fun TvRecitersScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (rec.fallbackServers.isNotEmpty()) {
+                                val mirrorCount = rec.fallbackServers.size + if (rec.qfServer != null) 1 else 0
+                                if (mirrorCount > 0) {
                                     Text(
-                                        when (rec.fallbackServers.size) {
+                                        when (mirrorCount) {
                                             1 -> "+مصدر احتياطي"
                                             2 -> "+مصدران احتياطيان"
-                                            else -> "+${toArabicDigits(rec.fallbackServers.size)} مصادر احتياطية"
+                                            else -> "+${toArabicDigits(mirrorCount)} مصادر احتياطية"
                                         },
                                         fontFamily = fonts.cairo,
                                         fontSize = 10.5.sp,

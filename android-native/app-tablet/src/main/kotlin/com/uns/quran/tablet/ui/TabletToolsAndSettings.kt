@@ -834,7 +834,8 @@ fun TabletRecitersSheet(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(rec.name, fontFamily = fonts.cairo, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${rec.readingTypeLabel}$styleNote • ${rec.riwaya}${if (rec.fallbackServers.isNotEmpty()) " • +${toArabicDigits(rec.fallbackServers.size)}" else ""}", fontFamily = fonts.cairo, fontSize = 10.5.sp, color = palette.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val mirrorCount = rec.fallbackServers.size + if (rec.qfServer != null) 1 else 0
+                                Text("${rec.readingTypeLabel}$styleNote • ${rec.riwaya}${if (mirrorCount > 0) " • +${toArabicDigits(mirrorCount)}" else ""}", fontFamily = fonts.cairo, fontSize = 10.5.sp, color = palette.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             IconButton(onClick = { onToggleFav(rec.id) }) {
                                 Icon(if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "مفضلة", tint = if (isFav) Color(0xFFFA7080) else palette.textSecondary)

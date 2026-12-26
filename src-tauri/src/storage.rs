@@ -386,6 +386,7 @@ mod tests {
         assert!(validate_audio_url("https://audio.qurancdn.com/Alafasy/mp3/001.mp3").is_ok());
         assert!(validate_audio_url("https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/1.mp3").is_ok());
         assert!(validate_audio_url("https://mirrors.quranicaudio.com/quran/mishary_rashid_al_afasy/001.mp3").is_ok());
+        assert!(validate_audio_url("https://media.quranify.pro/audio/reciter_audios/118/118/1179.mp3").is_ok());
         assert!(validate_audio_url("https://raw.githubusercontent.com/The-Quran-Project/Quran-Audio-Chapters/main/Data/1/1.mp3").is_ok());
         assert!(validate_audio_url("https://raw.githubusercontent.com/evil/repo/main/001.mp3").is_err());
         assert!(validate_audio_url("http://cdn.mp3quran.net/audio/mahmoud-husary/r1/001.mp3").is_err());

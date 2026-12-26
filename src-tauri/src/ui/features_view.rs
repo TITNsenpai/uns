@@ -676,7 +676,8 @@ pub fn draw_reciters_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
         } else {
             &r.riwaya
         };
-        let badge = match r.fallback_servers.len() {
+        let mirror_count = r.fallback_servers.len() + usize::from(r.qf_server.is_some());
+        let badge = match mirror_count {
             0 => base_badge.to_string(),
             1 => format!("{base_badge} • +مصدر احتياطي"),
             2 => format!("{base_badge} • +مصدران احتياطيان"),

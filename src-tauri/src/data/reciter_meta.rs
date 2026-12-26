@@ -21,6 +21,8 @@ pub struct ReciterEntry {
     pub quran_com_id: Option<u16>,
     pub qa_qari_id: Option<i64>,
     pub qa_file_map: Option<HashMap<u16, String>>,
+    pub qf_server: Option<String>,
+    pub qf_file_map: Option<HashMap<u16, String>>,
 }
 
 #[derive(Debug, Clone)]
@@ -128,6 +130,22 @@ const EXTRA_PHOTOS: &[(&str, &str)] = &[
     ("أيمن رشدي سويد", "assets/reciters/qf_ayman-rushdi-suwaid-sy.jpg"),
     ("محمد أيوب عاصف", "assets/reciters/qf_mohammad-ayyub-asif-gb.jpg"),
     ("فاتح سفرجيك", "assets/reciters/qf_fatih-seferagic-us.jpg"),
+    ("عبدالرحمن الزواوي", "assets/reciters/qf_abdelrahman-el-zwawy-eg.jpg"),
+    ("عبدالباسط قوبيلوف", "assets/reciters/qf_abdulbasit-qobilov-uz.jpg"),
+    ("عبدالله البخاري", "assets/reciters/qf_abdullah-bukhari-in.jpg"),
+    ("أحمد ماغوميدكاميلوف", "assets/reciters/qf_ahmad-magomedkamilov-ru-da.jpg"),
+    ("أحمد كاسب", "assets/reciters/qf_ahmed-kaseb-eg.jpg"),
+    ("علاء عقل", "assets/reciters/qf_alaa-aqel-eg.jpg"),
+    ("عليجون فيض الله", "assets/reciters/qf_alijon-fayzulloh-uz.jpg"),
+    ("أربي الشيشاني", "assets/reciters/qf_arbi-ash-shishani-ru-ce.jpg"),
+    ("دانيور فايز", "assets/reciters/qf_doniyor-fayz-uz.jpg"),
+    ("حاتم فريد الواعر", "assets/reciters/qf_hatem-fareed-al-waer-eg.jpg"),
+    ("إخلاص صالح", "assets/reciters/qf_ihlas-salih-kz.jpg"),
+    ("مهدي الشيشاني", "assets/reciters/qf_mahdi-ash-shishani-ru-ce.jpg"),
+    ("محمدلائق أمينوف", "assets/reciters/qf_muhammadloiq-aminov-uz.jpg"),
+    ("صراط الله راؤوبوف", "assets/reciters/qf_siratullo-raupov-tj.jpg"),
+    ("إرغين كوماروف", "assets/reciters/qf_yergen-kumarov-kz.jpg"),
+    ("إركنبيك شوكاي", "assets/reciters/qf_yerkinbek-shoqai-kz.jpg"),
 ];
 
 pub fn normalize_reciter_search(s: &str) -> String {
@@ -210,55 +228,63 @@ pub fn get_variant_short_label(reciter: &ReciterEntry) -> String {
     let s = reciter.style.as_str();
     let rw = if reciter.riwaya.is_empty() { "حفص عن عاصم" } else { &reciter.riwaya };
     let rt = reciter.reading_type.as_str();
+    let is_qf = reciter.id.starts_with("qf_") || s.contains("Quranify");
+    let qf_tag = if is_qf { " (Quranify)" } else { "" };
 
     match rt {
         "muallim" => {
-            if s.contains("أطفال") || s.contains("اطفال") { "المعلم للأطفال".into() }
-            else if s.contains("القصر") { "المعلم بالقصر".into() }
-            else { "المصحف المعلم".into() }
+            if s.contains("أطفال") || s.contains("اطفال") { format!("المعلم للأطفال{qf_tag}") }
+            else if s.contains("القصر") { format!("المعلم بالقصر{qf_tag}") }
+            else { format!("المصحف المعلم{qf_tag}") }
         }
         "mujawwad" => {
             if rw != "حفص عن عاصم" {
-                format!("مجود • {}", rw.split(" عن ").next().unwrap_or(rw))
+                format!("مجود • {}{qf_tag}", rw.split(" عن ").next().unwrap_or(rw))
             } else if s.contains("التوسط") {
-                "المجود بالتوسط".into()
+                format!("المجود بالتوسط{qf_tag}")
             } else if reciter.qa_qari_id.is_some() {
-                "المصحف المجود (أرشيف)".into()
+                format!("المصحف المجود (أرشيف){qf_tag}")
             } else {
-                "المصحف المجود".into()
+                format!("المصحف المجود{qf_tag}")
             }
         }
         "taraweeh" => {
             if !reciter.era_label.is_empty() {
-                format!("تراويح • {}", reciter.era_label)
+                format!("تراويح • {}{qf_tag}", reciter.era_label)
             } else if !s.is_empty() {
-                s.to_string()
+                format!("{s}{qf_tag}")
             } else {
-                "تراويح".into()
+                format!("تراويح{qf_tag}")
             }
         }
         "special" => {
-            if s.contains("الإذاعة") { "تسجيل الإذاعة".into() }
-            else if s.contains("1967") || s.contains("1387") { "تسجيل ١٩٦٧م".into() }
-            else if s.contains("الأستوديو") || s.contains("ستديو") { "تسجيل الأستوديو".into() }
-            else if s.contains("مميزة") { "تلاوة مميزة".into() }
+            if s.contains("الإذاعة") { format!("تسجيل الإذاعة{qf_tag}") }
+            else if s.contains("1967") || s.contains("1387") { format!("تسجيل ١٩٦٧م{qf_tag}") }
+            else if s.contains("الأستوديو") || s.contains("ستديو") { format!("تسجيل الأستوديو{qf_tag}") }
+            else if s.contains("مميزة") { format!("تلاوة مميزة{qf_tag}") }
             else if !reciter.era_label.is_empty() {
-                format!("{} ({})", s.split('—').next().unwrap_or(s).trim(), reciter.era_label)
+                format!("{} ({}){qf_tag}", s.split('—').next().unwrap_or(s).trim(), reciter.era_label)
             } else {
                 s.to_string()
             }
         }
         _ => {
             if rw != "حفص عن عاصم" {
-                if s.contains("الأزرق") { "ورش (الأزرق)".into() }
-                else if s.contains("الأصبهاني") { "ورش (الأصبهاني)".into() }
-                else if s.contains("أبي نشيط") { "قالون (أبي نشيط)".into() }
-                else if s.contains("بالقصر") { "قالون بالقصر".into() }
+                if s.contains("الأزرق") { format!("ورش (الأزرق){qf_tag}") }
+                else if s.contains("الأصبهاني") { format!("ورش (الأصبهاني){qf_tag}") }
+                else if s.contains("أبي نشيط") { format!("قالون (أبي نشيط){qf_tag}") }
+                else if s.contains("بالقصر") { format!("قالون بالقصر{qf_tag}") }
                 else if reciter.qa_qari_id.is_some() { format!("{rw} (أرشيف)") }
-                else { rw.to_string() }
+                else { format!("{rw}{qf_tag}") }
             } else {
-                let archive = if reciter.qa_qari_id.is_some() && reciter.era_label.is_empty() { " (أرشيف)" } else { "" };
-                if s.contains("جودة أستوديو") { "مرتل • أستوديو".into() }
+                let archive = if is_qf {
+                    " (Quranify)"
+                } else if reciter.qa_qari_id.is_some() && reciter.era_label.is_empty() {
+                    " (أرشيف)"
+                } else {
+                    ""
+                };
+                if s.contains("جودة أستوديو") { format!("مرتل • أستوديو{qf_tag}") }
                 else if reciter.qa_qari_id.is_some() && !reciter.era_label.is_empty() { format!("مرتل • {}", reciter.era_label) }
                 else { format!("حفص • مرتل{archive}") }
             }
@@ -382,6 +408,10 @@ struct RawReciter {
     #[serde(default)]
     qa_file_map: Option<HashMap<String, String>>,
     #[serde(default)]
+    qf_server: Option<String>,
+    #[serde(default)]
+    qf_file_map: Option<HashMap<String, String>>,
+    #[serde(default)]
     reading_type: String,
     #[serde(default)]
     reading_type_label: String,
@@ -419,6 +449,11 @@ pub fn parse_catalog_value(val: Value) -> Vec<ReciterEntry> {
                     .filter_map(|(k, v)| k.parse::<u16>().ok().map(|num| (num, v)))
                     .collect()
             });
+            let qf_map = raw.qf_file_map.map(|m| {
+                m.into_iter()
+                    .filter_map(|(k, v)| k.parse::<u16>().ok().map(|num| (num, v)))
+                    .collect()
+            });
             out.push(ReciterEntry {
                 reciter_key: get_reciter_base_key(&raw.name),
                 id: raw.id,
@@ -436,6 +471,8 @@ pub fn parse_catalog_value(val: Value) -> Vec<ReciterEntry> {
                 quran_com_id: qcom,
                 qa_qari_id: raw.qa_qari_id,
                 qa_file_map: file_map,
+                qf_server: raw.qf_server,
+                qf_file_map: qf_map,
             });
         }
     }
@@ -544,6 +581,8 @@ pub fn fallback_reciters() -> Vec<ReciterEntry> {
             quran_com_id: qcom,
             qa_qari_id: qa,
             qa_file_map: None,
+            qf_server: None,
+            qf_file_map: None,
         })
         .collect()
 }
@@ -595,9 +634,23 @@ pub fn build_surah_urls(reciter: &ReciterEntry, surah: u16) -> Vec<String> {
             push(format!("{base}{file}"));
         }
     }
-    push(format_surah_url(&reciter.server, surah));
+    if !reciter.server.contains("media.quranify.pro") {
+        push(format_surah_url(&reciter.server, surah));
+    }
     for srv in &reciter.fallback_servers {
-        push(format_surah_url(srv, surah));
+        if !srv.contains("media.quranify.pro") {
+            push(format_surah_url(srv, surah));
+        }
+    }
+    if let (Some(qf_srv), Some(qf_map)) = (&reciter.qf_server, &reciter.qf_file_map) {
+        if let Some(file) = qf_map.get(&surah) {
+            let base = if qf_srv.ends_with('/') {
+                qf_srv.clone()
+            } else {
+                format!("{qf_srv}/")
+            };
+            push(format!("{base}{file}"));
+        }
     }
     urls
 }
@@ -687,5 +740,62 @@ mod tests {
             format_surah_url("https://example.org/r/{surah:03}.mp3", 9),
             "https://example.org/r/009.mp3"
         );
+    }
+
+    #[test]
+    fn test_build_surah_urls_quranify_primary_and_mirror() {
+        let mut qf_primary_map = HashMap::new();
+        qf_primary_map.insert(2, "17518.mp3".to_string());
+        let qf_only = ReciterEntry {
+            id: "qf_21207_100008".into(),
+            name: "أديان الحميدي".into(),
+            style: "حفص عن عاصم - مرتل — Quranify".into(),
+            reciter_key: "اديان الحميدي".into(),
+            reading_type: "murattal".into(),
+            reading_type_label: "المصحف المرتل (الترتيل)".into(),
+            riwaya: "حفص عن عاصم".into(),
+            era: "recent".into(),
+            era_label: "Quranify • سنغافورة".into(),
+            server: "https://media.quranify.pro/audio/reciter_audios/21207/100008/".into(),
+            fallback_servers: vec![],
+            surahs: vec![2],
+            timing_id: None,
+            quran_com_id: None,
+            qa_qari_id: None,
+            qa_file_map: Some(qf_primary_map),
+            qf_server: None,
+            qf_file_map: None,
+        };
+        let urls = build_surah_urls(&qf_only, 2);
+        assert_eq!(urls, vec!["https://media.quranify.pro/audio/reciter_audios/21207/100008/17518.mp3"]);
+        assert!(urls.iter().all(|u| !u.ends_with("/002.mp3")));
+        assert!(get_variant_short_label(&qf_only).contains("Quranify"));
+
+        let mut mirror_map = HashMap::new();
+        mirror_map.insert(1, "1179.mp3".to_string());
+        let mp3q_with_qf = ReciterEntry {
+            id: "118_118".into(),
+            name: "محمود خليل الحصري".into(),
+            style: "حفص عن عاصم - مرتل".into(),
+            reciter_key: "محمود خليل الحصري".into(),
+            reading_type: "murattal".into(),
+            reading_type_label: "المصحف المرتل (الترتيل)".into(),
+            riwaya: "حفص عن عاصم".into(),
+            era: "classic".into(),
+            era_label: "الزمن الذهبي".into(),
+            server: "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/".into(),
+            fallback_servers: vec!["https://server13.mp3quran.net/husr/".into()],
+            surahs: vec![1],
+            timing_id: Some(118),
+            quran_com_id: Some(6),
+            qa_qari_id: None,
+            qa_file_map: None,
+            qf_server: Some("https://media.quranify.pro/audio/reciter_audios/118/118/".into()),
+            qf_file_map: Some(mirror_map),
+        };
+        let m_urls = build_surah_urls(&mp3q_with_qf, 1);
+        assert_eq!(m_urls[0], "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/001.mp3");
+        assert_eq!(m_urls[1], "https://server13.mp3quran.net/husr/001.mp3");
+        assert_eq!(m_urls[2], "https://media.quranify.pro/audio/reciter_audios/118/118/1179.mp3");
     }
 }

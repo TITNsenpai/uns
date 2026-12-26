@@ -191,5 +191,69 @@ export const EXTRA_RECITER_PHOTOS = [
   {
     "match": "فاتح سفرجيك",
     "photo": "assets/reciters/qf_fatih-seferagic-us.jpg"
+  },
+  {
+    "match": "عبدالرحمن الزواوي",
+    "photo": "assets/reciters/qf_abdelrahman-el-zwawy-eg.jpg"
+  },
+  {
+    "match": "عبدالباسط قوبيلوف",
+    "photo": "assets/reciters/qf_abdulbasit-qobilov-uz.jpg"
+  },
+  {
+    "match": "عبدالله البخاري",
+    "photo": "assets/reciters/qf_abdullah-bukhari-in.jpg"
+  },
+  {
+    "match": "أحمد ماغوميدكاميلوف",
+    "photo": "assets/reciters/qf_ahmad-magomedkamilov-ru-da.jpg"
+  },
+  {
+    "match": "أحمد كاسب",
+    "photo": "assets/reciters/qf_ahmed-kaseb-eg.jpg"
+  },
+  {
+    "match": "علاء عقل",
+    "photo": "assets/reciters/qf_alaa-aqel-eg.jpg"
+  },
+  {
+    "match": "عليجون فيض الله",
+    "photo": "assets/reciters/qf_alijon-fayzulloh-uz.jpg"
+  },
+  {
+    "match": "أربي الشيشاني",
+    "photo": "assets/reciters/qf_arbi-ash-shishani-ru-ce.jpg"
+  },
+  {
+    "match": "دانيور فايز",
+    "photo": "assets/reciters/qf_doniyor-fayz-uz.jpg"
+  },
+  {
+    "match": "حاتم فريد الواعر",
+    "photo": "assets/reciters/qf_hatem-fareed-al-waer-eg.jpg"
+  },
+  {
+    "match": "إخلاص صالح",
+    "photo": "assets/reciters/qf_ihlas-salih-kz.jpg"
+  },
+  {
+    "match": "مهدي الشيشاني",
+    "photo": "assets/reciters/qf_mahdi-ash-shishani-ru-ce.jpg"
+  },
+  {
+    "match": "محمدلائق أمينوف",
+    "photo": "assets/reciters/qf_muhammadloiq-aminov-uz.jpg"
+  },
+  {
+    "match": "صراط الله راؤوبوف",
+    "photo": "assets/reciters/qf_siratullo-raupov-tj.jpg"
+  },
+  {
+    "match": "إرغين كوماروف",
+    "photo": "assets/reciters/qf_yergen-kumarov-kz.jpg"
+  },
+  {
+    "match": "إركنبيك شوكاي",
+    "photo": "assets/reciters/qf_yerkinbek-shoqai-kz.jpg"
   }
 ];

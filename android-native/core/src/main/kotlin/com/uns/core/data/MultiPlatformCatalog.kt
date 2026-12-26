@@ -25,7 +25,8 @@ object MultiPlatformCatalog {
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    private const val CACHE_FILE = "reciters_catalog_v9.json"
+    private const val CACHE_FILE = "reciters_catalog_v10.json"
+    private val LEGACY_CACHE_FILES = listOf("reciters_catalog_v8.json", "reciters_catalog_v9.json")
     private const val MP3QURAN_V3 = "https://www.mp3quran.net/api/v3/reciters?language=ar"
     private const val MP3QURAN_TIMING_READS = "https://www.mp3quran.net/api/v3/ayat_timing/reads"
     private const val MP3QURAN_V4 = "https://api.mp3quran.net/v4/recitations"
@@ -45,6 +46,7 @@ object MultiPlatformCatalog {
         "المعيقلي" to "reciters/muaiqly.jpg",
         "الحذيفي" to "reciters/hudhaify.jpg",
         "علي جابر" to "reciters/alijaber.jpg",
+        "محمد أيوب عاصف" to "reciters/qf_mohammad-ayyub-asif-gb.jpg",
         "محمد أيوب" to "reciters/ayyub.jpg",
         "الدوسري" to "reciters/dosari.jpg",
         "القطامي" to "reciters/qatami.jpg",
@@ -82,6 +84,27 @@ object MultiPlatformCatalog {
         "عبدالعزيز سحيم" to "reciters/qf_abdulaziz-al-sheim-dz.jpg",
         "هزاع البلوشي" to "reciters/hazza.jpg",
         "يونس اسويلص" to "reciters/qf_younes-souilass-ma.jpg",
+        "يوسف الدغوش" to "reciters/qf_youssef-edghouch-ma.jpg",
+        "أيمن رشدي سويد" to "reciters/qf_ayman-rushdi-suwaid-sy.jpg",
+        "فاتح سفرجيك" to "reciters/qf_fatih-seferagic-us.jpg",
+        "عمر بن ضياء الدين" to "reciters/qf_omar-bn-diaaaldeen-eg.jpg",
+        "عبيدة موفق" to "reciters/qf_obaida-muafaq-iq.jpg",
+        "عبدالرحمن الزواوي" to "reciters/qf_abdelrahman-el-zwawy-eg.jpg",
+        "عبدالباسط قوبيلوف" to "reciters/qf_abdulbasit-qobilov-uz.jpg",
+        "عبدالله البخاري" to "reciters/qf_abdullah-bukhari-in.jpg",
+        "أحمد ماغوميدكاميلوف" to "reciters/qf_ahmad-magomedkamilov-ru-da.jpg",
+        "أحمد كاسب" to "reciters/qf_ahmed-kaseb-eg.jpg",
+        "علاء عقل" to "reciters/qf_alaa-aqel-eg.jpg",
+        "عليجون فيض الله" to "reciters/qf_alijon-fayzulloh-uz.jpg",
+        "أربي الشيشاني" to "reciters/qf_arbi-ash-shishani-ru-ce.jpg",
+        "دانيور فايز" to "reciters/qf_doniyor-fayz-uz.jpg",
+        "حاتم فريد الواعر" to "reciters/qf_hatem-fareed-al-waer-eg.jpg",
+        "إخلاص صالح" to "reciters/qf_ihlas-salih-kz.jpg",
+        "مهدي الشيشاني" to "reciters/qf_mahdi-ash-shishani-ru-ce.jpg",
+        "محمدلائق أمينوف" to "reciters/qf_muhammadloiq-aminov-uz.jpg",
+        "صراط الله راؤوبوف" to "reciters/qf_siratullo-raupov-tj.jpg",
+        "إرغين كوماروف" to "reciters/qf_yergen-kumarov-kz.jpg",
+        "إركنبيك شوكاي" to "reciters/qf_yerkinbek-shoqai-kz.jpg",
     )
 
     private val ISLAMIC_NETWORK_MAP: Map<String, Pair<String, String>> = mapOf(
@@ -150,9 +173,18 @@ object MultiPlatformCatalog {
             val base = if (reciter.server.endsWith("/")) reciter.server else "${reciter.server}/"
             out.add("$base$file")
         }
-        formatSurahUrl(reciter.server, surah).takeIf { it.isNotEmpty() }?.let(out::add)
+        if (!reciter.server.contains("media.quranify.pro")) {
+            formatSurahUrl(reciter.server, surah).takeIf { it.isNotEmpty() }?.let(out::add)
+        }
         for (fb in reciter.fallbackServers) {
+            if (fb.contains("media.quranify.pro")) continue
             formatSurahUrl(fb, surah).takeIf { it.isNotEmpty() }?.let(out::add)
+        }
+        val qfSrv = reciter.qfServer
+        val qfFile = reciter.qfFileMap[surah.toString()]
+        if (!qfSrv.isNullOrBlank() && !qfFile.isNullOrBlank()) {
+            val base = if (qfSrv.endsWith("/")) qfSrv else "$qfSrv/"
+            out.add("$base$qfFile")
         }
         return out.toList()
     }
@@ -166,6 +198,7 @@ object MultiPlatformCatalog {
             host == "download.quranicaudio.com" || host == "mirrors.quranicaudio.com" ||
             host == "verses.quran.com" || host == "audio.qurancdn.com" ||
             host == "cdn.islamic.network" || host == "everyayah.com" || host.endsWith(".everyayah.com") ||
+            host == "media.quranify.pro" ||
             host == "archive.org" || host.endsWith(".archive.org") ||
             (host == "raw.githubusercontent.com" && path.startsWith("/The-Quran-Project/Quran-Audio-Chapters/"))
     }
@@ -264,7 +297,115 @@ object MultiPlatformCatalog {
         }
     }.getOrNull()
 
+    private fun classifyStyle(mName: String): Triple<String, String, String> {
+        val rt = when {
+            mName.contains("مجود") || mName.contains("المجود") -> "mujawwad"
+            mName.contains("معلم") || mName.contains("المعلم") -> "muallim"
+            mName.contains("تراويح") -> "taraweeh"
+            mName.contains("نادرة") || mName.contains("1967") -> "special"
+            else -> "murattal"
+        }
+        val rtLabel = when (rt) {
+            "mujawwad" -> "المصحف المجود"
+            "muallim" -> "المصحف المعلم"
+            "taraweeh" -> "تراويح"
+            "special" -> "تسجيلات نادرة"
+            else -> "المصحف المرتل"
+        }
+        val riwaya = when {
+            mName.contains("ورش") -> "ورش عن نافع"
+            mName.contains("قالون") -> "قالون عن نافع"
+            mName.contains("الدوري") -> "الدوري عن أبي عمرو"
+            mName.contains("السوسي") -> "السوسي عن أبي عمرو"
+            mName.contains("شعبة") -> "شعبة عن عاصم"
+            mName.contains("خلف") -> "خلف عن حمزة"
+            mName.contains("البزي") || mName.contains("قنبل") -> "البزي وقنبل عن ابن كثير"
+            else -> "حفص عن عاصم"
+        }
+        return Triple(rt, rtLabel, riwaya)
+    }
+
+    private fun loadBundledQuranify(context: Context): List<Reciter> = runCatching {
+        val raw = context.assets.open("data/quranify_catalog.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val arr = json.parseToJsonElement(raw).jsonArray
+        arr.mapNotNull { el ->
+            val obj = el.jsonObject
+            val id = obj["id"]?.jsonPrimitive?.content?.trim().orEmpty()
+            val name = obj["name"]?.jsonPrimitive?.content?.trim().orEmpty()
+            val serverRaw = obj["server"]?.jsonPrimitive?.content?.trim().orEmpty()
+            if (id.isEmpty() || name.isEmpty() || !serverRaw.startsWith("https://media.quranify.pro/")) return@mapNotNull null
+            val server = if (serverRaw.endsWith("/")) serverRaw else "$serverRaw/"
+            val style = obj["style"]?.jsonPrimitive?.content?.trim().orEmpty().ifEmpty { "حفص عن عاصم - مرتل — Quranify" }
+            val country = obj["country"]?.jsonPrimitive?.content?.trim().orEmpty()
+            val mapObj = obj["qaFileMap"]?.jsonObject ?: return@mapNotNull null
+            val fmap = HashMap<String, String>(mapObj.size)
+            for ((k, v) in mapObj) {
+                val fn = v.jsonPrimitive.content
+                if (fn.endsWith(".mp3")) fmap[k] = fn
+            }
+            val surahs = obj["surahs"]?.jsonArray.orEmpty()
+                .mapNotNull { it.jsonPrimitive.intOrNull?.takeIf { n -> n in 1..114 && fmap.containsKey(n.toString()) } }
+                .distinct()
+                .sorted()
+            if (surahs.isEmpty()) return@mapNotNull null
+            val (rt, rtLabel, riwaya) = classifyStyle(style)
+            Reciter(
+                id = id,
+                name = name,
+                style = style,
+                readingType = rt,
+                readingTypeLabel = rtLabel,
+                riwaya = riwaya,
+                era = "recent",
+                eraLabel = if (country.isEmpty()) "Quranify.pro" else "Quranify • $country",
+                server = server,
+                fallbackServers = emptyList(),
+                surahs = surahs,
+                qaFileMap = fmap,
+                photoAsset = resolvePortraitAsset(name),
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    private fun mergeQuranify(
+        results: MutableList<Reciter>,
+        qfItems: List<Reciter>,
+        nameMirrors: Map<Triple<String, String, String>, List<Pair<String, Set<Int>>>>,
+    ) {
+        for (qf in qfItems) {
+            val qfNorm = normalizeName(qf.name)
+            val covered = HashSet<Int>()
+            for (i in results.indices) {
+                val item = results[i]
+                if (normalizeName(item.name) == qfNorm && item.readingType == qf.readingType && item.riwaya == qf.riwaya) {
+                    covered.addAll(item.surahs)
+                    if (item.qfServer == null) {
+                        results[i] = item.copy(qfServer = qf.server, qfFileMap = qf.qaFileMap)
+                    }
+                }
+            }
+            val allCovered = qf.surahs.all { covered.contains(it) }
+            if (!allCovered && results.none { it.id == qf.id }) {
+                val fb = if (qf.readingType == "murattal" && qf.riwaya == "حفص عن عاصم") {
+                    val qfSet = qf.surahs.toSet()
+                    nameMirrors[Triple(qfNorm, qf.readingType, qf.riwaya)]
+                        ?.filter { (u, cov) -> !u.contains("media.quranify.pro") && cov.containsAll(qfSet) }
+                        ?.take(2)
+                        ?.map { it.first }
+                        .orEmpty()
+                } else {
+                    emptyList()
+                }
+                results.add(if (fb.isEmpty()) qf else qf.copy(fallbackServers = fb))
+            }
+        }
+    }
+
     suspend fun loadOrFetchCatalog(context: Context): List<Reciter> = withContext(Dispatchers.IO) {
+        for (oldName in LEGACY_CACHE_FILES) {
+            val old = File(context.filesDir, oldName)
+            if (old.exists()) runCatching { old.delete() }
+        }
         val cache = File(context.filesDir, CACHE_FILE)
         val staleCached = if (cache.exists()) {
             runCatching { json.decodeFromString<List<Reciter>>(cache.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }
@@ -275,7 +416,12 @@ object MultiPlatformCatalog {
             return@withContext staleCached.distinctBy { it.id }
         }
 
-        val mp3Raw = fetchString(MP3QURAN_V3) ?: return@withContext (staleCached?.distinctBy { it.id } ?: fallbackReciters())
+        val qfBundled = loadBundledQuranify(context)
+        val mp3Raw = fetchString(MP3QURAN_V3) ?: run {
+            val base = (staleCached?.distinctBy { it.id } ?: fallbackReciters()).toMutableList()
+            mergeQuranify(base, qfBundled, emptyMap())
+            return@withContext base.distinctBy { it.id }
+        }
         val readsRaw = fetchString(MP3QURAN_TIMING_READS)
         val v4Raw = fetchString(MP3QURAN_V4)
         val inRaw = fetchString(ISLAMIC_NETWORK_INFO)
@@ -333,36 +479,13 @@ object MultiPlatformCatalog {
             }
         }
 
-        val results = ArrayList<Reciter>(360)
+        val results = ArrayList<Reciter>(460)
         val recitersArr = runCatching {
             json.parseToJsonElement(mp3Raw).jsonObject["reciters"]?.jsonArray
-        }.getOrNull() ?: return@withContext (staleCached?.distinctBy { it.id } ?: fallbackReciters())
-
-        fun classifyStyle(mName: String): Triple<String, String, String> {
-            val rt = when {
-                mName.contains("مجود") || mName.contains("المجود") -> "mujawwad"
-                mName.contains("معلم") || mName.contains("المعلم") -> "muallim"
-                mName.contains("تراويح") -> "taraweeh"
-                mName.contains("نادرة") || mName.contains("1967") -> "special"
-                else -> "murattal"
-            }
-            val rtLabel = when (rt) {
-                "mujawwad" -> "المصحف المجود"
-                "muallim" -> "المصحف المعلم"
-                "taraweeh" -> "تراويح"
-                "special" -> "تسجيلات نادرة"
-                else -> "المصحف المرتل"
-            }
-            val riwaya = when {
-                mName.contains("ورش") -> "ورش عن نافع"
-                mName.contains("قالون") -> "قالون عن نافع"
-                mName.contains("الدوري") -> "الدوري عن أبي عمرو"
-                mName.contains("السوسي") -> "السوسي عن أبي عمرو"
-                mName.contains("شعبة") -> "شعبة عن عاصم"
-                mName.contains("خلف") -> "خلف عن حمزة"
-                else -> "حفص عن عاصم"
-            }
-            return Triple(rt, rtLabel, riwaya)
+        }.getOrNull() ?: run {
+            val base = (staleCached?.distinctBy { it.id } ?: fallbackReciters()).toMutableList()
+            mergeQuranify(base, qfBundled, emptyMap())
+            return@withContext base.distinctBy { it.id }
         }
 
         val nameMirrors = HashMap<Triple<String, String, String>, MutableList<Pair<String, Set<Int>>>>()
@@ -446,9 +569,15 @@ object MultiPlatformCatalog {
             }
         }
 
-        // Add curated Omar Hisham if not already present
-        if (results.none { normalizeName(it.name).contains("عمر هشام") }) {
-            fbById["cur_omar_hisham"]?.let(results::add)
+        // Merge verified Quranify.pro reciters & backup mirrors before Archive.org fallback
+        mergeQuranify(results, qfBundled, nameMirrors)
+
+        // Add curated Omar Hisham if existing entries do not already cover all of his surahs
+        fbById["cur_omar_hisham"]?.let { curOmar ->
+            val covered = results.filter { normalizeName(it.name).contains("عمر هشام") }.flatMap { it.surahs }.toSet()
+            if (!curOmar.surahs.all { covered.contains(it) }) {
+                results.add(curOmar)
+            }
         }
 
         val deduped = results.distinctBy { it.id }

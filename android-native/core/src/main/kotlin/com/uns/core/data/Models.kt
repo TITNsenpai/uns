@@ -36,6 +36,8 @@ data class Reciter(
     val quranComId: Int? = null,
     val qaQariId: Long? = null,
     val qaFileMap: Map<String, String> = emptyMap(),
+    val qfServer: String? = null,
+    val qfFileMap: Map<String, String> = emptyMap(),
     val photoAsset: String? = null,
 )
 

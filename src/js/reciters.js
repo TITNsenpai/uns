@@ -5,8 +5,8 @@
  */
 
 const invoke = typeof window !== "undefined" ? window.__TAURI__?.core?.invoke : undefined;
-const CATALOG_CACHE_KEY = "uns_web_catalog_v3";
-const LEGACY_CATALOG_CACHE_KEY = "uns_web_catalog_v2";
+const CATALOG_CACHE_KEY = "uns_web_catalog_v4";
+const LEGACY_CATALOG_CACHE_KEYS = ["uns_web_catalog_v2", "uns_web_catalog_v3"];
 const VALID_QURAN_COM_IDS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 97, 161, 168]);
 
 const ALL_SURAHS = Array.from({ length: 114 }, (_, i) => i + 1);
@@ -171,41 +171,43 @@ export function getVariantShortLabel(reciter) {
   const s = reciter.style || "";
   const rw = reciter.riwaya || "حفص عن عاصم";
   const rt = reciter.readingType || "murattal";
+  const isQf = String(reciter.id || "").startsWith("qf_") || s.includes("Quranify");
+  const qfTag = isQf ? " (Quranify)" : "";
 
   if (rt === "muallim") {
-    if (s.includes("أطفال") || s.includes("اطفال")) return "المعلم للأطفال";
-    if (s.includes("القصر")) return "المعلم بالقصر";
-    return "المصحف المعلم";
+    if (s.includes("أطفال") || s.includes("اطفال")) return `المعلم للأطفال${qfTag}`;
+    if (s.includes("القصر")) return `المعلم بالقصر${qfTag}`;
+    return `المصحف المعلم${qfTag}`;
   }
   if (rt === "mujawwad") {
     if (rw !== "حفص عن عاصم") {
-      return `مجود • ${rw.split(" عن ")[0]}`;
+      return `مجود • ${rw.split(" عن ")[0]}${qfTag}`;
     }
-    if (s.includes("التوسط")) return "المجود بالتوسط";
-    return reciter.qaQariId ? "المصحف المجود (أرشيف)" : "المصحف المجود";
+    if (s.includes("التوسط")) return `المجود بالتوسط${qfTag}`;
+    return `${reciter.qaQariId ? "المصحف المجود (أرشيف)" : "المصحف المجود"}${qfTag}`;
   }
   if (rt === "taraweeh") {
-    return reciter.eraLabel ? `تراويح • ${reciter.eraLabel}` : s || "تراويح";
+    return reciter.eraLabel ? `تراويح • ${reciter.eraLabel}${qfTag}` : `${s || "تراويح"}${qfTag}`;
   }
   if (rt === "special") {
-    if (s.includes("الإذاعة")) return "تسجيل الإذاعة";
-    if (s.includes("1967") || s.includes("1387")) return "تسجيل ١٩٦٧م";
-    if (s.includes("الأستوديو") || s.includes("ستديو")) return "تسجيل الأستوديو";
-    if (s.includes("مميزة")) return "تلاوة مميزة";
-    if (reciter.eraLabel) return `${s.split("—")[0].trim()} (${reciter.eraLabel})`;
+    if (s.includes("الإذاعة")) return `تسجيل الإذاعة${qfTag}`;
+    if (s.includes("1967") || s.includes("1387")) return `تسجيل ١٩٦٧م${qfTag}`;
+    if (s.includes("الأستوديو") || s.includes("ستديو")) return `تسجيل الأستوديو${qfTag}`;
+    if (s.includes("مميزة")) return `تلاوة مميزة${qfTag}`;
+    if (reciter.eraLabel) return `${s.split("—")[0].trim()} (${reciter.eraLabel})${qfTag}`;
     return s;
   }
 
   // Murattal & Riwayat
   if (rw !== "حفص عن عاصم") {
-    if (s.includes("الأزرق")) return "ورش (الأزرق)";
-    if (s.includes("الأصبهاني")) return "ورش (الأصبهاني)";
-    if (s.includes("أبي نشيط")) return "قالون (أبي نشيط)";
-    if (s.includes("بالقصر")) return "قالون بالقصر";
-    return reciter.qaQariId ? `${rw} (أرشيف)` : rw;
+    if (s.includes("الأزرق")) return `ورش (الأزرق)${qfTag}`;
+    if (s.includes("الأصبهاني")) return `ورش (الأصبهاني)${qfTag}`;
+    if (s.includes("أبي نشيط")) return `قالون (أبي نشيط)${qfTag}`;
+    if (s.includes("بالقصر")) return `قالون بالقصر${qfTag}`;
+    return reciter.qaQariId ? `${rw} (أرشيف)` : `${rw}${qfTag}`;
   }
-  const archiveTag = reciter.qaQariId && !reciter.eraLabel ? " (أرشيف)" : "";
-  if (s.includes("جودة أستوديو")) return "مرتل • أستوديو";
+  const archiveTag = isQf ? " (Quranify)" : reciter.qaQariId && !reciter.eraLabel ? " (أرشيف)" : "";
+  if (s.includes("جودة أستوديو")) return `مرتل • أستوديو${qfTag}`;
   if (reciter.qaQariId && reciter.eraLabel) {
     return `مرتل • ${reciter.eraLabel}`;
   }
@@ -625,13 +627,68 @@ export function getReciterVariants(reciterId) {
     });
 }
 
+function mergeQuranifyEntries(built, qfItems) {
+  if (!Array.isArray(qfItems) || !qfItems.length) return built;
+  for (const qf of qfItems) {
+    const id = String(qf?.id || "").trim();
+    const serverRaw = String(qf?.server || "").trim();
+    const fmap = qf?.qaFileMap;
+    if (!id || !serverRaw.startsWith("https://media.quranify.pro/") || !fmap || typeof fmap !== "object") {
+      continue;
+    }
+    const server = serverRaw.endsWith("/") ? serverRaw : `${serverRaw}/`;
+    const style = String(qf?.style || "حفص عن عاصم - مرتل — Quranify").trim();
+    const [rt, rtLabel] = classifyClientReadingType(style);
+    const rw = classifyClientRiwaya(style);
+    const qfKey = getReciterBaseKey(qf?.name || "");
+    const qfSurahs = Array.isArray(qf?.surahs)
+      ? qf.surahs.map(Number).filter((n) => n >= 1 && n <= 114 && Boolean(fmap[String(n)]))
+      : [];
+    if (!qfSurahs.length) continue;
+
+    const covered = new Set();
+    for (const item of built) {
+      const iStyle = item.style || "";
+      const iRt = item.readingType || classifyClientReadingType(iStyle)[0];
+      const iRw = item.riwaya || classifyClientRiwaya(iStyle);
+      if (getReciterBaseKey(item.name || "") !== qfKey || iRt !== rt || iRw !== rw) continue;
+      for (const s of item.surahs || []) covered.add(Number(s));
+      if (!item.qfServer) {
+        item.qfServer = server;
+        item.qfFileMap = fmap;
+      }
+    }
+    const allCovered = qfSurahs.every((s) => covered.has(s));
+    if (!allCovered && !built.some((x) => x.id === id)) {
+      built.push({
+        id,
+        name: String(qf.name || "").trim(),
+        style,
+        readingType: rt,
+        readingTypeLabel: rtLabel,
+        riwaya: rw,
+        server,
+        fallbackServers: [],
+        surahs: qfSurahs,
+        qaFileMap: fmap,
+        timingId: null,
+        era: "recent",
+        eraLabel: qf.country ? `Quranify • ${qf.country}` : "Quranify.pro",
+      });
+    }
+  }
+  return built;
+}
+
 export async function loadFullRecitersCatalog() {
   if (!invoke) {
     const storage = typeof localStorage !== "undefined" ? localStorage : null;
     if (storage) {
-      try {
-        storage.removeItem(LEGACY_CATALOG_CACHE_KEY);
-      } catch {}
+      for (const oldKey of LEGACY_CATALOG_CACHE_KEYS) {
+        try {
+          storage.removeItem(oldKey);
+        } catch {}
+      }
     }
     try {
       const cachedRaw = storage ? storage.getItem(CATALOG_CACHE_KEY) : null;
@@ -643,9 +700,10 @@ export async function loadFullRecitersCatalog() {
         }
       }
       if (typeof fetch !== "function") return catalog;
-      const [recRes, readRes] = await Promise.all([
+      const [recRes, readRes, qfRes] = await Promise.all([
         fetch("https://www.mp3quran.net/api/v3/reciters?language=ar").then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch("https://www.mp3quran.net/api/v3/ayat_timing/reads").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch("data/quranify_catalog.json").then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
       const timingMap = new Map();
       if (Array.isArray(readRes)) {
@@ -679,8 +737,18 @@ export async function loadFullRecitersCatalog() {
           }
         }
         if (built.length > 80) {
+          mergeQuranifyEntries(built, qfRes);
           for (const f of FALLBACK_RECITERS) {
-            if (!built.some((x) => x.id === f.id)) built.push(f);
+            if (built.some((x) => x.id === f.id)) continue;
+            const fKey = getReciterBaseKey(f.name || "");
+            const covered = new Set();
+            for (const item of built) {
+              if (getReciterBaseKey(item.name || "") === fKey) {
+                for (const s of item.surahs || []) covered.add(Number(s));
+              }
+            }
+            const fCovered = (f.surahs || []).length > 0 && f.surahs.every((s) => covered.has(Number(s)));
+            if (!fCovered) built.push(f);
           }
           catalog = built.map(enrichReciter);
           if (storage) {
@@ -689,6 +757,9 @@ export async function loadFullRecitersCatalog() {
             } catch {}
           }
         }
+      } else if (Array.isArray(qfRes) && qfRes.length > 0) {
+        const merged = mergeQuranifyEntries(FALLBACK_RECITERS.map((r) => ({ ...r })), qfRes);
+        catalog = merged.map(enrichReciter);
       }
     } catch (err) {
       console.warn("Web catalog fetch fallback:", err);
@@ -759,7 +830,11 @@ export function getReciterById(id) {
 export function buildSurahAudioUrl(reciter, surahNumber) {
   const mappedFile = reciter?.qaFileMap?.[String(surahNumber)];
   if (mappedFile) {
-    return `${reciter.server}${mappedFile}`;
+    const base = String(reciter.server || "").endsWith("/") ? reciter.server : `${reciter.server}/`;
+    return `${base}${mappedFile}`;
+  }
+  if (String(reciter?.server || "").includes("media.quranify.pro")) {
+    return "";
   }
   const padded = String(surahNumber).padStart(3, "0");
   return `${reciter.server}${padded}.mp3`;
@@ -774,8 +849,14 @@ export function buildSurahFallbackUrls(reciter, surahNumber, primaryUrl) {
   add(buildSurahAudioUrl(reciter, surahNumber));
   const padded = String(surahNumber).padStart(3, "0");
   for (const srv of reciter?.fallbackServers || []) {
+    if (String(srv).includes("media.quranify.pro")) continue;
     const clean = srv.endsWith("/") ? srv : `${srv}/`;
     add(`${clean}${padded}.mp3`);
+  }
+  const qfFile = reciter?.qfFileMap?.[String(surahNumber)];
+  if (reciter?.qfServer && qfFile) {
+    const qfBase = reciter.qfServer.endsWith("/") ? reciter.qfServer : `${reciter.qfServer}/`;
+    add(`${qfBase}${qfFile}`);
   }
   return urls;
 }

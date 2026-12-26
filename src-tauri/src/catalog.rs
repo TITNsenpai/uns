@@ -9,6 +9,116 @@ const MP3QURAN_V4_RECITATIONS_API: &str = "https://api.mp3quran.net/v4/recitatio
 const QURANICAUDIO_QARIS_API: &str = "https://quranicaudio.com/api/qaris";
 const ISLAMIC_NETWORK_BY_SURAH_API: &str = "https://cdn.islamic.network/quran/info/by-surah/info.json";
 const ALQURAN_AUDIO_EDITIONS_API: &str = "https://api.alquran.cloud/v1/edition/format/audio";
+const QURANIFY_CATALOG_JSON: &str = include_str!("../../src/data/quranify_catalog.json");
+
+/// Parses the bundled Quranify.pro static catalog (extracted from public `Allow: /` pages).
+pub fn parse_quranify_catalog() -> Vec<Value> {
+    serde_json::from_str::<Vec<Value>>(QURANIFY_CATALOG_JSON).unwrap_or_default()
+}
+
+/// Dual-mode merge of Quranify.pro (`media.quranify.pro`) entries into `compact`:
+/// - Attaches `qfServer` + `qfFileMap` as an automatic backup mirror onto existing matching
+///   `(normalized_name, readingType, riwaya)` entries (zero duplicate cards).
+/// - Adds standalone `qf_<rid>_<mid>` entries whenever Quranify offers an exclusive reciter,
+///   a new reading style/riwaya, or surahs not already covered by existing entries.
+/// Returns `(standalone_added, existing_mirrored)`.
+pub fn merge_quranify_into_catalog(
+    compact: &mut Vec<Value>,
+    name_mirrors: &HashMap<String, Vec<String>>,
+) -> (usize, usize) {
+    let mut added = 0usize;
+    let mut mirrored = 0usize;
+    for qf in parse_quranify_catalog() {
+        let id = qf["id"].as_str().unwrap_or("").trim();
+        let raw_name = qf["name"].as_str().unwrap_or("").trim();
+        let norm_name = normalize_reciter_display_name(raw_name);
+        let server_raw = qf["server"].as_str().unwrap_or("").trim();
+        if id.is_empty() || norm_name.is_empty() || !server_raw.starts_with("https://media.quranify.pro/") {
+            continue;
+        }
+        let server = format!("{}/", server_raw.trim_end_matches('/'));
+        let style = qf["style"].as_str().unwrap_or("حفص عن عاصم - مرتل — Quranify").trim();
+        let country = qf["country"].as_str().unwrap_or("").trim();
+        let Some(qa_file_map) = qf["qaFileMap"].as_object().cloned() else {
+            continue;
+        };
+        let mut qf_surahs: Vec<u16> = qf["surahs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_u64().map(|n| n as u16))
+            .filter(|n| (1..=114).contains(n) && qa_file_map.contains_key(&n.to_string()))
+            .collect();
+        qf_surahs.sort_unstable();
+        qf_surahs.dedup();
+        if qf_surahs.is_empty() {
+            continue;
+        }
+        let (reading_type, reading_type_label, riwaya) = classify_reading_metadata(style, None, None);
+
+        let mut covered_surahs: HashSet<u16> = HashSet::new();
+        let mut attached_any = false;
+        for item in compact.iter_mut() {
+            let item_name = normalize_reciter_display_name(item["name"].as_str().unwrap_or(""));
+            if item_name != norm_name
+                || item["readingType"].as_str() != Some(reading_type)
+                || item["riwaya"].as_str() != Some(riwaya)
+            {
+                continue;
+            }
+            if let Some(arr) = item["surahs"].as_array() {
+                for s in arr.iter().filter_map(|v| v.as_u64().map(|n| n as u16)) {
+                    covered_surahs.insert(s);
+                }
+            }
+            if item.get("qfServer").and_then(|v| v.as_str()).is_none() {
+                item["qfServer"] = Value::String(server.clone());
+                item["qfFileMap"] = Value::Object(qa_file_map.clone());
+                attached_any = true;
+            }
+        }
+        if attached_any {
+            mirrored += 1;
+        }
+
+        let fully_covered = qf_surahs.iter().all(|s| covered_surahs.contains(s));
+        if !fully_covered && !compact.iter().any(|item| item["id"].as_str() == Some(id)) {
+            let mut fallback_servers: Vec<String> = Vec::new();
+            if reading_type == "murattal" && riwaya == "حفص عن عاصم" {
+                if let Some(list) = name_mirrors.get(&norm_name) {
+                    for s in list.iter().filter(|s| !s.contains("media.quranify.pro")).take(2) {
+                        if !fallback_servers.contains(s) {
+                            fallback_servers.push(s.clone());
+                        }
+                    }
+                }
+            }
+            let era_label = if country.is_empty() {
+                "Quranify.pro".to_string()
+            } else {
+                format!("Quranify • {country}")
+            };
+            compact.push(json!({
+                "id": id,
+                "name": norm_name,
+                "style": style,
+                "readingType": reading_type,
+                "readingTypeLabel": reading_type_label,
+                "riwaya": riwaya,
+                "server": server,
+                "fallbackServers": fallback_servers,
+                "surahs": qf_surahs,
+                "qaFileMap": Value::Object(qa_file_map),
+                "timingId": Value::Null,
+                "era": "recent",
+                "eraLabel": era_label,
+                "qaQariId": Value::Null
+            }));
+            added += 1;
+        }
+    }
+    (added, mirrored)
+}
 
 pub async fn fetch_json(url: &str) -> Result<Value, String> {
     let resp = reqwest::get(url).await.map_err(|e| e.to_string())?;
@@ -615,13 +725,17 @@ fn quran_audio_chapters_mirror(norm_name: &str, reading_type: &str) -> Option<&'
 /// QuranicAudio + QuranCDN exact surah maps, Islamic Network 128kbps CDN,
 /// The-Quran-Project GitHub mirrors, and curated Archive.org collections).
 pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
-    for old_name in ["reciters_catalog_v7.json", "reciters_catalog_v8.json"] {
+    for old_name in [
+        "reciters_catalog_v7.json",
+        "reciters_catalog_v8.json",
+        "reciters_catalog_v9.json",
+    ] {
         let old = cache_dir.join(old_name);
         if old.exists() {
             let _ = fs::remove_file(&old);
         }
     }
-    let cache_path = cache_dir.join("reciters_catalog_v9.json");
+    let cache_path = cache_dir.join("reciters_catalog_v10.json");
     if cache_path.exists() {
         if let Ok(raw) = fs::read_to_string(&cache_path) {
             if let Ok(parsed) = serde_json::from_str::<Value>(&raw) {
@@ -934,6 +1048,10 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
         }
     }
 
+    // Merge verified Quranify.pro reciters & backup audio mirrors before Archive.org fallbacks
+    // so curated Archive entries are skipped only when Quranify already covers all of their surahs.
+    merge_quranify_into_catalog(&mut compact, &name_mirrors);
+
     // Curated modern beloved & hidden-gem reciters verified via Archive.org HTTPS CDN
     let curated_additions = vec![
         json!({
@@ -1011,10 +1129,27 @@ pub async fn load_or_build_catalog(cache_dir: &Path) -> Result<Value, String> {
     for extra_rec in curated_additions {
         let extra_name = extra_rec["name"].as_str().unwrap_or("");
         let norm_extra = normalize_reciter_display_name(extra_name);
-        let already = compact.iter().any(|item| {
+        let extra_surahs: HashSet<u16> = extra_rec["surahs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_u64().map(|n| n as u16))
+            .collect();
+        let mut existing_surahs: HashSet<u16> = HashSet::new();
+        for item in &compact {
             let n = item["name"].as_str().unwrap_or("");
-            normalize_reciter_display_name(n) == norm_extra
-        });
+            if normalize_reciter_display_name(n) == norm_extra {
+                for s in item["surahs"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|v| v.as_u64().map(|x| x as u16))
+                {
+                    existing_surahs.insert(s);
+                }
+            }
+        }
+        let already = !extra_surahs.is_empty() && extra_surahs.is_subset(&existing_surahs);
         if !already {
             compact.push(extra_rec);
         }
@@ -1125,5 +1260,55 @@ mod tests {
             mirrors.get("محمود خليل الحصري").and_then(|v| v.first()).map(String::as_str),
             Some("https://server13.mp3quran.net/husr/")
         );
+    }
+
+    #[test]
+    fn test_quranify_catalog_embedded_and_valid() {
+        let items = parse_quranify_catalog();
+        assert!(items.len() >= 50, "expected >= 50 quranify entries, got {}", items.len());
+        for entry in &items {
+            let id = entry["id"].as_str().unwrap_or("");
+            let server = entry["server"].as_str().unwrap_or("");
+            let surahs = entry["surahs"].as_array().expect("surahs array");
+            let fmap = entry["qaFileMap"].as_object().expect("qaFileMap object");
+            assert!(id.starts_with("qf_"), "bad id: {id}");
+            assert!(server.starts_with("https://media.quranify.pro/"), "bad server: {server}");
+            assert!(!surahs.is_empty(), "empty surahs for {id}");
+            for sv in surahs {
+                let n = sv.as_u64().expect("surah num");
+                let f = fmap.get(&n.to_string()).and_then(|v| v.as_str()).unwrap_or("");
+                assert!(f.ends_with(".mp3"), "missing .mp3 mapping for {id} surah {n}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_merge_quranify_attaches_mirror_and_adds_exclusive() {
+        let all_114: Vec<u16> = (1..=114).collect();
+        let mut compact = vec![json!({
+            "id": "118_118",
+            "name": "محمود خليل الحصري",
+            "style": "حفص عن عاصم - مرتل",
+            "readingType": "murattal",
+            "readingTypeLabel": "المصحف المرتل (الترتيل)",
+            "riwaya": "حفص عن عاصم",
+            "server": "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/",
+            "fallbackServers": [],
+            "surahs": all_114,
+            "timingId": 118,
+            "era": "classic",
+            "eraLabel": "الزمن الذهبي",
+            "qaQariId": Value::Null
+        })];
+        let mirrors = HashMap::new();
+        let (added, mirrored) = merge_quranify_into_catalog(&mut compact, &mirrors);
+        assert!(added >= 30, "expected exclusive/partial quranify entries added, got {added}");
+        assert!(mirrored >= 1, "expected husary mirrored, got {mirrored}");
+        let husary_count = compact.iter().filter(|e| e["name"].as_str() == Some("محمود خليل الحصري")).count();
+        assert_eq!(husary_count, 1, "husary must not be duplicated");
+        let husary = &compact[0];
+        assert!(husary["qfServer"].as_str().unwrap_or("").starts_with("https://media.quranify.pro/"));
+        assert_eq!(husary["qfFileMap"]["1"].as_str(), Some("1179.mp3"));
+        assert!(compact.iter().any(|e| e["id"].as_str() == Some("qf_21207_100008")));
     }
 }

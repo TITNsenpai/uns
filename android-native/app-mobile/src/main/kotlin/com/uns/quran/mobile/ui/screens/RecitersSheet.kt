@@ -139,11 +139,12 @@ fun RecitersSheet(
                     items(filtered, key = { it.id }) { rec ->
                         val active = rec.id == selectedId
                         val isFav = favoriteIds.contains(rec.id)
-                        val mirrorNote = when (rec.fallbackServers.size) {
+                        val mirrorCount = rec.fallbackServers.size + if (rec.qfServer != null) 1 else 0
+                        val mirrorNote = when (mirrorCount) {
                             0 -> ""
                             1 -> " • +مصدر احتياطي"
                             2 -> " • +مصدران احتياطيان"
-                            else -> " • +${toArabicDigits(rec.fallbackServers.size)} مصادر"
+                            else -> " • +${toArabicDigits(mirrorCount)} مصادر"
                         }
                         val styleNote = if (rec.style.isNotBlank() && rec.style != rec.readingTypeLabel) " • ${rec.style}" else ""
                         Row(

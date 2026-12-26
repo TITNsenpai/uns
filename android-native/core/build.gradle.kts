@@ -14,6 +14,9 @@ val syncUnsAssets by tasks.registering(Sync::class) {
     from(repoSrc.resolve("data/quran.json")) {
         into("data")
     }
+    from(repoSrc.resolve("data/quranify_catalog.json")) {
+        into("data")
+    }
     from(repoSrc.resolve("assets/fonts")) {
         into("fonts")
         include("*.ttf")
