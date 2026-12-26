@@ -287,7 +287,9 @@ void main() {
       float depth = max(0.0, -d);
       float bevelW = min(max(sty.y, 14.0), min(halfB.x, halfB.y) * 0.72);
       float darkTint = clamp(sty.z, 0.0, 0.65);
-      float frostPx = mix(3.6, 5.8, smoothstep(0.10, 0.24, darkTint));
+      float isPill = smoothstep(0.74, 0.98, rad / max(min(halfB.x, halfB.y), 1.0));
+      float lipScale = 0.45 + 0.55 * smoothstep(10.0, 28.0, min(halfB.x, halfB.y));
+      float frostPx = mix(2.2, 4.6, smoothstep(0.10, 0.24, darkTint));
 
       // 1. Broad C2-smooth monotonic pillow meniscus (0 value & 0 slope at edgeT = 0)
       float edgeT = clamp(1.0 - depth / bevelW, 0.0, 1.0);
@@ -307,27 +309,27 @@ void main() {
       vec2 pG = fragPx + magOff + thick * rayG.xy / max(-rayG.z, 0.34);
       vec2 pB = fragPx + magOff + thick * rayB.xy / max(-rayB.z, 0.34);
 
-      float lipFrost = max(2.4, frostPx * 0.55);
+      float lipFrost = max(1.6, frostPx * 0.50);
       float localFrost = mix(frostPx, lipFrost, curve);
       vec3 colG = sampleScene(pG, localFrost);
       vec3 rgb = colG;
       if (curve > 0.01 && gi > 0.02) {
-        float chFrost = max(2.2, localFrost * 0.90);
+        float chFrost = max(1.6, localFrost * 0.90);
         rgb = vec3(sampleScene(pR, chFrost).r, colG.g, sampleScene(pB, chFrost).b);
       }
 
-      // 3. 100% uniform seamless optical body + richer volumetric wall depth (strictly monotonic)
+      // 3. 100% uniform seamless optical body + volumetric wall depth scaled for pills (strictly monotonic)
       float wallSat = 1.14 + 0.16 * pow(edgeT, 2.2);
       rgb = boostSat(rgb, wallSat);
       rgb = mix(rgb, vec3(0.04, 0.06, 0.09), darkTint);
       float topGrad = smoothstep(1.0, -1.0, local.y / max(halfB.y, 1.0));
       rgb = clamp(rgb + vec3(0.032) * topGrad, 0.0, 1.0);
 
-      float lipLift = pow(edgeT, 2.4) * (0.16 + 0.14 * gi);
-      float bottomLip = pow(edgeT, 3.6) * smoothstep(0.15, 0.95, outward.y) * 0.16;
+      float lipLift = pow(edgeT, 2.4) * (0.16 + 0.14 * gi) * lipScale;
+      float bottomLip = pow(edgeT, 3.6) * smoothstep(0.15, 0.95, outward.y) * 0.16 * lipScale;
       rgb = clamp(rgb * (1.0 + lipLift + bottomLip) + vec3(0.018) * (lipLift + bottomLip), 0.0, 1.0);
 
-      // 4. Corner-only Old Scratch Blues prismatic dispersion (monotonic to outer edge)
+      // 4. Scene-luminance-gated corner-only iridescence (zero fake purple neon on dark skies or pills)
       float dKey = dot(outward, keyDir);
       float keyArc = pow(max(0.0, dKey), 2.0);
       float oppArc = pow(max(0.0, -dKey), 2.4);
@@ -340,17 +342,19 @@ void main() {
       vec3 prism = tSpec < 0.5
         ? mix(cCyan, cViolet, tSpec * 2.0)
         : mix(cViolet, cMagenta, (tSpec - 0.5) * 2.0);
-      float prismMask = pow(edgeT, 2.5) * (0.04 + 0.96 * cornerFactor) * (1.0 - 0.76 * keyArc) * (0.55 + 0.55 * gi);
-      rgb = mix(rgb, clamp(rgb * 0.66 + prism * 0.58, 0.0, 1.0), prismMask * 0.46);
+      float sceneLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+      float prismGate = smoothstep(0.18, 0.65, sceneLuma) * (1.0 - 0.84 * isPill);
+      float prismMask = pow(edgeT, 2.5) * (0.04 + 0.96 * cornerFactor) * (1.0 - 0.76 * keyArc) * (0.55 + 0.55 * gi) * prismGate;
+      rgb = mix(rgb, clamp(rgb * 0.72 + prism * 0.50, 0.0, 1.0), prismMask * 0.20);
 
       // 5. Rounded ~2px physical crystal edge bevel via mix() + subtle live pointer catchlight
       float ptrDist = length(u_pointer - fragPx);
       vec2 toPtr = normalize(u_pointer - fragPx + vec2(0.001));
       float ptrEdge = exp(-ptrDist / 160.0) * max(0.0, dot(outward, toPtr)) * 0.14;
       float outerRim = exp(-pow((depth - 0.85) / 1.15, 2.0));
-      vec3 baseRim = mix(rgb * 1.30 + vec3(0.05), prism, (0.10 + 0.72 * cornerFactor) * (1.0 - keyArc));
+      vec3 baseRim = mix(rgb * 1.30 + vec3(0.05), prism, (0.10 + 0.72 * cornerFactor) * (1.0 - keyArc) * prismGate);
       vec3 rimColor = mix(baseRim, vec3(0.94, 0.97, 1.0), clamp(keyArc * 0.52 + oppArc * 0.28 + ptrEdge, 0.0, 0.62));
-      float rimAlpha = outerRim * (0.11 + 0.22 * keyArc + 0.12 * oppArc + ptrEdge + 0.20 * cornerFactor * (1.0 - keyArc)) * (0.70 + 0.45 * gi);
+      float rimAlpha = outerRim * (0.11 + 0.22 * keyArc + 0.12 * oppArc + ptrEdge + 0.20 * cornerFactor * (1.0 - keyArc) * prismGate) * (0.70 + 0.45 * gi);
       rgb = mix(rgb, clamp(rimColor, 0.0, 1.0), clamp(rimAlpha, 0.0, 0.38));
 
       col = mix(col, rgb, mask);
@@ -690,6 +694,8 @@ class WebGL2LiquidGlassRenderer {
       const bezel = Number(el.dataset.lensBezel) || defaultBezel;
       let tint = 0.10;
       if (el.matches(".reader-panel, .modal-sheet, .sidebar-panel, .feature-panel")) tint = 0.22;
+      else if (el.matches(".dock-popover")) tint = 0.20;
+      else if (el.matches(".toast")) tint = 0.16;
       else if (el.id === "fullscreen-ayah-card") tint = 0.09;
       else if (el.id === "player-card") tint = 0.10;
       this.lensStyles[idx] = rad;

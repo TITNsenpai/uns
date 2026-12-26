@@ -169,9 +169,15 @@ impl<'a> DrawCtx<'a> {
         let (fill, ink, mut border) = if cta {
             (self.theme.cta_fill, self.theme.cta_ink, self.theme.cta_fill)
         } else if active {
-            ([self.theme.accent[0], self.theme.accent[1], self.theme.accent[2], 0.24], self.theme.text_primary, [self.theme.accent[0], self.theme.accent[1], self.theme.accent[2], 0.62])
+            if self.is_glass_mode {
+                ([1.0, 1.0, 1.0, 0.22], self.theme.text_primary, [1.0, 1.0, 1.0, 0.34])
+            } else {
+                ([self.theme.accent[0], self.theme.accent[1], self.theme.accent[2], 0.24], self.theme.text_primary, [self.theme.accent[0], self.theme.accent[1], self.theme.accent[2], 0.62])
+            }
         } else if hovered {
             (self.theme.pill_hover, self.theme.text_primary, self.theme.border_subtle)
+        } else if self.is_glass_mode {
+            ([1.0, 1.0, 1.0, 0.07], self.theme.text_primary, [1.0, 1.0, 1.0, 0.0])
         } else {
             (self.theme.pill_fill, self.theme.text_primary, self.theme.border_subtle)
         };
@@ -179,7 +185,16 @@ impl<'a> DrawCtx<'a> {
             border[3] = (border[3] + glow * 0.35).min(0.95);
         }
         self.gpu.fill_rounded(dx, dy, sw, sh, r, fill);
-        self.gpu.stroke_rounded(dx, dy, sw, sh, r, if glow > 0.25 { 1.25 } else { 1.0 }, border);
+        if !self.is_glass_mode || cta || active || hovered || glow > 0.15 {
+            let sw_stroke = if self.is_glass_mode && active && !cta {
+                0.85
+            } else if glow > 0.25 {
+                1.25
+            } else {
+                1.0
+            };
+            self.gpu.stroke_rounded(dx, dy, sw, sh, r, sw_stroke, border);
+        }
         let is_rtl = label.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
         self.gpu.draw_text(
             label,
@@ -426,10 +441,22 @@ impl<'a> DrawCtx<'a> {
             return;
         }
         let r = h * 0.5;
-        let bg = if focused { [0.08, 0.14, 0.22, 0.94] } else { [0.06, 0.10, 0.17, 0.88] };
-        let rim = if focused { self.theme.accent } else { self.theme.border_subtle };
+        let bg = if self.is_glass_mode {
+            [1.0, 1.0, 1.0, if focused { 0.13 } else { 0.07 }]
+        } else if focused {
+            [0.08, 0.14, 0.22, 0.94]
+        } else {
+            [0.06, 0.10, 0.17, 0.88]
+        };
+        let rim = if self.is_glass_mode {
+            [1.0, 1.0, 1.0, if focused { 0.38 } else { 0.13 }]
+        } else if focused {
+            self.theme.accent
+        } else {
+            self.theme.border_subtle
+        };
         self.gpu.fill_rounded(x, y, w, h, r, bg);
-        self.gpu.stroke_rounded(x, y, w, h, r, 1.0, rim);
+        self.gpu.stroke_rounded(x, y, w, h, r, if self.is_glass_mode { 0.8 } else { 1.0 }, rim);
         let right_pad = if with_search_icon {
             let s_anim = self.eval_icon_anim(&id, x, y, w, h, focused);
             let ico_col = if focused { self.theme.accent } else { self.theme.text_secondary };

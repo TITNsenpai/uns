@@ -9,11 +9,11 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
     let mx = (w - mw) * 0.5;
     let my = (h - mh) * 0.5;
 
-    ctx.draw_panel_surface(mx, my, mw, mh, 26.0, 26.0, 0.24, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(mx, my, mw, mh, 28.0, 28.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only {
         return;
     }
-    ctx.gpu.fill_rounded(mx, my, mw, mh, 26.0, [0.03, 0.06, 0.11, 0.88]);
+    ctx.add_hit(HitId::CloseModal, 0.0, 0.0, w, h, None, false);
     ctx.add_hit(HitId::None, mx, my, mw, mh, None, false);
 
     // Header
@@ -152,8 +152,8 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
         for (id, title, subtitle, value, has_open) in items {
             let rh = 72.0;
             if cy + rh >= sy && cy <= sy + sh {
-                ctx.gpu.fill_rounded(sx, cy, card_w, rh, 14.0, ctx.theme.pill_fill);
-                ctx.gpu.stroke_rounded(sx, cy, card_w, rh, 14.0, 0.85, ctx.theme.border_subtle);
+                ctx.gpu.fill_rounded(sx, cy, card_w, rh, 18.0, if ctx.is_glass_mode { [1.0, 1.0, 1.0, 0.06] } else { ctx.theme.pill_fill });
+                ctx.gpu.stroke_rounded(sx, cy, card_w, rh, 18.0, if ctx.is_glass_mode { 0.7 } else { 0.85 }, if ctx.is_glass_mode { [1.0, 1.0, 1.0, 0.10] } else { ctx.theme.border_subtle });
 
                 let btns_w = if has_open { 176.0 } else { 82.0 };
                 let text_x = sx + 14.0 + btns_w + 12.0;
@@ -163,7 +163,7 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
                 let sub_w = 190.0f32.min(text_w * 0.45);
                 ctx.gpu.draw_text(subtitle, text_x, cy + 10.0, sub_w, 20.0, FontRole::CairoRegular, 10.0, ctx.theme.text_secondary, HAlign::Left, VAlign::Center, false, true);
 
-                ctx.gpu.fill_rounded(text_x, cy + 36.0, text_w, 26.0, 8.0, [0.02, 0.05, 0.09, 0.55]);
+                ctx.gpu.fill_rounded(text_x, cy + 36.0, text_w, 26.0, 8.0, if ctx.is_glass_mode { [1.0, 1.0, 1.0, 0.07] } else { [0.02, 0.05, 0.09, 0.55] });
                 ctx.gpu.stroke_rounded(text_x, cy + 36.0, text_w, 26.0, 8.0, 0.7, ctx.theme.border_subtle);
                 ctx.gpu.draw_text(value, text_x + 10.0, cy + 36.0, (text_w - 20.0).max(60.0), 26.0, FontRole::CairoSemiBold, 10.6, ctx.theme.text_primary, HAlign::Left, VAlign::Center, false, false);
 
@@ -203,8 +203,8 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
             for (c_idx, (title, body)) in pair.iter().enumerate() {
                 let cx = sx + (1 - c_idx) as f32 * (col_w + col_gap);
                 if cy + row_h >= sy && cy <= sy + sh {
-                    ctx.gpu.fill_rounded(cx, cy, col_w, row_h, 16.0, ctx.theme.pill_fill);
-                    ctx.gpu.stroke_rounded(cx, cy, col_w, row_h, 16.0, 0.85, ctx.theme.border_subtle);
+                    ctx.gpu.fill_rounded(cx, cy, col_w, row_h, 18.0, if ctx.is_glass_mode { [1.0, 1.0, 1.0, 0.06] } else { ctx.theme.pill_fill });
+                    ctx.gpu.stroke_rounded(cx, cy, col_w, row_h, 18.0, if ctx.is_glass_mode { 0.7 } else { 0.85 }, if ctx.is_glass_mode { [1.0, 1.0, 1.0, 0.10] } else { ctx.theme.border_subtle });
                     ctx.gpu.draw_text(title, cx + 16.0, cy + 10.0, col_body_w, 24.0, FontRole::CairoBold, 12.8, ctx.theme.gold, HAlign::Right, VAlign::Center, false, true);
                     ctx.gpu.draw_text(body, cx + 16.0, cy + 38.0, col_body_w, row_h - 46.0, FontRole::CairoRegular, 11.4, ctx.theme.text_primary, HAlign::Right, VAlign::Top, true, true);
                 }
@@ -222,8 +222,8 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
                 .unwrap_or(64.0);
             let ch = (mh + 54.0).max(88.0);
             if cy + ch >= sy && cy <= sy + sh {
-                ctx.gpu.fill_rounded(sx, cy, card_w, ch, 16.0, ctx.theme.pill_fill);
-                ctx.gpu.stroke_rounded(sx, cy, card_w, ch, 16.0, 0.85, ctx.theme.border_subtle);
+                ctx.gpu.fill_rounded(sx, cy, card_w, ch, 18.0, if ctx.is_glass_mode { [1.0, 1.0, 1.0, 0.06] } else { ctx.theme.pill_fill });
+                ctx.gpu.stroke_rounded(sx, cy, card_w, ch, 18.0, if ctx.is_glass_mode { 0.7 } else { 0.85 }, if ctx.is_glass_mode { [1.0, 1.0, 1.0, 0.10] } else { ctx.theme.border_subtle });
                 ctx.gpu.draw_text(title, sx + 16.0, cy + 10.0, body_w, 24.0, FontRole::CairoBold, 13.0, ctx.theme.gold, HAlign::Right, VAlign::Center, false, true);
                 ctx.gpu.draw_text(body, sx + 16.0, cy + 38.0, body_w, ch - 46.0, FontRole::CairoRegular, 11.4, ctx.theme.text_primary, HAlign::Right, VAlign::Top, true, true);
             }
@@ -256,7 +256,9 @@ pub fn draw_help_guide_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f
             if by + 34.0 >= sy && by <= sy + sh {
                 let key_rtl = key_lbl.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
                 ctx.gpu.fill_rounded(bx, by, sc_w, 34.0, 10.0, [1.0, 1.0, 1.0, 0.05]);
-                ctx.gpu.stroke_rounded(bx, by, sc_w, 34.0, 10.0, 0.8, ctx.theme.border_subtle);
+                if !ctx.is_glass_mode {
+                    ctx.gpu.stroke_rounded(bx, by, sc_w, 34.0, 10.0, 0.8, ctx.theme.border_subtle);
+                }
                 ctx.gpu.fill_rounded(bx + 8.0, by + 5.0, 96.0, 24.0, 7.0, [1.0, 1.0, 1.0, 0.09]);
                 ctx.gpu.draw_text(key_lbl, bx + 10.0, by + 5.0, 92.0, 24.0, FontRole::CairoSemiBold, 10.0, ctx.theme.gold, HAlign::Center, VAlign::Center, false, key_rtl);
                 ctx.gpu.draw_text(desc, bx + 112.0, by, (sc_w - 124.0).max(40.0), 34.0, FontRole::CairoRegular, 10.8, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);

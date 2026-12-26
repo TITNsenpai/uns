@@ -306,7 +306,7 @@ fun ReaderScreen(
         ModalBottomSheet(
             onDismissRequest = { pickerOpen = false },
             sheetState = sheetState,
-            containerColor = Color(0xFF0A1018),
+            containerColor = Color(0xD60C1119),
             contentColor = palette.textPrimary,
         ) {
             Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp)) {

@@ -162,7 +162,7 @@ fun TvHomeScreen(
             GlassSurface(
                 hazeState = hazeState,
                 cornerRadius = 26.dp,
-                tintAlpha = if (palette.isGlassMode) 0.44f else 0.85f,
+                tintAlpha = if (palette.isGlassMode) 0.18f else 0.85f,
                 modifier = Modifier.weight(1.75f),
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
@@ -223,7 +223,7 @@ fun TvHomeScreen(
             GlassSurface(
                 hazeState = hazeState,
                 cornerRadius = 26.dp,
-                tintAlpha = if (palette.isGlassMode) 0.48f else 0.86f,
+                tintAlpha = if (palette.isGlassMode) 0.20f else 0.86f,
                 modifier = Modifier.weight(0.95f),
             ) {
                 Column(

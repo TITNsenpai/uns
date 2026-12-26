@@ -458,7 +458,7 @@ fun TvMiniNowPlayingBar(
     GlassSurface(
         hazeState = hazeState,
         cornerRadius = 24.dp,
-        tintAlpha = if (palette.isGlassMode) 0.56f else 0.90f,
+        tintAlpha = if (palette.isGlassMode) 0.22f else 0.90f,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {

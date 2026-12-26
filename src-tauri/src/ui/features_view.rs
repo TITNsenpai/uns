@@ -46,10 +46,9 @@ pub fn draw_sidebar_drawer(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
     let dh = (h - 228.0 - banner_off).max(200.0);
     let dx = w - 82.0 - dw * t;
     let dy = 68.0 + banner_off;
-    ctx.draw_panel_surface(dx, dy, dw, dh, 24.0, 22.0, 0.24, t, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(dx, dy, dw, dh, 28.0, 26.0, 0.22, t, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
 
-    ctx.gpu.fill_rounded(dx, dy, dw, dh, 24.0, [0.04, 0.08, 0.14, 0.90 * t]);
     ctx.add_hit(HitId::None, dx, dy, dw, dh, None, false);
 
     // Tabs: السور (١١٤) | المفضلة | القوائم
@@ -74,7 +73,11 @@ pub fn draw_sidebar_drawer(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
     if state.sidebar_tab == SidebarTab::Playlists {
         for (idx, pl) in state.persisted.playlists.iter().enumerate() {
             if cy + 48.0 >= list_y && cy <= list_y + list_h {
-                ctx.gpu.fill_rounded(dx + 14.0, cy, dw - 28.0, 44.0, 14.0, ctx.theme.pill_fill);
+                if !ctx.is_glass_mode || ctx.is_hovered(dx + 14.0, cy, dw - 28.0, 44.0) {
+                    ctx.gpu.fill_rounded(dx + 14.0, cy, dw - 28.0, 44.0, 14.0, if ctx.is_glass_mode { [1.0, 1.0, 1.0, 0.09] } else { ctx.theme.pill_fill });
+                } else {
+                    ctx.gpu.draw_line(dx + 22.0, cy + 46.0, dx + dw - 22.0, cy + 46.0, 0.7, [1.0, 1.0, 1.0, 0.06]);
+                }
                 ctx.gpu.draw_text(&pl.name, dx + 90.0, cy, dw - 114.0, 44.0, FontRole::CairoSemiBold, 13.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
                 ctx.gpu.draw_text(&format!("{} سورة", to_arabic_digits(&pl.surahs.len().to_string())), dx + 22.0, cy, 66.0, 44.0, FontRole::CairoRegular, 11.0, ctx.theme.accent, HAlign::Left, VAlign::Center, false, true);
                 ctx.add_hit(HitId::SelectPlaylist(idx), dx + 14.0, cy, dw - 28.0, 44.0, None, true);
@@ -83,7 +86,9 @@ pub fn draw_sidebar_drawer(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
             for &snum in &pl.surahs {
                 if cy + 32.0 >= list_y && cy <= list_y + list_h {
                     let s = state.quran.surah_by_number(snum);
-                    ctx.gpu.fill_rounded(dx + 24.0, cy, dw - 48.0, 30.0, 10.0, [1.0, 1.0, 1.0, 0.05]);
+                    if !ctx.is_glass_mode || ctx.is_hovered(dx + 24.0, cy, dw - 48.0, 30.0) {
+                        ctx.gpu.fill_rounded(dx + 24.0, cy, dw - 48.0, 30.0, 10.0, [1.0, 1.0, 1.0, 0.07]);
+                    }
                     ctx.gpu.draw_text(&format!("{} • {}", to_arabic_digits(&s.n.to_string()), clean_surah_title(&s.name)), dx + 34.0, cy, dw - 68.0, 30.0, FontRole::CairoRegular, 12.0, ctx.theme.text_secondary, HAlign::Right, VAlign::Center, false, true);
                     ctx.add_hit(HitId::SelectPlaylistSurah(snum), dx + 24.0, cy, dw - 48.0, 30.0, None, true);
                 }
@@ -93,7 +98,11 @@ pub fn draw_sidebar_drawer(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
     } else if !state.sidebar_search_hits.is_empty() && state.sidebar_query.trim().chars().count() >= 2 {
         for hit in &state.sidebar_search_hits {
             if cy + 56.0 >= list_y && cy <= list_y + list_h {
-                ctx.gpu.fill_rounded(dx + 14.0, cy, dw - 28.0, 52.0, 14.0, ctx.theme.pill_fill);
+                if !ctx.is_glass_mode || ctx.is_hovered(dx + 14.0, cy, dw - 28.0, 52.0) {
+                    ctx.gpu.fill_rounded(dx + 14.0, cy, dw - 28.0, 52.0, 14.0, if ctx.is_glass_mode { [1.0, 1.0, 1.0, 0.09] } else { ctx.theme.pill_fill });
+                } else {
+                    ctx.gpu.draw_line(dx + 22.0, cy + 54.0, dx + dw - 22.0, cy + 54.0, 0.7, [1.0, 1.0, 1.0, 0.06]);
+                }
                 let hdr = format!("{} • آية {}", clean_surah_title(&hit.surah_name), to_arabic_digits(&hit.ayah_number.to_string()));
                 ctx.gpu.draw_text(&hdr, dx + 24.0, cy + 4.0, dw - 48.0, 20.0, FontRole::CairoSemiBold, 11.5, ctx.theme.accent, HAlign::Right, VAlign::Center, false, true);
                 ctx.gpu.draw_text(&hit.text, dx + 24.0, cy + 24.0, dw - 48.0, 24.0, FontRole::AmiriQuran, 15.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
@@ -114,8 +123,19 @@ pub fn draw_sidebar_drawer(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32
         for s in items {
             if cy + 44.0 >= list_y && cy <= list_y + list_h {
                 let active = s.n == state.persisted.last_surah;
-                let fill = if active { [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.24] } else if ctx.is_hovered(dx + 14.0, cy, dw - 28.0, 42.0) { ctx.theme.pill_hover } else { ctx.theme.pill_fill };
-                ctx.gpu.fill_rounded(dx + 14.0, cy, dw - 28.0, 42.0, 13.0, fill);
+                let hovered = ctx.is_hovered(dx + 14.0, cy, dw - 28.0, 42.0);
+                if ctx.is_glass_mode {
+                    if active {
+                        ctx.gpu.fill_rounded(dx + 14.0, cy, dw - 28.0, 42.0, 14.0, [1.0, 1.0, 1.0, 0.18]);
+                    } else if hovered {
+                        ctx.gpu.fill_rounded(dx + 14.0, cy, dw - 28.0, 42.0, 14.0, [1.0, 1.0, 1.0, 0.09]);
+                    } else {
+                        ctx.gpu.draw_line(dx + 24.0, cy + 44.5, dx + dw - 24.0, cy + 44.5, 0.7, [1.0, 1.0, 1.0, 0.06]);
+                    }
+                } else {
+                    let fill = if active { [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.24] } else if hovered { ctx.theme.pill_hover } else { ctx.theme.pill_fill };
+                    ctx.gpu.fill_rounded(dx + 14.0, cy, dw - 28.0, 42.0, 13.0, fill);
+                }
                 let title = format!("{}  {}", to_arabic_digits(&s.n.to_string()), clean_surah_title(&s.name));
                 let meta = format!("{} • {} آية", format_revelation_type(&s.rev_type), to_arabic_digits(&s.ayahs.len().to_string()));
                 ctx.gpu.draw_text(&title, dx + 96.0, cy + 2.0, dw - 120.0, 22.0, FontRole::CairoSemiBold, 13.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
@@ -548,16 +568,17 @@ fn draw_horizon_and_qibla_dial(
 
 pub fn draw_reciters_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
     if !ctx.pass_lenses_only {
-        ctx.gpu.fill_rounded(0.0, 0.0, w, h, 0.0, [0.0, 0.0, 0.0, 0.45]);
+        if !ctx.is_glass_mode {
+            ctx.gpu.fill_rounded(0.0, 0.0, w, h, 0.0, [0.0, 0.0, 0.0, 0.45]);
+        }
         ctx.add_hit(HitId::CloseModal, 0.0, 0.0, w, h, None, false);
     }
     let mw = (w - 130.0).clamp(640.0, 920.0);
     let mh = (h - 90.0).clamp(420.0, 650.0);
     let mx = (w - mw) * 0.5;
     let my = (h - mh) * 0.5;
-    ctx.draw_panel_surface(mx, my, mw, mh, 26.0, 24.0, 0.24, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(mx, my, mw, mh, 28.0, 28.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
-    ctx.gpu.fill_rounded(mx, my, mw, mh, 26.0, [0.04, 0.08, 0.14, 0.92]);
     ctx.add_hit(HitId::None, mx, my, mw, mh, None, false);
 
     let filtered_owned: Vec<_> = state.filter_reciters().into_iter().cloned().collect();

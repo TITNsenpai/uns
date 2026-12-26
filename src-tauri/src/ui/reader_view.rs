@@ -640,17 +640,17 @@ fn highlight_word_in_ayah(
 
 pub fn draw_tafsir_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
     if !ctx.pass_lenses_only {
-        ctx.gpu.fill_rounded(0.0, 0.0, w, h, 0.0, [0.0, 0.0, 0.0, 0.45]);
+        if !ctx.is_glass_mode {
+            ctx.gpu.fill_rounded(0.0, 0.0, w, h, 0.0, [0.0, 0.0, 0.0, 0.45]);
+        }
         ctx.add_hit(HitId::CloseModal, 0.0, 0.0, w, h, None, false);
     }
     let mw = 580.0f32.min(w - 64.0);
     let mh = 452.0f32.min(h - 84.0);
     let mx = (w - mw) * 0.5;
     let my = (h - mh) * 0.5;
-    ctx.draw_panel_surface(mx, my, mw, mh, 26.0, 24.0, 0.24, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(mx, my, mw, mh, 28.0, 28.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
-    ctx.gpu.fill_rounded(mx, my, mw, mh, 26.0, [0.04, 0.08, 0.14, 0.92]);
-    ctx.gpu.stroke_rounded(mx, my, mw, mh, 26.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, mx, my, mw, mh, None, false);
 
     let s = state.quran.surah_by_number(state.tafsir_surah);
@@ -790,17 +790,17 @@ pub fn draw_tafsir_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, 
 
 pub fn draw_playlist_modal(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
     if !ctx.pass_lenses_only {
-        ctx.gpu.fill_rounded(0.0, 0.0, w, h, 0.0, [0.0, 0.0, 0.0, 0.45]);
+        if !ctx.is_glass_mode {
+            ctx.gpu.fill_rounded(0.0, 0.0, w, h, 0.0, [0.0, 0.0, 0.0, 0.45]);
+        }
         ctx.add_hit(HitId::CloseModal, 0.0, 0.0, w, h, None, false);
     }
     let mw = 420.0f32.min(w - 80.0);
     let mh = 360.0f32.min(h - 100.0);
     let mx = (w - mw) * 0.5;
     let my = (h - mh) * 0.5;
-    ctx.draw_panel_surface(mx, my, mw, mh, 26.0, 24.0, 0.24, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(mx, my, mw, mh, 28.0, 26.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
-    ctx.gpu.fill_rounded(mx, my, mw, mh, 26.0, [0.04, 0.08, 0.14, 0.92]);
-    ctx.gpu.stroke_rounded(mx, my, mw, mh, 26.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, mx, my, mw, mh, None, false);
 
     ctx.gpu.draw_text("إضافة السورة إلى قائمة", mx + 60.0, my + 16.0, mw - 84.0, 30.0, FontRole::CairoBold, 16.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);

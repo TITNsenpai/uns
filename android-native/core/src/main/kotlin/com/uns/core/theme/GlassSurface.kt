@@ -99,17 +99,18 @@ half4 main(float2 fragCoord) {
     float3 prism = (tSpec < 0.5)
         ? mix(cCyan, cViolet, tSpec * 2.0)
         : mix(cViolet, cMagenta, (tSpec - 0.5) * 2.0);
-    float prismMask = pow(max(edgeT, 0.0001), 2.5) * (0.04 + 0.96 * cornerFactor) * (1.0 - 0.76 * keyArc);
+    float isPill = smoothstep(0.74, 0.98, rad / max(min(halfB.x, halfB.y), 1.0));
+    float prismMask = pow(max(edgeT, 0.0001), 2.5) * (0.04 + 0.96 * cornerFactor) * (1.0 - 0.76 * keyArc) * (1.0 - 0.84 * isPill);
     float prismAlpha = prismMask * u_prismStrength;
 
     // Rounded ~2px physical crystal edge bevel (zero stark white CSS border)
     float outerRim = exp(-pow((depth - 0.85) / 1.15, 2.0));
     float3 rimTint = mix(
-        mix(float3(0.94, 0.97, 1.0), prism, (0.12 + 0.72 * cornerFactor) * (1.0 - keyArc)),
+        mix(float3(0.94, 0.97, 1.0), prism, (0.12 + 0.72 * cornerFactor) * (1.0 - keyArc) * (1.0 - 0.84 * isPill)),
         float3(0.96, 0.98, 1.0),
         clamp(keyArc * 0.52 + oppArc * 0.28, 0.0, 0.58)
     );
-    float rimAlpha = outerRim * (0.11 + 0.22 * keyArc + 0.12 * oppArc + 0.20 * cornerFactor * (1.0 - keyArc));
+    float rimAlpha = outerRim * (0.11 + 0.22 * keyArc + 0.12 * oppArc + 0.20 * cornerFactor * (1.0 - keyArc) * (1.0 - 0.84 * isPill));
     rimAlpha = clamp(rimAlpha, 0.0, u_rimMaxAlpha);
 
     // Premultiplied accumulation
@@ -137,17 +138,17 @@ private fun Modifier.tahoeAgslGlassRim(
     when (tier) {
         GlassTier.HERO_CRYSTAL -> {
             shader.setFloatUniform("u_lipLift", 0.12f)
-            shader.setFloatUniform("u_prismStrength", 0.24f)
+            shader.setFloatUniform("u_prismStrength", 0.12f)
             shader.setFloatUniform("u_rimMaxAlpha", 0.36f)
         }
         GlassTier.FLOATING -> {
             shader.setFloatUniform("u_lipLift", 0.10f)
-            shader.setFloatUniform("u_prismStrength", 0.20f)
+            shader.setFloatUniform("u_prismStrength", 0.08f)
             shader.setFloatUniform("u_rimMaxAlpha", 0.34f)
         }
         GlassTier.READING_SHEET -> {
             shader.setFloatUniform("u_lipLift", 0.09f)
-            shader.setFloatUniform("u_prismStrength", 0.18f)
+            shader.setFloatUniform("u_prismStrength", 0.08f)
             shader.setFloatUniform("u_rimMaxAlpha", 0.30f)
         }
     }
@@ -179,9 +180,9 @@ fun GlassSurface(
     val shape: Shape = RoundedCornerShape(cornerRadius)
 
     val (defaultBlur, defaultTint, bezelDp) = when (tier) {
-        GlassTier.HERO_CRYSTAL -> Triple(9.dp, 0.12f, 28.dp)
-        GlassTier.FLOATING -> Triple(11.dp, 0.16f, 24.dp)
-        GlassTier.READING_SHEET -> Triple(16.dp, 0.28f, 26.dp)
+        GlassTier.HERO_CRYSTAL -> Triple(7.dp, 0.12f, 28.dp)
+        GlassTier.FLOATING -> Triple(9.dp, 0.16f, 24.dp)
+        GlassTier.READING_SHEET -> Triple(14.dp, 0.28f, 26.dp)
     }
     val effBlur = blurRadius ?: defaultBlur
     val effTintAlpha = tintAlpha ?: if (palette.isGlassMode) defaultTint else palette.glassTint.alpha

@@ -248,18 +248,19 @@ pub fn export_ayah_card_png(
 
 pub fn draw_share_card_modal(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32) {
     if !ctx.pass_lenses_only {
-        ctx.gpu.fill_rounded(0.0, 0.0, w, h, 0.0, [0.0, 0.0, 0.0, 0.55]);
+        if !ctx.is_glass_mode {
+            ctx.gpu.fill_rounded(0.0, 0.0, w, h, 0.0, [0.0, 0.0, 0.0, 0.55]);
+        }
         ctx.add_hit(HitId::CloseModal, 0.0, 0.0, w, h, None, false);
     }
     let mw = 540.0f32.min(w - 64.0);
     let mh = 510.0f32.min(h - 72.0);
     let mx = (w - mw) * 0.5;
     let my = (h - mh) * 0.5;
-    ctx.draw_panel_surface(mx, my, mw, mh, 26.0, 24.0, 0.24, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(mx, my, mw, mh, 28.0, 28.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only {
         return;
     }
-    ctx.gpu.fill_rounded(mx, my, mw, mh, 26.0, [0.04, 0.08, 0.14, 0.94]);
     ctx.add_hit(HitId::None, mx, my, mw, mh, None, false);
 
     ctx.gpu.draw_text("مشاركة الآية كبطاقة صورة (١٠٨٠×١٠٨٠)", mx + 54.0, my + 14.0, mw - 78.0, 28.0, FontRole::CairoBold, 15.5, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);

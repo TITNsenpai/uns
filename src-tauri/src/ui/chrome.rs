@@ -86,13 +86,23 @@ pub fn draw_chrome_and_dock(
             let sh = 26.0 * p_sc;
             let dpx = px + (pw - sw) * 0.5 + p_tx;
             let dpy = py + (26.0 - sh) * 0.5 + p_ty;
-            let fill = if active { ctx.theme.cta_fill } else if p_gl > 0.4 { ctx.theme.pill_hover } else { ctx.theme.pill_fill };
+            let fill = if active {
+                ctx.theme.cta_fill
+            } else if p_gl > 0.05 && ctx.is_glass_mode {
+                [1.0, 1.0, 1.0, 0.14 * p_gl]
+            } else if p_gl > 0.4 {
+                ctx.theme.pill_hover
+            } else {
+                ctx.theme.pill_fill
+            };
             let ink = if active { ctx.theme.cta_ink } else { ctx.theme.text_primary };
             let mut rim = if active { ctx.theme.cta_fill } else { ctx.theme.border_subtle };
             if p_gl > 0.1 {
                 rim[3] = (rim[3] + p_gl * 0.35).min(0.95);
             }
-            ctx.gpu.fill_rounded(dpx, dpy, sw, sh, sh * 0.5, fill);
+            if !ctx.is_glass_mode || active || p_gl > 0.05 {
+                ctx.gpu.fill_rounded(dpx, dpy, sw, sh, sh * 0.5, fill);
+            }
             if active || !ctx.is_glass_mode {
                 ctx.gpu.stroke_rounded(dpx, dpy, sw, sh, sh * 0.5, 0.8 + p_gl * 0.3, rim);
             }
@@ -699,27 +709,27 @@ pub fn draw_chrome_and_dock(
         }
     }
 
-    // 7. Tooltip & Toast (D2D pass only — rail tooltips open to the left of the rail!)
-    if !ctx.pass_lenses_only {
-        if let Some((tip, pos)) = &state.hover_tooltip {
-            if !tip.is_empty() {
-                let tw = (tip.chars().count() as f32 * 6.8 + 24.0).clamp(96.0, 286.0);
-                let (tx, ty) = if pos[0] > w - 92.0 {
-                    (w - 82.0 - tw, (pos[1] - 13.0).clamp(14.0, h - 38.0))
-                } else {
-                    ((pos[0] - tw * 0.5).clamp(12.0, w - tw - 12.0), (pos[1] - 36.0).clamp(12.0, h - 38.0))
-                };
-                ctx.gpu.fill_rounded(tx, ty, tw, 26.0, 13.0, [0.04, 0.08, 0.14, 0.94]);
-                ctx.gpu.stroke_rounded(tx, ty, tw, 26.0, 13.0, 0.8, ctx.theme.border_subtle);
+    // 7. Tooltip & Toast (real Liquid Glass lenses — rail tooltips open to the left of the rail!)
+    if let Some((tip, pos)) = &state.hover_tooltip {
+        if !tip.is_empty() {
+            let tw = (tip.chars().count() as f32 * 6.8 + 24.0).clamp(96.0, 286.0);
+            let (tx, ty) = if pos[0] > w - 92.0 {
+                (w - 82.0 - tw, (pos[1] - 13.0).clamp(14.0, h - 38.0))
+            } else {
+                ((pos[0] - tw * 0.5).clamp(12.0, w - tw - 12.0), (pos[1] - 36.0).clamp(12.0, h - 38.0))
+            };
+            ctx.draw_panel_surface(tx, ty, tw, 26.0, 13.0, 18.0, 0.18, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+            if !ctx.pass_lenses_only {
                 ctx.gpu.draw_text(tip, tx + 6.0, ty, tw - 12.0, 26.0, FontRole::CairoRegular, 11.0, ctx.theme.text_primary, HAlign::Center, VAlign::Center, false, true);
             }
         }
-        if let Some(msg) = state.active_toast() {
-            let tw = (msg.chars().count() as f32 * 7.2 + 32.0).clamp(180.0, (w - 36.0).min(440.0));
-            let tx = 18.0;
-            let ty = 60.0;
-            ctx.gpu.fill_rounded(tx, ty, tw, 38.0, 19.0, [0.05, 0.09, 0.15, 0.94]);
-            ctx.gpu.stroke_rounded(tx, ty, tw, 38.0, 19.0, 1.0, ctx.theme.border_subtle);
+    }
+    if let Some(msg) = state.active_toast() {
+        let tw = (msg.chars().count() as f32 * 7.2 + 32.0).clamp(180.0, (w - 36.0).min(440.0));
+        let tx = 18.0;
+        let ty = 60.0;
+        ctx.draw_panel_surface(tx, ty, tw, 38.0, 19.0, 18.0, 0.18, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+        if !ctx.pass_lenses_only {
             ctx.gpu.draw_text(msg, tx + 14.0, ty, tw - 28.0, 38.0, FontRole::CairoSemiBold, 12.5, ctx.theme.text_primary, HAlign::Center, VAlign::Center, false, true);
         }
     }
@@ -754,10 +764,8 @@ fn draw_circle_tool_btn(ctx: &mut DrawCtx<'_>, id: HitId, icon: IconKind, cx: f3
 fn draw_volume_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32) {
     let pw = 62.0;
     let ph = 204.0;
-    ctx.draw_panel_surface(x, y, pw, ph, 24.0, 20.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(x, y, pw, ph, 24.0, 24.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
-    ctx.gpu.fill_rounded(x, y, pw, ph, 24.0, [0.04, 0.08, 0.14, 0.94]);
-    ctx.gpu.stroke_rounded(x, y, pw, ph, 24.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, x, y, pw, ph, None, false);
 
     let vol_val = if state.muted { 0.0 } else { state.persisted.volume as f32 };
@@ -805,9 +813,8 @@ fn draw_volume_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32
 }
 
 fn draw_surah_picker_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, x: f32, y: f32, pw: f32, ph: f32) {
-    ctx.draw_panel_surface(x, y, pw, ph, 22.0, 20.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(x, y, pw, ph, 22.0, 24.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
-    ctx.gpu.fill_rounded(x, y, pw, ph, 22.0, [0.04, 0.08, 0.14, 0.94]);
     ctx.add_hit(HitId::None, x, y, pw, ph, None, false);
     ctx.gpu.draw_text("اختيار سريع للسورة", x + 16.0, y + 12.0, pw - 32.0, 24.0, FontRole::CairoBold, 13.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
     ctx.draw_search_input(HitId::FocusInput(TextFocus::DockSurahSearch), x + 14.0, y + 40.0, pw - 28.0, 32.0, &state.dock_surah_query, "ابحث عن سورة...", state.text_focus == TextFocus::DockSurahSearch);
@@ -830,8 +837,19 @@ fn draw_surah_picker_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, x: f
         if cy + 36.0 >= list_y && cy <= list_y + list_h {
             let active = s.n == state.persisted.last_surah;
             let avail = !is_partial || rec_surahs.contains(&s.n);
-            let fill = if active { [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.24] } else if ctx.is_hovered(row_x, cy, row_w, 34.0) { ctx.theme.pill_hover } else { ctx.theme.pill_fill };
-            ctx.gpu.fill_rounded(row_x, cy, row_w, 34.0, 12.0, fill);
+            let hovered = ctx.is_hovered(row_x, cy, row_w, 34.0);
+            if ctx.is_glass_mode {
+                if active {
+                    ctx.gpu.fill_rounded(row_x, cy, row_w, 34.0, 12.0, [1.0, 1.0, 1.0, 0.18]);
+                } else if hovered {
+                    ctx.gpu.fill_rounded(row_x, cy, row_w, 34.0, 12.0, [1.0, 1.0, 1.0, 0.09]);
+                } else {
+                    ctx.gpu.draw_line(row_x + 8.0, cy + 36.5, row_x + row_w - 8.0, cy + 36.5, 0.7, [1.0, 1.0, 1.0, 0.06]);
+                }
+            } else {
+                let fill = if active { [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.24] } else if hovered { ctx.theme.pill_hover } else { ctx.theme.pill_fill };
+                ctx.gpu.fill_rounded(row_x, cy, row_w, 34.0, 12.0, fill);
+            }
             let title = format!("{} • {}", to_arabic_digits(&s.n.to_string()), clean_surah_title(&s.name));
             let meta = if avail {
                 format!("{} • {} آية", format_revelation_type(&s.rev_type), to_arabic_digits(&s.ayahs.len().to_string()))
@@ -927,11 +945,9 @@ fn draw_reciter_styles_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, do
         })
         .collect();
     let lay = compute_reciter_styles_layout(&widths, dock_x, dock_w, dock_y, win_w);
-    ctx.draw_panel_surface(lay.x, lay.y, lay.pw, lay.ph, 20.0, 18.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(lay.x, lay.y, lay.pw, lay.ph, 20.0, 24.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
 
-    ctx.gpu.fill_rounded(lay.x, lay.y, lay.pw, lay.ph, 20.0, [0.04, 0.08, 0.14, 0.94]);
-    ctx.gpu.stroke_rounded(lay.x, lay.y, lay.pw, lay.ph, 20.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, lay.x, lay.y, lay.pw, lay.ph, None, false);
     ctx.gpu.draw_text("أنواع قراءة القارئ والروايات", lay.x + 16.0, lay.y + 10.0, lay.pw - 32.0, 22.0, FontRole::CairoBold, 12.5, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
 
@@ -970,10 +986,8 @@ fn draw_reciter_styles_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, do
 }
 
 fn draw_ambient_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32, pw: f32, ph: f32) {
-    ctx.draw_panel_surface(x, y, pw, ph, 22.0, 20.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(x, y, pw, ph, 22.0, 24.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
-    ctx.gpu.fill_rounded(x, y, pw, ph, 22.0, [0.04, 0.08, 0.14, 0.94]);
-    ctx.gpu.stroke_rounded(x, y, pw, ph, 22.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, x, y, pw, ph, None, false);
     ctx.gpu.draw_text("أصوات الطبيعة الهادئة (تسجيلات حقيقية)", x + 104.0, y + 12.0, (pw - 120.0).max(120.0), 24.0, FontRole::CairoBold, 12.5, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
     ctx.draw_pill(HitId::AmbientMuteAll, x + 14.0, y + 12.0, 82.0, 24.0, "إيقاف الكل", false, false, 11.0, None);
@@ -1003,10 +1017,8 @@ fn draw_ambient_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f3
 }
 
 fn draw_sleep_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32, pw: f32, ph: f32) {
-    ctx.draw_panel_surface(x, y, pw, ph, 20.0, 18.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(x, y, pw, ph, 20.0, 24.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
-    ctx.gpu.fill_rounded(x, y, pw, ph, 20.0, [0.04, 0.08, 0.14, 0.94]);
-    ctx.gpu.stroke_rounded(x, y, pw, ph, 20.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, x, y, pw, ph, None, false);
     let status = if state.sleep_stop_end_of_surah {
         "يتوقف بنهاية السورة".into()
@@ -1030,10 +1042,8 @@ fn draw_sleep_popover(ctx: &mut DrawCtx<'_>, state: &AppUiState, x: f32, y: f32,
 }
 
 fn draw_download_popover(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, x: f32, y: f32, pw: f32, ph: f32) {
-    ctx.draw_panel_surface(x, y, pw, ph, 22.0, 20.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(x, y, pw, ph, 22.0, 24.0, 0.22, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if ctx.pass_lenses_only { return; }
-    ctx.gpu.fill_rounded(x, y, pw, ph, 22.0, [0.04, 0.08, 0.14, 0.94]);
-    ctx.gpu.stroke_rounded(x, y, pw, ph, 22.0, 1.0, ctx.theme.border_subtle);
     ctx.add_hit(HitId::None, x, y, pw, ph, None, false);
     ctx.gpu.draw_text("التحميل للأوفلاين", x + 190.0, y + 12.0, (pw - 204.0).max(90.0), 24.0, FontRole::CairoBold, 13.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
     ctx.draw_pill(HitId::DownloadOpenFolder, x + 14.0, y + 11.0, 62.0, 24.0, "فتح", false, false, 11.0, None);

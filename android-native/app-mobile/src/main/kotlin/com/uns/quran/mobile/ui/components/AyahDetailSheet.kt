@@ -86,7 +86,7 @@ fun AyahDetailSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF0A1220),
+        containerColor = Color(0xD60C1119),
         contentColor = palette.textPrimary,
     ) {
         Column(

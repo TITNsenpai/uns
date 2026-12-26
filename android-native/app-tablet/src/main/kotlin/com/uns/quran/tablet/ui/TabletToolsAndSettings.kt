@@ -804,7 +804,7 @@ fun TabletRecitersSheet(
                 QuranRepository.normalizeArabic(r.riwaya).contains(normQ) ||
                 QuranRepository.normalizeArabic(r.style).contains(normQ))
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color(0xFF0A1220), contentColor = palette.textPrimary) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color(0xD60C1119), contentColor = palette.textPrimary) {
         Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
             Text("القراء والروايات (${toArabicDigits(filtered.size)})", fontFamily = fonts.cairo, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = palette.textPrimary)
             Spacer(Modifier.height(8.dp))
@@ -875,7 +875,7 @@ fun TabletAyahDetailSheet(
         if (loaded != null) tafsir = loaded else failed = true
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color(0xFF0A1220), contentColor = palette.textPrimary) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color(0xD60C1119), contentColor = palette.textPrimary) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

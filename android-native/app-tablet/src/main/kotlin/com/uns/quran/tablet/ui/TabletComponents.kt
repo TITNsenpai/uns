@@ -491,7 +491,7 @@ fun TabletAmbientSheet(
 ) {
     val palette = LocalUnsPalette.current
     val fonts = LocalUnsFonts.current
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF0A1220), contentColor = palette.textPrimary) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xD60C1119), contentColor = palette.textPrimary) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

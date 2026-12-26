@@ -452,6 +452,16 @@ pub(crate) fn run_screenshot_verification(ctx: &mut VerifyContext<'_>, out_dir: 
         ctx.render_and_capture(&out_dir.join("help_1440x900.png"));
 
         ctx.state.active_modal = ActiveModal::None;
+        ctx.state.view = AppView::Home;
+        ctx.state.sidebar_open = true;
+        ctx.state.sidebar_anim.value = 1.0;
+        ctx.state.sidebar_anim.target = 1.0;
+        ctx.render_and_capture(&out_dir.join("sidebar_glass_check.png"));
+        ctx.state.sidebar_open = false;
+        ctx.state.sidebar_anim.value = 0.0;
+        ctx.state.sidebar_anim.target = 0.0;
+
+        ctx.state.active_modal = ActiveModal::None;
         ctx.state.zen_mode = true;
         ctx.state.zen_card_w = 0.0;
         ctx.state.zen_card_h = 0.0;
