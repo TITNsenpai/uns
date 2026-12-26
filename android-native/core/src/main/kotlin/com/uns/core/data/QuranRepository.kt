@@ -79,13 +79,14 @@ class QuranRepository(private val context: Context) {
 
     companion object {
         private val BISMILLAH_REGEX = Regex("^ب\\u0651?ِسْمِ ٱلل\\u0651?َهِ ٱلر\\u0651?َحْمَٰنِ ٱلر\\u0651?َحِيمِ\\s+")
+        private val WAQF_SPACE_REGEX = Regex("""(?<=\S)\s+(?=[\u06D6-\u06DC])""")
 
         fun formatAyahText(surahNumber: Int, ayah: Ayah): String {
             var text = ayah.t.trimStart('\uFEFF')
             if (surahNumber != 1 && surahNumber != 9 && ayah.n == 1) {
                 text = text.replaceFirst(BISMILLAH_REGEX, "")
             }
-            return text
+            return text.replace(WAQF_SPACE_REGEX, "")
         }
 
         fun revelationLabel(type: String): String = if (type == "Meccan") "مكية" else "مدنية"

@@ -172,8 +172,10 @@ fun TabletHomeScreen(
                             text = currentSurah?.name ?: "سُورَةُ الْفَاتِحَةِ",
                             fontFamily = fonts.amiriQuran,
                             fontSize = 40.sp,
+                            lineHeight = 64.sp,
                             color = palette.textPrimary,
                         )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = "${currentReciter?.name.orEmpty()} — ${currentReciter?.riwaya.orEmpty()}",
                             fontFamily = fonts.cairo,

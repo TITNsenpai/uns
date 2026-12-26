@@ -1239,21 +1239,6 @@ fn draw_zen_overlay(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f3
     let cy = ((h - ch) * 0.5 + float_y).clamp(24.0, (h - ch - 24.0).max(24.0));
     let radius = (ch * 0.24).clamp(24.0, 34.0);
 
-    // Subtle breathing halo behind the Zen glass card when enabled
-    if state.persisted.breathing_focus_enabled && !ctx.pass_lenses_only {
-        let pulse = 0.5 + 0.5 * (ctx.time_sec * 0.85).sin();
-        let pad = 14.0 + pulse * 14.0;
-        ctx.gpu.stroke_rounded(
-            cx - pad * 0.5,
-            cy - pad * 0.5,
-            cw + pad,
-            ch + pad,
-            radius + pad * 0.35,
-            1.4,
-            [ctx.theme.accent[0], ctx.theme.accent[1], ctx.theme.accent[2], 0.12 + pulse * 0.14],
-        );
-    }
-
     // Pure translucent thick Tahoe 26 Liquid Glass slab (no dark slab, no outer halo ring, no bottom dock)
     ctx.draw_panel_surface(cx, cy, cw, ch, radius, 30.0, 0.10, 1.0, [-1e4, -1e4, 1e4, 1e4]);
 

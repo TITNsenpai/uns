@@ -313,8 +313,8 @@ float4 GlassPS(VSOut inp) : SV_TARGET {
         }
 
         float4 rct = u_rects[i];
-        if (fragDip.x < rct.x - 56.0 || fragDip.y < rct.y - 56.0 ||
-            fragDip.x > rct.x + rct.z + 56.0 || fragDip.y > rct.y + rct.w + 56.0) {
+        if (fragDip.x < rct.x - 36.0 || fragDip.y < rct.y - 36.0 ||
+            fragDip.x > rct.x + rct.z + 36.0 || fragDip.y > rct.y + rct.w + 36.0) {
             continue;
         }
         float4 sty = u_styles[i];
@@ -324,11 +324,11 @@ float4 GlassPS(VSOut inp) : SV_TARGET {
         float rad = min(sty.x, min(halfB.x, halfB.y));
         float d = sdRoundedBox(p, halfB, rad);
 
-        // Deeper sculpted 3D floating slab shadow (no dark contact ring)
+        // Delicate Tahoe 26 floating drop shadow
         if (d > 0.0) {
-            float dSh = sdRoundedBox(p - float2(2.0, 12.0), halfB, rad);
-            if (dSh < 48.0) {
-                col *= 1.0 - exp(-max(0.0, dSh) * 0.072) * 0.34 * op;
+            float dSh = sdRoundedBox(p - float2(0.5, 5.0), halfB, rad);
+            if (dSh < 30.0) {
+                col *= 1.0 - exp(-max(0.0, dSh) * 0.115) * 0.14 * op;
             }
             continue;
         }

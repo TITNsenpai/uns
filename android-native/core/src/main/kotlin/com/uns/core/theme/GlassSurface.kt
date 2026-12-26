@@ -242,10 +242,10 @@ fun GlassSurface(
     Box(
         modifier = modifier
             .shadow(
-                elevation = if (palette.isGlassMode) 14.dp else 8.dp,
+                elevation = if (palette.isGlassMode) 6.dp else 4.dp,
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.45f),
-                spotColor = Color.Black.copy(alpha = 0.55f),
+                ambientColor = Color.Black.copy(alpha = 0.18f),
+                spotColor = Color.Black.copy(alpha = 0.22f),
             )
             .clip(shape)
             .then(hazeModifier)

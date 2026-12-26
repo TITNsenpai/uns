@@ -876,7 +876,7 @@ impl GpuCore {
             h,
             role,
             size,
-            [0.0, 0.0, 0.0, color[3] * 0.42],
+            [0.0, 0.0, 0.0, color[3] * 0.50],
             h_align,
             v_align,
             false,

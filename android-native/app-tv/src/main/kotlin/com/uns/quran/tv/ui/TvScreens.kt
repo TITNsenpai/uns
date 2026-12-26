@@ -170,11 +170,12 @@ fun TvHomeScreen(
                         text = currentSurah?.name ?: "سُورَةُ الْفَاتِحَةِ",
                         fontFamily = fonts.amiriQuran,
                         fontSize = 36.sp,
+                        lineHeight = 58.sp,
                         color = palette.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = "${currentReciter?.name.orEmpty()}  •  ${currentReciter?.riwaya.orEmpty()}",
                         fontFamily = fonts.cairo,

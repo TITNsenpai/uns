@@ -83,7 +83,7 @@ impl QuranDataset {
                 text = rest.to_string();
             }
         }
-        text
+        attach_waqf_marks(&text)
     }
 
     fn ensure_search_index(&self) -> &[SearchEntry] {
@@ -145,6 +145,34 @@ fn is_diacritic_or_ornament(c: char) -> bool {
 
 fn is_ornament_only_char(c: char) -> bool {
     matches!(c, '\u{06D6}'..='\u{06ED}')
+}
+
+/// Removes whitespace immediately before combining Quranic waqf marks (`U+06D6..=U+06DC`)
+/// when preceded by a base character so DirectWrite / HarfBuzz attach them cleanly without
+/// inserting a dotted circle (`U+25CC`), while keeping the space before spacing Sajdah (`U+06E9`).
+pub fn attach_waqf_marks(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut pending_ws = String::new();
+    let mut seen_non_ws = false;
+    for ch in input.chars() {
+        if ch.is_whitespace() {
+            pending_ws.push(ch);
+        } else {
+            let is_waqf_mark = matches!(ch, '\u{06D6}'..='\u{06DC}');
+            if !pending_ws.is_empty() {
+                if !(is_waqf_mark && seen_non_ws) {
+                    out.push_str(&pending_ws);
+                }
+                pending_ws.clear();
+            }
+            out.push(ch);
+            seen_non_ws = true;
+        }
+    }
+    if !pending_ws.is_empty() {
+        out.push_str(&pending_ws);
+    }
+    out
 }
 
 pub fn normalize_arabic(input: &str) -> String {
@@ -240,5 +268,40 @@ mod tests {
             "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ الٓمٓ"
         );
         assert_eq!(QuranDataset::format_ayah_text(2, &a1), "الٓمٓ");
+    }
+
+    #[test]
+    fn test_waqf_marks_attach_without_breaking_word_indices() {
+        let araf3 = Ayah {
+            n: 3,
+            t: "أَوْلِيَآءَ ۗ قَلِيلًۭا".to_string(),
+            p: 151,
+            j: 8,
+        };
+        assert_eq!(
+            QuranDataset::format_ayah_text(7, &araf3),
+            "أَوْلِيَآءَۗ قَلِيلًۭا"
+        );
+
+        let baq2 = Ayah {
+            n: 2,
+            t: "لَا رَيْبَ ۛ فِيهِ ۛ هُدًى".to_string(),
+            p: 2,
+            j: 1,
+        };
+        let attached_baq2 = QuranDataset::format_ayah_text(2, &baq2);
+        assert_eq!(attached_baq2, "لَا رَيْبَۛ فِيهِۛ هُدًى");
+
+        let tokens = tokenize_ayah_words(&attached_baq2);
+        assert_eq!(tokens.len(), 4);
+        assert_eq!(tokens[0].word_index, Some(1));
+        assert_eq!(tokens[1].word_index, Some(2));
+        assert_eq!(tokens[2].word_index, Some(3));
+        assert_eq!(tokens[3].word_index, Some(4));
+        assert!(crate::ui::widgets::word_u16_range(&attached_baq2, 3).is_some());
+        assert!(crate::ui::widgets::word_u16_range(&attached_baq2, 4).is_some());
+
+        let sajdah = "وَٱسْجُدْ وَٱقْتَرِب ۩";
+        assert_eq!(attach_waqf_marks(sajdah), sajdah);
     }
 }

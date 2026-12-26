@@ -27,28 +27,38 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
         ctx.gpu.draw_text("خشوع وتدبّر", tag_x, stage_top, tag_w, tag_h, FontRole::CairoSemiBold, 11.5 * ui_scale.max(0.88), ctx.theme.text_primary, HAlign::Center, VAlign::Center, false, true);
     }
 
-    // 2. Large Glowing Amiri Quran Surah Hero Title + Subtitle
+    // 2. Large Glowing Amiri Quran Surah Hero Title + Subtitle (no flat box, generous descender clearance)
     let title_y = stage_top + tag_h + 4.0 * ui_scale;
-    let sub_y = title_y + 52.0 * ui_scale + 4.0 * ui_scale;
+    let title_h = 68.0 * ui_scale;
+    let sub_y = title_y + title_h + 2.0 * ui_scale;
     let sub_h = (22.0 * ui_scale).max(18.0);
     if !ctx.pass_lenses_only {
         let sub = format!("{} — {}", cur_rec.name, cur_rec.style);
-        // Subtle contrast scrim behind hero title + subtitle so bright backgrounds never hurt readability
-        let scrim_w = (sub.chars().count() as f32 * 7.8 + 110.0).clamp(320.0, (w - 180.0).max(320.0));
-        let scrim_x = (w - scrim_w) * 0.5;
-        ctx.gpu.fill_rounded(scrim_x - 16.0, title_y - 6.0, scrim_w + 32.0, (sub_y + sub_h) - title_y + 16.0, 30.0, [0.02, 0.05, 0.09, 0.22]);
-        ctx.gpu.fill_rounded(scrim_x + 12.0, sub_y - 2.0, (scrim_w - 24.0).max(160.0), sub_h + 6.0, 14.0, [0.02, 0.05, 0.09, 0.34]);
         ctx.gpu.draw_text_glow(
             &cur_surah.name,
             70.0,
             title_y,
             w - 140.0,
-            54.0 * ui_scale,
+            title_h,
             FontRole::AmiriQuran,
-            42.0 * ui_scale,
+            40.0 * ui_scale,
             ctx.theme.text_primary,
             HAlign::Center,
             VAlign::Center,
+        );
+        ctx.gpu.draw_text(
+            &sub,
+            80.0,
+            sub_y + 1.5,
+            w - 160.0,
+            sub_h,
+            FontRole::CairoSemiBold,
+            (13.0 * ui_scale).max(10.8),
+            [0.0, 0.0, 0.0, 0.54],
+            HAlign::Center,
+            VAlign::Center,
+            false,
+            true,
         );
         ctx.gpu.draw_text(
             &sub,
@@ -58,7 +68,7 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
             sub_h,
             FontRole::CairoSemiBold,
             (13.0 * ui_scale).max(10.8),
-            [ctx.theme.text_primary[0], ctx.theme.text_primary[1], ctx.theme.text_primary[2], 0.92],
+            [ctx.theme.text_primary[0], ctx.theme.text_primary[1], ctx.theme.text_primary[2], 0.94],
             HAlign::Center,
             VAlign::Center,
             false,
@@ -66,22 +76,22 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
         );
     }
 
-    // 3. Optional Friday Al-Kahf Banner (always >= 18px vertical clearance above Coverflow)
+    // 3. Optional Friday Al-Kahf Banner (clean clearance above Coverflow)
     let sub_bottom = sub_y + sub_h;
     let cards_top = if state.is_friday {
         let fw = (400.0 * ui_scale.max(0.86)).min(w - 168.0);
         let fh = 36.0 * ui_scale.max(0.86);
         let fx = (w - fw) * 0.5;
-        let fy = sub_bottom + 10.0;
+        let fy = sub_bottom + 6.0;
         ctx.draw_panel_surface(fx, fy, fw, fh, 18.0, 14.0, 0.16, 1.0, [-1e4, -1e4, 1e4, 1e4]);
         if !ctx.pass_lenses_only {
             ctx.gpu.draw_text("سنن يوم الجمعة • سورة الكهف", fx + 144.0, fy, fw - 158.0, fh, FontRole::CairoSemiBold, 12.0 * ui_scale.max(0.88), ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
             ctx.draw_pill(HitId::FridayListen, fx + 78.0, fy + (fh - 26.0 * ui_scale.max(0.86)) * 0.5, 58.0, 26.0 * ui_scale.max(0.86), "استمع", false, true, 11.0, None);
             ctx.draw_pill(HitId::FridayRead, fx + 12.0, fy + (fh - 26.0 * ui_scale.max(0.86)) * 0.5, 58.0, 26.0 * ui_scale.max(0.86), "اقرأ", false, false, 11.0, None);
         }
-        fy + fh + 20.0
+        fy + fh + 14.0
     } else {
-        sub_bottom + 22.0
+        sub_bottom + 14.0
     };
 
     // 4. 5-Card Spring Coverflow Carousel (non-overlapping adjacent cards, clean clearance)

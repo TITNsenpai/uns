@@ -323,6 +323,32 @@ pub(crate) fn run_screenshot_verification(ctx: &mut VerifyContext<'_>, out_dir: 
     ctx.render_and_capture(&out_dir.join("zen_fullscreen.png"));
     ctx.state.zen_mode = false;
 
+    // Regression captures: Surah Al-A'raf 7:3 waqf mark (no dotted circle, no outer ring) & hero descender clearance
+    let prev_breathe = ctx.state.persisted.breathing_focus_enabled;
+    ctx.state.persisted.last_surah = 7;
+    ctx.state.active_sync = Some(ActiveSync {
+        ayah_num: 3,
+        word_index: None,
+        ayah_progress: 0.0,
+    });
+    ctx.state.persisted.breathing_focus_enabled = true;
+    ctx.state.zen_mode = true;
+    ctx.state.zen_card_w = 0.0;
+    ctx.state.zen_card_h = 0.0;
+    ctx.state.zen_hud_until = Instant::now() + Duration::from_secs(5);
+    ctx.render_and_capture(&out_dir.join("zen_waqf_araf.png"));
+    ctx.state.zen_mode = false;
+    ctx.state.persisted.breathing_focus_enabled = prev_breathe;
+
+    ctx.state.view = AppView::Home;
+    ctx.render_and_capture(&out_dir.join("home_araf_check.png"));
+    ctx.state.persisted.last_surah = 18;
+    ctx.state.active_sync = Some(ActiveSync {
+        ayah_num: 12,
+        word_index: Some(4),
+        ayah_progress: 0.45,
+    });
+
     // Live Video Background frame verification screenshot (city_lighthouse_beam .mp4!)
     ctx.state.active_modal = ActiveModal::None;
     ctx.state.persisted.background_id = "city_lighthouse_beam".into();

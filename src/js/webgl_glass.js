@@ -270,14 +270,14 @@ void main() {
     float d = sdRoundedBox(local, halfB, rad);
     float op = clamp(sty.w, 0.0, 1.0);
 
-    // Quick bounds reject outside deep sculpted 3D slab shadow region
-    if (d > 60.0) continue;
+    // Quick bounds reject outside delicate Tahoe 26 floating drop shadow region
+    if (d > 38.0) continue;
 
-    // Deeper, sculpted 3D floating slab shadow (no dark contact ring)
+    // Delicate Tahoe 26 floating drop shadow
     if (d > 0.0) {
-      float dSh = sdRoundedBox(local - vec2(2.0, 12.0), halfB, rad);
-      if (dSh < 48.0) {
-        col *= 1.0 - exp(-max(0.0, dSh) * 0.072) * 0.34 * op;
+      float dSh = sdRoundedBox(local - vec2(0.5, 5.0), halfB, rad);
+      if (dSh < 30.0) {
+        col *= 1.0 - exp(-max(0.0, dSh) * 0.115) * 0.14 * op;
       }
       continue;
     }

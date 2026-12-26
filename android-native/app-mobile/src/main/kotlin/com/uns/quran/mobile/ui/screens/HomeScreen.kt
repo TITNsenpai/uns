@@ -216,13 +216,14 @@ fun HomeScreen(
             style = TextStyle(
                 fontFamily = fonts.amiriQuran,
                 fontSize = 44.sp,
-                lineHeight = 64.sp,
+                lineHeight = 72.sp,
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 shadow = heroShadow,
             ),
             modifier = Modifier.padding(horizontal = 18.dp),
         )
+        Spacer(Modifier.height(4.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),

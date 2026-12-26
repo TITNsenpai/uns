@@ -67,7 +67,7 @@ export function formatAyahText(surahNumber, ayah) {
       text = text.slice(BISMILLAH_PREFIX.length);
     }
   }
-  return text;
+  return text.replace(/(?<=\S)\s+(?=[\u06D6-\u06DC])/g, "");
 }
 
 /**

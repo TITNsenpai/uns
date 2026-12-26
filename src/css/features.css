@@ -928,7 +928,8 @@ html.webgl2-glass-active .fullscreen-ayah-card {
   font-family: var(--font-quran);
   font-size: clamp(2.85rem, 4.1vw, 3.7rem);
   font-weight: 400;
-  line-height: 1.26;
+  line-height: 1.56;
+  padding-bottom: 4px;
   color: #ffffff;
   text-shadow:
     0 2px 18px rgba(4, 14, 30, 0.56),
@@ -2067,7 +2068,6 @@ html.webgl2-glass-active .bio-card.is-far-next {
   }
 }
 
-html.breathing-focus-active .fullscreen-ayah-card,
 html.breathing-focus-active .play-btn-main.playing {
   animation: uns-zen-breathe 6.2s ease-in-out infinite;
 }
