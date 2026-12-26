@@ -571,7 +571,7 @@ fun TvAyahStageScreen(
     }
 
     val activeAyNum = if (pb.isRadio) null else (pb.activeSync?.ayahNum ?: 1)
-    val activeWordIdx = if (pb.isRadio) null else pb.activeSync?.wordIndex
+    val activeProgress = if (pb.isRadio) null else pb.activeSync?.progress
     val ayahRaw = remember(surah?.n, activeAyNum, pb.isRadio) {
         when {
             pb.isRadio -> "إِذَاعَةُ الْقُرْآنِ الْكَرِيمِ مِنَ الْقَاهِرَةِ"
@@ -582,12 +582,15 @@ fun TvAyahStageScreen(
             else -> "أُنس — القرآن الكريم"
         }
     }
-    val ayahStyled = remember(ayahRaw, activeAyNum, activeWordIdx, pb.isRadio) {
+    val ayahStyled = remember(ayahRaw, activeAyNum, activeProgress, pb.isRadio) {
         buildAnnotatedString {
             if (pb.isRadio) {
                 append(ayahRaw)
             } else {
                 val words = ayahRaw.split(" ")
+                val activeWordIdx = if (activeProgress != null && words.isNotEmpty()) {
+                    (activeProgress.coerceIn(0f, 0.9999f) * words.size).toInt() + 1
+                } else null
                 words.forEachIndexed { idx, word ->
                     if (activeWordIdx != null && idx + 1 == activeWordIdx) {
                         withStyle(SpanStyle(background = Color(0x5CEBBC5C), color = Color.White)) { append(word) }

@@ -425,12 +425,15 @@ fun HomeScreen(
         // 5. Floating Thick HERO_CRYSTAL Live Synced Ayah Card
         val activeAy = if (!pb.isRadio && pb.playingSurahNum == currentSurah?.n) pb.activeSync?.ayahNum else null
         val displayAyah = currentSurah?.ayahs?.firstOrNull { it.n == (activeAy ?: 1) } ?: currentSurah?.ayahs?.firstOrNull()
-        val activeWordIdx = if (activeAy != null) pb.activeSync?.wordIndex else null
+        val activeProgress = if (activeAy != null) pb.activeSync?.progress else null
         if (currentSurah != null && displayAyah != null) {
             val formatted = QuranRepository.formatAyahText(currentSurah.n, displayAyah)
-            val ayahStyled = remember(formatted, displayAyah.n, activeWordIdx) {
+            val ayahStyled = remember(formatted, displayAyah.n, activeProgress) {
                 buildAnnotatedString {
                     val words = formatted.split(" ")
+                    val activeWordIdx = if (activeProgress != null && words.isNotEmpty()) {
+                        (activeProgress.coerceIn(0f, 0.9999f) * words.size).toInt() + 1
+                    } else null
                     words.forEachIndexed { i, w ->
                         if (activeWordIdx != null && i + 1 == activeWordIdx) {
                             withStyle(SpanStyle(background = Color(0x5CEBBC5C), color = Color.White)) { append(w) }

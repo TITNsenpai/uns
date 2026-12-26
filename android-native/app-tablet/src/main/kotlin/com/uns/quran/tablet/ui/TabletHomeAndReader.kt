@@ -367,7 +367,8 @@ fun TabletSplitReaderScreen(
             .statusBarsPadding()
             .padding(start = 14.dp, top = 12.dp, end = 6.dp, bottom = 6.dp),
     ) {
-        val showSideTafsir = maxWidth >= 960.dp && !focusMode && inlineAyahNum != null && surah != null
+        val wideEnough = maxWidth >= 960.dp
+        val showSideTafsir = wideEnough && !focusMode && inlineAyahNum != null && surah != null
         val sidebarWidth = if (maxWidth < 740.dp) 196.dp else 236.dp
         Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             // Zone 1: Collapsible Surah Index Pane
@@ -458,7 +459,7 @@ fun TabletSplitReaderScreen(
                 val isFav = prefs.favorites.contains(surah.n)
                 val juzNum = surah.ayahs.firstOrNull()?.j ?: 1
 
-                val flowText = remember(surah.n, activeAyah, prefs.coloredBookmarks, showSideTafsir) {
+                val flowText = remember(surah.n, activeAyah, prefs.coloredBookmarks, showSideTafsir, wideEnough, focusMode) {
                     buildAnnotatedString {
                         surah.ayahs.forEach { ayah ->
                             val isAct = activeAyah == ayah.n
@@ -474,7 +475,7 @@ fun TabletSplitReaderScreen(
                                     ),
                                 ),
                                 linkInteractionListener = {
-                                    if (tafsirRepo != null && maxWidth >= 960.dp && !focusMode) {
+                                    if (tafsirRepo != null && wideEnough && !focusMode) {
                                         inlineAyahNum = ayah.n
                                     } else {
                                         onAyahTap(surah, ayah)

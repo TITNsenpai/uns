@@ -497,7 +497,7 @@ fun FullPlayerSheet(
                 if (!pb.isRadio && surah != null && ayObj != null) {
                     Spacer(Modifier.height(16.dp))
                     val ayText = QuranRepository.formatAyahText(surah.n, ayObj)
-                    val wIdx = if (activeAy != null) pb.activeSync?.wordIndex else null
+                    val wProgress = if (activeAy != null) pb.activeSync?.progress else null
                     GlassSurface(
                         hazeState = modalHaze,
                         tier = GlassTier.HERO_CRYSTAL,
@@ -507,6 +507,9 @@ fun FullPlayerSheet(
                         Text(
                             text = buildAnnotatedString {
                                 val parts = ayText.split(" ")
+                                val wIdx = if (wProgress != null && parts.isNotEmpty()) {
+                                    (wProgress.coerceIn(0f, 0.9999f) * parts.size).toInt() + 1
+                                } else null
                                 parts.forEachIndexed { idx, word ->
                                     if (wIdx != null && idx + 1 == wIdx) {
                                         withStyle(SpanStyle(background = Color(0x5CEBBC5C), color = Color.White)) { append(word) }
