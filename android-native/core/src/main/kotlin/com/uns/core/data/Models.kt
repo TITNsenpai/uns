@@ -106,6 +106,7 @@ data class BackgroundPreset(
 
 val BUILTIN_BACKGROUNDS: List<BackgroundPreset> = listOf(
     BackgroundPreset("underwater_photo_2", "أعماق البحر", "backgrounds/underwater_photo_2.jpg"),
+    BackgroundPreset("underwater_photo_8", "أعماق الزمرد", "backgrounds/underwater_photo_8.jpg"),
     BackgroundPreset("underwater_photo_1", "صفاء الماء", "backgrounds/underwater_photo_1.jpg"),
     BackgroundPreset("space_photo_1", "سديم الكون", "backgrounds/space_photo_1.jpg"),
     BackgroundPreset("space_photo_2", "سماء النجوم", "backgrounds/space_photo_2.jpg"),

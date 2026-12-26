@@ -1,6 +1,6 @@
 [package]
 name = "uns"
-version = "2.5.1"
+version = "2.6.0"
 description = "أُنس | Uns — Native Windows Quran Sanctuary"
 authors = ["Uns Contributors"]
 edition = "2024"

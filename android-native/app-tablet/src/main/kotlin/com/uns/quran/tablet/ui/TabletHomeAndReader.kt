@@ -1,5 +1,9 @@
 package com.uns.quran.tablet.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,22 +28,24 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,10 +60,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uns.core.data.Ayah
@@ -65,11 +81,13 @@ import com.uns.core.data.PrayerCalculator
 import com.uns.core.data.QuranRepository
 import com.uns.core.data.Reciter
 import com.uns.core.data.Surah
+import com.uns.core.data.TafsirRepository
 import com.uns.core.data.UnsPreferences
 import com.uns.core.data.toArabicDigits
 import com.uns.core.data.todayEpochDay
 import com.uns.core.media.PlaybackUiState
 import com.uns.core.theme.GlassSurface
+import com.uns.core.theme.GlassTier
 import com.uns.core.theme.LocalUnsFonts
 import com.uns.core.theme.LocalUnsPalette
 import com.uns.core.theme.bookmarkColorCompose
@@ -298,8 +316,10 @@ fun TabletHomeScreen(
 }
 
 /**
- * Dedicated Split-Pane Tablet Mushaf Reader: permanent 114-Surah index pane docked beside
- * the wide flowing Uthmani text canvas.
+ * Dedicated 3-Zone Tahoe 26 Split-Pane Tablet Mushaf Sanctuary:
+ * - Zone 1 (Collapsible): 114-Surah index pane with quiet rounded search bar
+ * - Zone 2 (Center): Continuous flowing Uthmani Mushaf text canvas (zero box soup)
+ * - Zone 3 (Wide tablets >= 960dp): Quiet inline Side Tafsir pane
  */
 @Composable
 fun TabletSplitReaderScreen(
@@ -308,26 +328,36 @@ fun TabletSplitReaderScreen(
     surah: Surah?,
     prefs: UnsPreferences,
     activeAyah: Int?,
+    tafsirRepo: TafsirRepository? = null,
     onSelectSurah: (Int) -> Unit,
     onToggleFav: (Int) -> Unit,
     onFontScaleChange: (Float) -> Unit,
+    onSetBookmarkColor: (Int, Int, String?) -> Unit = { _, _, _ -> },
+    onListenFromHere: (Int, Int) -> Unit = { _, _ -> },
     onAyahTap: (Surah, Ayah) -> Unit,
 ) {
+    val context = LocalContext.current
     val palette = LocalUnsPalette.current
     val fonts = LocalUnsFonts.current
     var search by remember { mutableStateOf("") }
-    val readerListState = rememberLazyListState()
+    var focusMode by remember { mutableStateOf(false) }
+    var inlineAyahNum by remember(surah?.n) { mutableStateOf<Int?>(surah?.ayahs?.firstOrNull()?.n ?: 1) }
+    var tafsirText by remember { mutableStateOf<String?>(null) }
+    var tafsirFailed by remember { mutableStateOf(false) }
+    val readerScrollState = rememberScrollState()
 
     LaunchedEffect(surah?.n) {
-        readerListState.scrollToItem(0)
+        readerScrollState.scrollTo(0)
     }
-    LaunchedEffect(activeAyah, surah?.n) {
-        if (activeAyah != null && surah != null) {
-            val idx = surah.ayahs.indexOfFirst { it.n == activeAyah }
-            if (idx >= 0) {
-                val offset = if (surah.n != 1 && surah.n != 9) 1 else 0
-                readerListState.animateScrollToItem(idx + offset)
-            }
+
+    LaunchedEffect(surah?.n, inlineAyahNum, tafsirRepo) {
+        val s = surah ?: return@LaunchedEffect
+        val ayN = inlineAyahNum ?: return@LaunchedEffect
+        if (tafsirRepo != null) {
+            tafsirText = null
+            tafsirFailed = false
+            val loaded = tafsirRepo.getAyahTafsir(s.n, ayN)
+            if (loaded != null) tafsirText = loaded else tafsirFailed = true
         }
     }
 
@@ -335,108 +365,237 @@ fun TabletSplitReaderScreen(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(start = 16.dp, top = 12.dp, end = 6.dp, bottom = 8.dp),
+            .padding(start = 14.dp, top = 12.dp, end = 6.dp, bottom = 6.dp),
     ) {
-        val sidebarWidth = if (maxWidth < 740.dp) 196.dp else 248.dp
-        Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Master Surah Index Sidebar
-            GlassSurface(hazeState = hazeState, cornerRadius = 24.dp, modifier = Modifier.width(sidebarWidth).fillMaxHeight()) {
-                Column(Modifier.fillMaxSize().padding(12.dp)) {
-                    Text("فهرس السور (١١٤)", fontFamily = fonts.cairo, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.gold)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = search,
-                        onValueChange = { search = it },
-                        placeholder = { Text("ابحث عن سورة...", fontFamily = fonts.cairo, fontSize = 12.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    val normQ = QuranRepository.normalizeArabic(search)
-                    val filtered = surahs.filter {
-                        normQ.isEmpty() || QuranRepository.normalizeArabic(it.name).contains(normQ) || it.n.toString() == normQ
-                    }
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(filtered, key = { it.n }) { s ->
-                            val active = s.n == surah?.n
-                            val isFav = prefs.favorites.contains(s.n)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (active) palette.accent.copy(alpha = 0.24f) else palette.pillFill)
-                                    .clickable { onSelectSurah(s.n) }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("${toArabicDigits(s.n)}  ${QuranRepository.cleanSurahTitle(s.name)}", fontFamily = fonts.cairo, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${QuranRepository.revelationLabel(s.revType)} • ${toArabicDigits(s.ayahs.size)} آية", fontFamily = fonts.cairo, fontSize = 10.sp, color = palette.textSecondary, maxLines = 1)
+        val showSideTafsir = maxWidth >= 960.dp && !focusMode && inlineAyahNum != null && surah != null
+        val sidebarWidth = if (maxWidth < 740.dp) 196.dp else 236.dp
+        Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Zone 1: Collapsible Surah Index Pane
+            if (!focusMode) {
+                GlassSurface(
+                    hazeState = hazeState,
+                    tier = GlassTier.READING_SHEET,
+                    cornerRadius = 30.dp,
+                    modifier = Modifier.width(sidebarWidth).fillMaxHeight(),
+                ) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 14.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("فهرس السور", fontFamily = fonts.cairo, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = palette.textPrimary)
+                            Text("١١٤", fontFamily = fonts.cairo, fontSize = 11.sp, color = palette.textSecondary)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        // Quiet rounded glass search pill (no harsh OutlinedTextField box)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.09f))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Rounded.Search, null, tint = Color.White.copy(alpha = 0.68f), modifier = Modifier.size(14.dp))
+                            Box(Modifier.weight(1f)) {
+                                if (search.isEmpty()) {
+                                    Text("بحث", fontFamily = fonts.cairo, fontSize = 12.sp, color = Color.White.copy(alpha = 0.56f))
                                 }
-                                if (isFav) Icon(Icons.Rounded.Favorite, null, tint = Color(0xFFFA7080), modifier = Modifier.size(14.dp))
+                                BasicTextField(
+                                    value = search,
+                                    onValueChange = { search = it },
+                                    singleLine = true,
+                                    textStyle = TextStyle(fontFamily = fonts.cairo, fontSize = 12.sp, color = Color.White),
+                                    cursorBrush = SolidColor(Color.White),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        val normQ = QuranRepository.normalizeArabic(search)
+                        val filtered = surahs.filter {
+                            normQ.isEmpty() || QuranRepository.normalizeArabic(it.name).contains(normQ) || it.n.toString() == normQ
+                        }
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            items(filtered, key = { it.n }) { s ->
+                                val active = s.n == surah?.n
+                                val isFav = prefs.favorites.contains(s.n)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(if (active) Color.White.copy(alpha = 0.20f) else Color.Transparent)
+                                        .clickable { onSelectSurah(s.n) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(QuranRepository.cleanSurahTitle(s.name), fontFamily = fonts.cairo, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, fontSize = 12.5.sp, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("${QuranRepository.revelationLabel(s.revType)} • ${toArabicDigits(s.ayahs.size)} آية", fontFamily = fonts.cairo, fontSize = 10.sp, color = palette.textSecondary, maxLines = 1)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        if (isFav) Icon(Icons.Rounded.Favorite, null, tint = Color(0xFFFA7080), modifier = Modifier.size(12.dp))
+                                        Text(toArabicDigits(s.n), fontFamily = fonts.cairo, fontSize = 11.sp, color = if (active) Color.White else palette.textSecondary)
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Wide Detail Reading Canvas
-            GlassSurface(hazeState = hazeState, cornerRadius = 26.dp, modifier = Modifier.weight(1f).fillMaxHeight()) {
+            // Zone 2: Wide Continuous Flowing Mushaf Sheet
+            GlassSurface(
+                hazeState = hazeState,
+                tier = GlassTier.READING_SHEET,
+                cornerRadius = 30.dp,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            ) {
                 if (surah == null) return@GlassSurface
                 val isFav = prefs.favorites.contains(surah.n)
-                Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 14.dp)) {
+                val juzNum = surah.ayahs.firstOrNull()?.j ?: 1
+
+                val flowText = remember(surah.n, activeAyah, prefs.coloredBookmarks, showSideTafsir) {
+                    buildAnnotatedString {
+                        surah.ayahs.forEach { ayah ->
+                            val isAct = activeAyah == ayah.n
+                            val bmCol = prefs.coloredBookmarks["${surah.n}:${ayah.n}"]?.let { bookmarkColorCompose(it) }
+                            val clean = QuranRepository.formatAyahText(surah.n, ayah)
+                            val link = LinkAnnotation.Clickable(
+                                tag = "tab_ayah_${ayah.n}",
+                                styles = TextLinkStyles(
+                                    style = SpanStyle(
+                                        color = Color.White.copy(alpha = 0.98f),
+                                        background = if (isAct) Color(0x5CEBBC5C) else Color.Transparent,
+                                        textDecoration = if (bmCol != null) TextDecoration.Underline else TextDecoration.None,
+                                    ),
+                                ),
+                                linkInteractionListener = {
+                                    if (tafsirRepo != null && maxWidth >= 960.dp && !focusMode) {
+                                        inlineAyahNum = ayah.n
+                                    } else {
+                                        onAyahTap(surah, ayah)
+                                    }
+                                },
+                            )
+                            withLink(link) {
+                                append(clean)
+                                withStyle(SpanStyle(color = bmCol ?: Color(0xFFF2C76B))) {
+                                    append("  ﴿${toArabicDigits(ayah.n)}﴾  ")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Column(Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 18.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(surah.name, fontFamily = fonts.amiriQuran, fontSize = 28.sp, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${QuranRepository.revelationLabel(surah.revType)} • ${toArabicDigits(surah.ayahs.size)} آية • اضغط على أي آية للتفسير أو المشاركة", fontFamily = fonts.cairo, fontSize = 11.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                            Text(surah.name, fontFamily = fonts.amiriQuran, fontSize = 30.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "${QuranRepository.revelationLabel(surah.revType)} • ${toArabicDigits(surah.ayahs.size)} آيات • الجزء ${toArabicDigits(juzNum)}",
+                                fontFamily = fonts.cairo, fontSize = 11.5.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             TabletPill("أ-", false, onClick = { onFontScaleChange((prefs.fontScale - 0.1f).coerceAtLeast(0.75f)) })
                             TabletPill("أ+", false, onClick = { onFontScaleChange((prefs.fontScale + 0.1f).coerceAtMost(1.6f)) })
-                            IconButton(onClick = { onToggleFav(surah.n) }) {
-                                Icon(if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "مفضلة", tint = if (isFav) Color(0xFFFA7080) else palette.textPrimary)
+                            TabletPill(if (focusMode) "إظهار الفهرس" else "تركيز", focusMode, onClick = { focusMode = !focusMode })
+                            IconButton(onClick = { onToggleFav(surah.n) }, modifier = Modifier.size(32.dp)) {
+                                Icon(if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "مفضلة", tint = if (isFav) Color(0xFFFA7080) else Color.White, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(palette.borderSubtle.copy(alpha = 0.5f)))
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.14f)))
                     Spacer(Modifier.height(10.dp))
-                    LazyColumn(
-                        state = readerListState,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(bottom = 24.dp),
+                    Column(
+                        modifier = Modifier.fillMaxSize().verticalScroll(readerScrollState),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         if (surah.n != 1 && surah.n != 9) {
-                            item {
-                                Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", fontFamily = fonts.amiriQuran, fontSize = (30f * prefs.fontScale).sp, color = palette.gold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                            Text("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", fontFamily = fonts.amiriQuran, fontSize = (27f * prefs.fontScale).sp, color = Color.White.copy(alpha = 0.95f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
+                        }
+                        Text(
+                            text = flowText,
+                            fontFamily = fonts.amiriQuran,
+                            fontSize = (25f * prefs.fontScale).sp,
+                            lineHeight = (54f * prefs.fontScale).sp,
+                            textAlign = TextAlign.Justify,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
+                        )
+                    }
+                }
+            }
+
+            // Zone 3: Quiet Inline Side Tafsir Pane (wide tablets >= 960dp)
+            if (showSideTafsir && surah != null) {
+                val selAyah = surah.ayahs.firstOrNull { it.n == inlineAyahNum } ?: surah.ayahs.first()
+                val bmKey = "${surah.n}:${selAyah.n}"
+                val curBm = prefs.coloredBookmarks[bmKey]
+                val verseClean = QuranRepository.formatAyahText(surah.n, selAyah)
+                GlassSurface(
+                    hazeState = hazeState,
+                    tier = GlassTier.READING_SHEET,
+                    cornerRadius = 30.dp,
+                    modifier = Modifier.width(280.dp).fillMaxHeight(),
+                ) {
+                    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("التفسير الميسّر • آية ${toArabicDigits(selAyah.n)}", fontFamily = fonts.cairo, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White)
+                            IconButton(onClick = { inlineAyahNum = null }, modifier = Modifier.size(26.dp)) {
+                                Icon(Icons.Rounded.Close, "إغلاق", tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.size(16.dp))
                             }
                         }
-                        items(surah.ayahs, key = { "${surah.n}:${it.n}" }) { ayah ->
-                            val isAct = activeAyah == ayah.n
-                            val bmColor = prefs.coloredBookmarks["${surah.n}:${ayah.n}"]?.let { bookmarkColorCompose(it) }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isAct) palette.accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.04f))
-                                    .border(BorderStroke(if (isAct) 1.3.dp else 0.7.dp, if (isAct) palette.accent else bmColor?.copy(alpha = 0.5f) ?: Color.Transparent), RoundedCornerShape(14.dp))
-                                    .clickable { onAyahTap(surah, ayah) }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                if (bmColor != null) {
-                                    Box(Modifier.padding(top = 10.dp, end = 10.dp).size(9.dp).clip(CircleShape).background(bmColor))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.14f)))
+                        Text(
+                            text = buildAnnotatedString {
+                                append(verseClean)
+                                withStyle(SpanStyle(color = Color(0xFFF2C76B))) { append("  ﴿${toArabicDigits(selAyah.n)}﴾") }
+                            },
+                            fontFamily = fonts.amiriQuran,
+                            fontSize = 18.sp,
+                            lineHeight = 34.sp,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.14f)))
+                        Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            when {
+                                tafsirText != null -> Text(tafsirText.orEmpty(), fontFamily = fonts.cairo, fontSize = 12.5.sp, lineHeight = 23.sp, color = Color.White.copy(alpha = 0.92f))
+                                tafsirFailed -> Text("تعذر تحميل التفسير — تحقق من الاتصال بالإنترنت.", fontFamily = fonts.cairo, fontSize = 12.sp, color = palette.textSecondary)
+                                else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                                    Text("جاري تحميل التفسير...", fontFamily = fonts.cairo, fontSize = 11.5.sp, color = palette.textSecondary)
                                 }
-                                Text(
-                                    "${QuranRepository.formatAyahText(surah.n, ayah)}  ﴿${toArabicDigits(ayah.n)}﴾",
-                                    fontFamily = fonts.amiriQuran,
-                                    fontSize = (24f * prefs.fontScale).sp,
-                                    lineHeight = (46f * prefs.fontScale).sp,
-                                    color = palette.textPrimary,
-                                    modifier = Modifier.weight(1f),
-                                )
                             }
                         }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("إشارة", fontFamily = fonts.cairo, fontSize = 11.5.sp, color = palette.textSecondary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("gold" to Color(0xFFF2C76B), "emerald" to Color(0xFF67B89C), "sapphire" to Color(0xFF7EA8C9)).forEach { (ck, col) ->
+                                    val on = curBm == ck
+                                    Box(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clip(CircleShape)
+                                            .background(col.copy(alpha = if (on) 1f else 0.72f))
+                                            .border(BorderStroke(if (on) 1.5.dp else 0.dp, if (on) Color.White else Color.Transparent), CircleShape)
+                                            .clickable { onSetBookmarkColor(surah.n, selAyah.n, if (on) null else ck) },
+                                    )
+                                }
+                            }
+                        }
+                        TabletPill("استمع من الآية ${toArabicDigits(selAyah.n)}", true, cta = true, onClick = { onListenFromHere(surah.n, selAyah.n) }, modifier = Modifier.fillMaxWidth())
+                        TabletPill("نسخ الآية", false, onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("آية قرآنية", "$verseClean ﴿${toArabicDigits(selAyah.n)}﴾"))
+                            Toast.makeText(context, "تم نسخ الآية", Toast.LENGTH_SHORT).show()
+                        }, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }

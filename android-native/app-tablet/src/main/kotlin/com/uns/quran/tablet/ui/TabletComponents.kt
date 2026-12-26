@@ -77,6 +77,7 @@ import com.uns.core.data.toArabicDigits
 import com.uns.core.media.AmbientMixer
 import com.uns.core.media.PlaybackUiState
 import com.uns.core.theme.GlassSurface
+import com.uns.core.theme.GlassTier
 import com.uns.core.theme.LocalUnsFonts
 import com.uns.core.theme.LocalUnsPalette
 import dev.chrisbanes.haze.HazeState
@@ -141,26 +142,24 @@ fun TabletPill(
     val fonts = LocalUnsFonts.current
     val bg = when {
         cta -> palette.ctaFill
-        active -> palette.accent.copy(alpha = 0.24f)
-        else -> palette.pillFill
+        active -> Color.White.copy(alpha = 0.24f)
+        else -> Color.White.copy(alpha = 0.13f)
     }
     val ink = if (cta) palette.ctaInk else palette.textPrimary
-    val border = if (active) palette.accent.copy(alpha = 0.65f) else palette.borderSubtle
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(bg)
-            .border(BorderStroke(1.dp, border), RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 13.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             color = ink,
             fontFamily = fonts.cairo,
-            fontWeight = if (cta || active) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 12.sp,
+            fontWeight = if (cta || active) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 11.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -182,13 +181,13 @@ fun TabletNavRail(
     val fonts = LocalUnsFonts.current
     GlassSurface(
         hazeState = hazeState,
-        cornerRadius = 28.dp,
-        tintAlpha = if (palette.isGlassMode) 0.44f else 0.88f,
+        tier = GlassTier.FLOATING,
+        cornerRadius = 30.dp,
         modifier = modifier
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(vertical = 14.dp, horizontal = 12.dp)
-            .width(74.dp)
+            .width(68.dp)
             .fillMaxHeight(),
     ) {
         Column(
@@ -201,13 +200,12 @@ fun TabletNavRail(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
-                    .background(palette.accent.copy(alpha = 0.20f))
-                    .border(BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)), CircleShape),
+                    .background(Color.White.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("أُنس", fontFamily = fonts.amiriQuran, fontSize = 14.sp, color = palette.gold)
+                Text("أُنس", fontFamily = fonts.amiriQuran, fontSize = 13.5.sp, color = palette.gold)
             }
             Spacer(Modifier.height(6.dp))
             TabletTab.entries.forEach { tab ->
@@ -280,8 +278,8 @@ fun TabletPlayerDock(
 
     GlassSurface(
         hazeState = hazeState,
-        cornerRadius = 28.dp,
-        tintAlpha = if (palette.isGlassMode) 0.48f else 0.90f,
+        tier = GlassTier.FLOATING,
+        cornerRadius = 50.dp,
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
@@ -297,7 +295,20 @@ fun TabletPlayerDock(
                     modifier = m.clickable(onClick = onOpenReciters),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TabletReciterAvatar(reciter, size = 42.dp, borderColor = palette.accent.copy(alpha = 0.65f))
+                    Box(contentAlignment = Alignment.BottomEnd) {
+                        TabletReciterAvatar(reciter, size = 40.dp, borderColor = Color.White.copy(alpha = 0.42f))
+                        if (surah != null) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xEB0A1018))
+                                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.34f)), RoundedCornerShape(50))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                            ) {
+                                Text(toArabicDigits(surah.n), fontFamily = fonts.cairo, fontWeight = FontWeight.Bold, fontSize = 8.5.sp, color = Color.White)
+                            }
+                        }
+                    }
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text(
@@ -388,9 +399,9 @@ fun TabletPlayerDock(
                             valueRange = 0f..dur,
                             modifier = Modifier.weight(1f).height(32.dp).padding(horizontal = 6.dp),
                             colors = SliderDefaults.colors(
-                                thumbColor = palette.ctaFill,
-                                activeTrackColor = palette.accent,
-                                inactiveTrackColor = Color.White.copy(alpha = 0.2f),
+                                thumbColor = Color.White,
+                                activeTrackColor = Color.White.copy(alpha = 0.94f),
+                                inactiveTrackColor = Color.White.copy(alpha = 0.24f),
                             ),
                         )
                         Text(formatDurationAr(pb.durationMs), fontFamily = fonts.cairo, fontSize = 10.sp, color = palette.textSecondary)

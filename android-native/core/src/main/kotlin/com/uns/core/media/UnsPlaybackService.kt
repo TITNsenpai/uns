@@ -87,7 +87,7 @@ class UnsPlaybackService : MediaSessionService() {
             .build()
 
         val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent("UnsQuran/2.5.1")
+            .setUserAgent("UnsQuran/2.6.0")
             .setConnectTimeoutMs(8_000)
             .setReadTimeoutMs(12_000)
             .setAllowCrossProtocolRedirects(false)
@@ -202,7 +202,7 @@ class UnsPlaybackService : MediaSessionService() {
                 val req = Request.Builder()
                     .url(current)
                     .get()
-                    .header("User-Agent", "UnsQuran/2.5.1")
+                    .header("User-Agent", "UnsQuran/2.6.0")
                     .header("Connection", "close")
                     .build()
                 radioRedirectClient.newCall(req).execute().use { resp ->

@@ -28,26 +28,26 @@ pub fn draw_chrome_and_dock(
     let cur_surah = state.quran.surah_by_number(state.persisted.last_surah);
 
     // 1. Top-Left Zen Fullscreen Button (magnetic glass bubble!)
-    let (z_tx, z_ty, z_sc, z_glow) = ctx.eval_magnetic(&HitId::ToggleZenMode, 18.0, 14.0, 38.0, 38.0, 6.5, 0.14);
+    let (z_tx, z_ty, z_sc, _z_glow) = ctx.eval_magnetic(&HitId::ToggleZenMode, 18.0, 14.0, 38.0, 38.0, 6.5, 0.14);
     let zen_sz = 38.0 * z_sc;
     let zen_x = 18.0 + (38.0 - zen_sz) * 0.5 + z_tx;
     let zen_y = 14.0 + (38.0 - zen_sz) * 0.5 + z_ty;
-    ctx.draw_panel_surface(zen_x, zen_y, zen_sz, zen_sz, zen_sz * 0.5, 14.0, 0.14 + z_glow * 0.08, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(zen_x, zen_y, zen_sz, zen_sz, zen_sz * 0.5, 18.0, 0.08, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if !ctx.pass_lenses_only {
         let z_anim = ctx.current_icon_anim(&HitId::ToggleZenMode, state.zen_mode);
         draw_icon_animated(ctx.gpu, IconKind::Fullscreen, zen_x + zen_sz * 0.5 + z_tx * 0.25, zen_y + zen_sz * 0.5 + z_ty * 0.25, 16.5 * z_sc, ctx.theme.text_primary, z_anim);
         ctx.add_hit(HitId::ToggleZenMode, 18.0, 14.0, 38.0, 38.0, Some("وضع الشاشة الكاملة (F11)"), true);
     }
 
-    // 2. Top-Center Floating Glass Capsule (matches reference header bar)
-    let cap_w = 510.0f32.min((w - 172.0).max(360.0));
+    // 2. Top-Center Floating Glass Capsule (readable Arabic Surah names, thick Tahoe 26 lip)
+    let cap_w = 564.0f32.min((w - 156.0).max(400.0));
     let cap_h = 38.0;
     let cap_x = (w - cap_w) * 0.5;
     let cap_y = 14.0;
-    ctx.draw_panel_surface(cap_x, cap_y, cap_w, cap_h, 19.0, 16.0, 0.14, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(cap_x, cap_y, cap_w, cap_h, 19.0, 22.0, 0.12, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if !ctx.pass_lenses_only {
         // Right side (RTL start): Reciter avatar + name
-        let rec_zone_w = (cap_w * 0.40).clamp(156.0, 212.0);
+        let rec_zone_w = (cap_w * 0.32).clamp(150.0, 184.0);
         let rec_zone_x = cap_x + cap_w - rec_zone_w - 6.0;
         let av_cx = rec_zone_x + rec_zone_w - 18.0;
         ctx.gpu.draw_circle_avatar(profile.photo_rel, av_cx, cap_y + 19.0, 11.5, ctx.theme.border_subtle, 1.0);
@@ -70,30 +70,38 @@ pub fn draw_chrome_and_dock(
         // Separator
         ctx.gpu.draw_line(rec_zone_x - 4.0, cap_y + 9.0, rec_zone_x - 4.0, cap_y + cap_h - 9.0, 1.0, ctx.theme.border_subtle);
 
-        // Quick Surah pins: 18, 36, 55 (magnetic pill spring!)
-        let pins: [(u16, &str, &str); 3] = [(18, "١٨", "سورة الكهف"), (36, "٣٦", "سورة يس"), (55, "٥٥", "سورة الرحمن")];
-        let pins_right = rec_zone_x - 12.0;
-        for (idx, (snum, s_ar, tip)) in pins.iter().enumerate() {
-            let px = pins_right - (idx as f32 + 1.0) * 30.0;
+        // Quick Surah pins with readable names: الكهف / يس / الرحمن
+        let pins: [(u16, &str, &str, f32); 3] = [
+            (18, "الكهف", "سورة الكهف", 54.0),
+            (36, "يس", "سورة يس", 36.0),
+            (55, "الرحمن", "سورة الرحمن", 58.0),
+        ];
+        let mut cursor_right = rec_zone_x - 10.0;
+        for (snum, s_lbl, tip, pw) in pins {
+            let px = cursor_right - pw;
             let py = cap_y + 6.0;
-            let active = state.persisted.last_surah == *snum;
-            let (p_tx, p_ty, p_sc, p_gl) = ctx.eval_magnetic(&HitId::PinSurah(*snum), px, py, 26.0, 26.0, 4.5, 0.16);
-            let psz = 26.0 * p_sc;
-            let dpx = px + (26.0 - psz) * 0.5 + p_tx;
-            let dpy = py + (26.0 - psz) * 0.5 + p_ty;
+            let active = state.persisted.last_surah == snum;
+            let (p_tx, p_ty, p_sc, p_gl) = ctx.eval_magnetic(&HitId::PinSurah(snum), px, py, pw, 26.0, 4.0, 0.08);
+            let sw = pw * p_sc;
+            let sh = 26.0 * p_sc;
+            let dpx = px + (pw - sw) * 0.5 + p_tx;
+            let dpy = py + (26.0 - sh) * 0.5 + p_ty;
             let fill = if active { ctx.theme.cta_fill } else if p_gl > 0.4 { ctx.theme.pill_hover } else { ctx.theme.pill_fill };
             let ink = if active { ctx.theme.cta_ink } else { ctx.theme.text_primary };
             let mut rim = if active { ctx.theme.cta_fill } else { ctx.theme.border_subtle };
             if p_gl > 0.1 {
                 rim[3] = (rim[3] + p_gl * 0.35).min(0.95);
             }
-            ctx.gpu.fill_rounded(dpx, dpy, psz, psz, psz * 0.5, fill);
-            ctx.gpu.stroke_rounded(dpx, dpy, psz, psz, psz * 0.5, 0.8 + p_gl * 0.4, rim);
-            ctx.gpu.draw_text(s_ar, dpx + p_tx * 0.2, dpy + p_ty * 0.2, psz, psz, FontRole::CairoBold, 11.0 * p_sc, ink, HAlign::Center, VAlign::Center, false, true);
-            ctx.add_hit(HitId::PinSurah(*snum), px, py, 26.0, 26.0, Some(tip), true);
+            ctx.gpu.fill_rounded(dpx, dpy, sw, sh, sh * 0.5, fill);
+            if active || !ctx.is_glass_mode {
+                ctx.gpu.stroke_rounded(dpx, dpy, sw, sh, sh * 0.5, 0.8 + p_gl * 0.3, rim);
+            }
+            ctx.gpu.draw_text(s_lbl, dpx + 2.0 + p_tx * 0.2, dpy + p_ty * 0.2, sw - 4.0, sh, FontRole::CairoSemiBold, 10.8 * p_sc, ink, HAlign::Center, VAlign::Center, false, true);
+            ctx.add_hit(HitId::PinSurah(snum), px, py, pw, 26.0, Some(tip), true);
+            cursor_right = px - 6.0;
         }
 
-        let sep2_x = pins_right - 96.0;
+        let sep2_x = cursor_right - 4.0;
         ctx.gpu.draw_line(sep2_x, cap_y + 9.0, sep2_x, cap_y + cap_h - 9.0, 1.0, ctx.theme.border_subtle);
 
         // Next prayer countdown pill (left side)
@@ -126,7 +134,7 @@ pub fn draw_chrome_and_dock(
     let rail_h = 446.0;
     let rail_x = w - rail_w - 18.0;
     let rail_y = ((h - 96.0) - rail_h) * 0.50;
-    ctx.draw_panel_surface(rail_x, rail_y, rail_w, rail_h, 25.0, 18.0, 0.14, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(rail_x, rail_y, rail_w, rail_h, 25.0, 22.0, 0.10, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if !ctx.pass_lenses_only {
         // Brand crest circle (Official Mihrab-Mushaf mark)
         let b_cx = rail_x + rail_w * 0.5;
@@ -318,7 +326,7 @@ pub fn draw_chrome_and_dock(
                 let sub_x = (w - sub_w) * 0.5;
                 let sub_y = dock_y_top - sub_h - 16.0;
                 let sub_radius = (sub_h * 0.44).clamp(16.0, 22.0);
-                ctx.draw_panel_surface(sub_x, sub_y, sub_w, sub_h, sub_radius, 14.0, 0.14, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+                ctx.draw_panel_surface(sub_x, sub_y, sub_w, sub_h, sub_radius, 28.0, 0.10, 1.0, [-1e4, -1e4, 1e4, 1e4]);
                 if !ctx.pass_lenses_only {
                     let inner_h = (sub_h - pad_y * 2.0).max(20.0);
                     let scroll_y = if measured_h > inner_h {
@@ -355,7 +363,7 @@ pub fn draw_chrome_and_dock(
     let dock_h = 84.0;
     let dock_x = (w - dock_w) * 0.5;
     let dock_y = h - dock_h - 14.0;
-    ctx.draw_panel_surface(dock_x, dock_y, dock_w, dock_h, 30.0, 24.0, 0.16, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(dock_x, dock_y, dock_w, dock_h, 30.0, 26.0, 0.12, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if !ctx.pass_lenses_only {
         // Top hairline progress strip
         if state.persisted.ayah_progress_ring_enabled {
@@ -1246,8 +1254,8 @@ fn draw_zen_overlay(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f3
         );
     }
 
-    // Pure translucent Liquid Glass rectangle (no dark slab, no outer halo ring, no bottom dock)
-    ctx.draw_panel_surface(cx, cy, cw, ch, radius, 26.0, 0.06, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    // Pure translucent thick Tahoe 26 Liquid Glass slab (no dark slab, no outer halo ring, no bottom dock)
+    ctx.draw_panel_surface(cx, cy, cw, ch, radius, 30.0, 0.10, 1.0, [-1e4, -1e4, 1e4, 1e4]);
 
     if !ctx.pass_lenses_only {
         let meta_y = cy + pad_y;

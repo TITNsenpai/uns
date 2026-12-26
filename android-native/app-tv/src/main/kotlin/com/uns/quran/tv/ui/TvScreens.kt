@@ -61,9 +61,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
@@ -80,6 +83,7 @@ import com.uns.core.data.toArabicDigits
 import com.uns.core.media.PlaybackUiState
 import com.uns.core.theme.ALL_UNS_THEMES
 import com.uns.core.theme.GlassSurface
+import com.uns.core.theme.GlassTier
 import com.uns.core.theme.LocalUnsFonts
 import com.uns.core.theme.LocalUnsPalette
 import com.uns.core.updater.ReleaseUpdate
@@ -536,6 +540,9 @@ fun TvAyahStageScreen(
     pb: PlaybackUiState,
     prefs: UnsPreferences,
     isFavSurah: Boolean,
+    nextPrayerText: String = "",
+    onSelectTab: (TvTab) -> Unit = {},
+    onToggleRadio: () -> Unit = {},
     onToggleFavSurah: () -> Unit,
     onTogglePlay: () -> Unit,
     onPrevSurah: () -> Unit,
@@ -547,153 +554,238 @@ fun TvAyahStageScreen(
     val fonts = LocalUnsFonts.current
     val stageFocus = remember { FocusRequester() }
     var stageFocused by remember { mutableStateOf(false) }
+    var railVisible by remember { mutableStateOf(true) }
+    var interactionTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(Unit) {
         withFrameNanos { }
         runCatching { stageFocus.requestFocus() }
     }
 
+    // Auto-collapse side rail after 8s idle while playing for serene living-room display
+    LaunchedEffect(pb.isPlaying, interactionTick) {
+        if (pb.isPlaying && railVisible) {
+            delay(8_000L)
+            railVisible = false
+        }
+    }
+
     val activeAyNum = if (pb.isRadio) null else (pb.activeSync?.ayahNum ?: 1)
-    val ayahText = remember(surah?.n, activeAyNum, pb.isRadio) {
+    val activeWordIdx = if (pb.isRadio) null else pb.activeSync?.wordIndex
+    val ayahRaw = remember(surah?.n, activeAyNum, pb.isRadio) {
         when {
             pb.isRadio -> "إِذَاعَةُ الْقُرْآنِ الْكَرِيمِ مِنَ الْقَاهِرَةِ"
             surah != null && activeAyNum != null -> {
                 val a = surah.ayahs.firstOrNull { it.n == activeAyNum } ?: surah.ayahs.firstOrNull()
-                if (a != null) "${QuranRepository.formatAyahText(surah.n, a)}  ﴿${toArabicDigits(a.n)}﴾"
-                else surah.name
+                if (a != null) QuranRepository.formatAyahText(surah.n, a) else surah.name
             }
             else -> "أُنس — القرآن الكريم"
         }
     }
+    val ayahStyled = remember(ayahRaw, activeAyNum, activeWordIdx, pb.isRadio) {
+        buildAnnotatedString {
+            if (pb.isRadio) {
+                append(ayahRaw)
+            } else {
+                val words = ayahRaw.split(" ")
+                words.forEachIndexed { idx, word ->
+                    if (activeWordIdx != null && idx + 1 == activeWordIdx) {
+                        withStyle(SpanStyle(background = Color(0x5CEBBC5C), color = Color.White)) { append(word) }
+                    } else {
+                        append(word)
+                    }
+                    if (idx < words.lastIndex) append(" ")
+                }
+                if (activeAyNum != null) {
+                    withStyle(SpanStyle(color = Color(0xFFF2C76B))) { append("  ﴿${toArabicDigits(activeAyNum)}﴾") }
+                }
+            }
+        }
+    }
 
     val verseFontSize = when {
-        ayahText.length > 800 -> 17.5f
-        ayahText.length > 500 -> 21f
-        ayahText.length > 340 -> 26f
-        ayahText.length > 220 -> 31f
-        ayahText.length > 130 -> 36f
-        else -> 42f
+        ayahRaw.length > 800 -> 17f
+        ayahRaw.length > 500 -> 20.5f
+        ayahRaw.length > 340 -> 25f
+        ayahRaw.length > 220 -> 29f
+        ayahRaw.length > 130 -> 33f
+        else -> 36f
     } * prefs.fontScale.coerceIn(0.85f, 1.25f)
 
-    Column(
+    // Strict 5% Android TV overscan-safe margins: 48dp x 27dp
+    Row(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 48.dp, vertical = 27.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            // SINGLE centered floating glass card — zero clutter!
-            GlassSurface(
+        if (railVisible) {
+            TvSideRail(
                 hazeState = hazeState,
-                cornerRadius = 32.dp,
-                tintAlpha = if (palette.isGlassMode) 0.60f else 0.84f,
-                borderColor = if (stageFocused) palette.gold else Color.White.copy(alpha = 0.28f),
-                borderWidth = if (stageFocused) 2.6.dp else 1.2.dp,
-                modifier = Modifier
-                    .widthIn(min = 420.dp, max = 820.dp)
-                    .focusRequester(stageFocus)
-                    .onFocusChanged { stageFocused = it.isFocused }
-                    .focusable()
-                    .onPreviewKeyEvent { ev ->
-                        if (!stageFocused || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (ev.key) {
-                            Key.DirectionCenter, Key.Enter -> { onTogglePlay(); true }
-                            Key.DirectionLeft -> { if (!pb.isRadio) onSeekBy(-10_000L); true }
-                            Key.DirectionRight -> { if (!pb.isRadio) onSeekBy(10_000L); true }
-                            else -> false
-                        }
-                    },
-            ) {
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 38.dp, vertical = 26.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = if (pb.isRadio) "بث مباشر على الهواء"
-                        else "${surah?.let { QuranRepository.cleanSurahTitle(it.name) } ?: "الفاتحة"}  •  آية ${toArabicDigits(activeAyNum ?: 1)}  —  ${reciter?.name.orEmpty()}",
-                        fontFamily = fonts.cairo,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.5.sp,
-                        color = palette.gold,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    AnimatedContent(
-                        targetState = ayahText,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        label = "tv_ayah",
-                    ) { text ->
+                selected = TvTab.AYAH_STAGE,
+                isRadio = pb.isRadio,
+                onSelect = {
+                    interactionTick = System.currentTimeMillis()
+                    onSelectTab(it)
+                },
+                onToggleRadio = {
+                    interactionTick = System.currentTimeMillis()
+                    onToggleRadio()
+                },
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f).fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // Top floating meta pills
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                GlassSurface(hazeState = hazeState, tier = GlassTier.FLOATING, cornerRadius = 50.dp) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TvReciterAvatar(reciter, size = 24.dp, borderColor = Color.White.copy(alpha = 0.42f))
                         Text(
-                            text = text,
-                            fontFamily = fonts.amiriQuran,
-                            fontSize = verseFontSize.sp,
-                            lineHeight = (verseFontSize * 1.85f).sp,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
+                            if (pb.isRadio) "بث مباشر على الهواء" else "${reciter?.name.orEmpty()} • ${reciter?.riwaya.orEmpty()}",
+                            fontFamily = fonts.cairo, fontSize = 12.sp, color = Color.White.copy(alpha = 0.94f),
+                        )
+                    }
+                }
+                if (nextPrayerText.isNotBlank()) {
+                    GlassSurface(hazeState = hazeState, tier = GlassTier.FLOATING, cornerRadius = 50.dp) {
+                        Text(
+                            nextPrayerText,
+                            fontFamily = fonts.cairo, fontSize = 12.sp, color = palette.gold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         )
                     }
                 }
             }
-        }
 
-        // Whisper-quiet remote transport bar tucked cleanly at the bottom
-        GlassSurface(
-            hazeState = hazeState,
-            cornerRadius = 50.dp,
-            tintAlpha = 0.56f,
-            borderColor = Color.White.copy(alpha = 0.22f),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                TvActionPill(label = "السابقة", onClick = onPrevSurah, icon = Icons.Rounded.SkipNext, horizontalPadding = 10.dp, verticalPadding = 6.dp, fontSize = 12.sp, focusedScale = 1.03f, focusedGlowElevation = 6.dp)
-                if (!pb.isRadio) {
-                    TvActionPill(label = "-١٠ث", onClick = { onSeekBy(-10_000L) }, icon = Icons.Rounded.Replay10, horizontalPadding = 10.dp, verticalPadding = 6.dp, fontSize = 12.sp, focusedScale = 1.03f, focusedGlowElevation = 6.dp)
+            // Center thick HERO_CRYSTAL Ayah Slab
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                GlassSurface(
+                    hazeState = hazeState,
+                    tier = GlassTier.HERO_CRYSTAL,
+                    cornerRadius = 34.dp,
+                    modifier = Modifier
+                        .widthIn(min = 420.dp, max = 920.dp)
+                        .focusRequester(stageFocus)
+                        .onFocusChanged { stageFocused = it.isFocused }
+                        .focusable()
+                        .onPreviewKeyEvent { ev ->
+                            if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            interactionTick = System.currentTimeMillis()
+                            when (ev.key) {
+                                Key.DirectionCenter, Key.Enter -> if (stageFocused) { onTogglePlay(); true } else false
+                                Key.DirectionLeft -> if (stageFocused && !pb.isRadio) { onSeekBy(-10_000L); true } else false
+                                Key.DirectionRight -> {
+                                    if (!railVisible) {
+                                        railVisible = true
+                                        true
+                                    } else if (stageFocused && !pb.isRadio) {
+                                        onSeekBy(10_000L); true
+                                    } else false
+                                }
+                                Key.Menu -> { railVisible = !railVisible; true }
+                                else -> false
+                            }
+                        },
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 40.dp, vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = if (pb.isRadio) "إذاعة القرآن الكريم — القاهرة"
+                            else "${surah?.let { QuranRepository.cleanSurahTitle(it.name) } ?: "الفاتحة"} • آية ${toArabicDigits(activeAyNum ?: 1)} — ${reciter?.name.orEmpty()}",
+                            fontFamily = fonts.cairo,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            color = Color.White.copy(alpha = 0.90f),
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        AnimatedContent(
+                            targetState = ayahStyled,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "tv_ayah",
+                        ) { styled ->
+                            Text(
+                                text = styled,
+                                fontFamily = fonts.amiriQuran,
+                                fontSize = verseFontSize.sp,
+                                lineHeight = (verseFontSize * 1.95f).sp,
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
-                TvActionPill(
-                    label = if (pb.isBuffering) "تحميل..." else if (pb.isPlaying) "إيقاف" else "تشغيل",
-                    onClick = onTogglePlay,
-                    cta = true,
-                    icon = if (pb.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    horizontalPadding = 12.dp,
-                    verticalPadding = 6.dp,
-                    fontSize = 12.sp,
-                    focusedScale = 1.03f,
-                    focusedGlowElevation = 6.dp,
-                )
-                if (pb.isBuffering) {
-                    CircularProgressIndicator(color = palette.gold, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                }
-                if (!pb.isRadio) {
-                    TvActionPill(label = "+١٠ث", onClick = { onSeekBy(10_000L) }, icon = Icons.Rounded.Forward10, horizontalPadding = 10.dp, verticalPadding = 6.dp, fontSize = 12.sp, focusedScale = 1.03f, focusedGlowElevation = 6.dp)
-                }
-                TvActionPill(label = "التالية", onClick = onNextSurah, icon = Icons.Rounded.SkipPrevious, horizontalPadding = 10.dp, verticalPadding = 6.dp, fontSize = 12.sp, focusedScale = 1.03f, focusedGlowElevation = 6.dp)
-                if (!pb.isRadio && pb.durationMs > 0L) {
-                    Text(
-                        "${formatDurationAr(pb.positionMs)} / ${formatDurationAr(pb.durationMs)}",
-                        fontFamily = fonts.cairo,
+            }
+
+            // Bottom floating Tahoe 26 transport bar
+            GlassSurface(hazeState = hazeState, tier = GlassTier.FLOATING, cornerRadius = 50.dp) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TvActionPill(label = "السابقة", onClick = onPrevSurah, horizontalPadding = 12.dp, verticalPadding = 6.dp, fontSize = 12.sp, focusedScale = 1.03f, focusedGlowElevation = 4.dp)
+                    if (!pb.isRadio) {
+                        TvActionPill(label = "١٠ث-", onClick = { onSeekBy(-10_000L) }, horizontalPadding = 12.dp, verticalPadding = 6.dp, fontSize = 12.sp, focusedScale = 1.03f, focusedGlowElevation = 4.dp)
+                    }
+                    TvActionPill(
+                        label = if (pb.isBuffering) "تحميل..." else if (pb.isPlaying) "إيقاف مؤقت" else "تشغيل",
+                        onClick = onTogglePlay,
+                        cta = true,
+                        icon = if (pb.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        horizontalPadding = 16.dp,
+                        verticalPadding = 6.dp,
+                        fontSize = 12.sp,
+                        focusedScale = 1.03f,
+                        focusedGlowElevation = 4.dp,
+                    )
+                    if (pb.isBuffering) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    }
+                    if (!pb.isRadio) {
+                        TvActionPill(label = "١٠ث+", onClick = { onSeekBy(10_000L) }, horizontalPadding = 12.dp, verticalPadding = 6.dp, fontSize = 12.sp, focusedScale = 1.03f, focusedGlowElevation = 4.dp)
+                    }
+                    TvActionPill(label = "التالية", onClick = onNextSurah, horizontalPadding = 12.dp, verticalPadding = 6.dp, fontSize = 12.sp, focusedScale = 1.03f, focusedGlowElevation = 4.dp)
+                    if (!pb.isRadio && pb.durationMs > 0L) {
+                        Text(
+                            "${formatDurationAr(pb.positionMs)} / ${formatDurationAr(pb.durationMs)}",
+                            fontFamily = fonts.cairo, fontSize = 12.sp, color = Color.White.copy(alpha = 0.88f),
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
+                    TvActionPill(
+                        label = if (isFavSurah) "مفضلة" else "إعجاب",
+                        onClick = onToggleFavSurah,
+                        active = isFavSurah,
+                        horizontalPadding = 10.dp,
+                        verticalPadding = 6.dp,
                         fontSize = 11.5.sp,
-                        color = palette.textSecondary,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        focusedScale = 1.03f,
+                        focusedGlowElevation = 4.dp,
+                    )
+                    TvActionPill(
+                        label = if (railVisible) "إخفاء" else "القائمة",
+                        onClick = { railVisible = !railVisible; interactionTick = System.currentTimeMillis() },
+                        horizontalPadding = 10.dp,
+                        verticalPadding = 6.dp,
+                        fontSize = 11.5.sp,
+                        focusedScale = 1.03f,
+                        focusedGlowElevation = 4.dp,
                     )
                 }
-                TvActionPill(
-                    label = if (isFavSurah) "مفضلة" else "إعجاب",
-                    onClick = onToggleFavSurah,
-                    active = isFavSurah,
-                    icon = if (isFavSurah) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    horizontalPadding = 10.dp,
-                    verticalPadding = 6.dp,
-                    fontSize = 12.sp,
-                    focusedScale = 1.03f,
-                    focusedGlowElevation = 6.dp,
-                )
-                TvActionPill(label = "عودة", onClick = onExitStage, horizontalPadding = 10.dp, verticalPadding = 6.dp, fontSize = 12.sp, focusedScale = 1.03f, focusedGlowElevation = 6.dp)
             }
         }
     }

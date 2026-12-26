@@ -22,7 +22,7 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
     let tag_w = 104.0 * ui_scale.max(0.88);
     let tag_h = 26.0 * ui_scale.max(0.88);
     let tag_x = (w - tag_w) * 0.5;
-    ctx.draw_panel_surface(tag_x, stage_top, tag_w, tag_h, tag_h * 0.5, 12.0, 0.14, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(tag_x, stage_top, tag_w, tag_h, tag_h * 0.5, 18.0, 0.10, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if !ctx.pass_lenses_only {
         ctx.gpu.draw_text("خشوع وتدبّر", tag_x, stage_top, tag_w, tag_h, FontRole::CairoSemiBold, 11.5 * ui_scale.max(0.88), ctx.theme.text_primary, HAlign::Center, VAlign::Center, false, true);
     }
@@ -131,20 +131,22 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
                 cw,
                 ch,
                 radius,
-                18.0 * scale,
-                if is_center { 0.16 } else { 0.10 },
+                26.0 * scale,
+                if is_center { 0.11 } else { 0.09 },
                 opacity,
             ));
             continue;
         }
 
-        // Subtle glass veil + rim on overlapping card so depth between stacked cards reads clearly
-        let mut fill = ctx.theme.surface_panel;
-        fill[3] = if is_center { 0.24 } else { 0.18 * opacity };
-        ctx.gpu.fill_rounded(cx, cy, cw, ch, radius, fill);
-        let mut rim = if is_current && is_center { ctx.theme.accent } else { ctx.theme.border_subtle };
-        rim[3] = if is_center { 0.46 } else { 0.22 * opacity };
-        ctx.gpu.stroke_rounded(cx, cy, cw, ch, radius, if is_current && is_center { 1.4 } else { 1.0 }, rim);
+        // Matte themes draw their D2D fill & rim; Liquid Glass lets GlassPS render the thick seamless crystal bevel cleanly
+        if !ctx.is_glass_mode {
+            let mut fill = ctx.theme.surface_panel;
+            fill[3] = if is_center { 0.24 } else { 0.18 * opacity };
+            ctx.gpu.fill_rounded(cx, cy, cw, ch, radius, fill);
+            let mut rim = if is_current && is_center { ctx.theme.accent } else { ctx.theme.border_subtle };
+            rim[3] = if is_center { 0.46 } else { 0.22 * opacity };
+            ctx.gpu.stroke_rounded(cx, cy, cw, ch, radius, if is_current && is_center { 1.4 } else { 1.0 }, rim);
+        }
 
         let prof = get_reciter_profile(rec);
         let s = ui_scale * scale;
@@ -242,7 +244,7 @@ pub fn draw_home_view(ctx: &mut DrawCtx<'_>, state: &AppUiState, w: f32, h: f32)
     let pag_w = 228.0 * ui_scale.max(0.90);
     let pag_x = (w - pag_w) * 0.5;
     let pag_y = (card_cy + base_h * 0.5 + 12.0 * ui_scale).min(h - 156.0 - pag_h);
-    ctx.draw_panel_surface(pag_x, pag_y, pag_w, pag_h, 17.0, 14.0, 0.14, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(pag_x, pag_y, pag_w, pag_h, 17.0, 18.0, 0.10, 1.0, [-1e4, -1e4, 1e4, 1e4]);
     if !ctx.pass_lenses_only {
         // Right chevron (prev in RTL)
         let r_cx = pag_x + pag_w - 19.0;

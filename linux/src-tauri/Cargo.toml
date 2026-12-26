@@ -1,6 +1,6 @@
 [package]
 name = "uns-linux"
-version = "2.5.1"
+version = "2.6.0"
 description = "أُنس | Uns — Free, ad-free Quran companion for Linux Desktop (Tauri v2)"
 authors = ["Uns Contributors"]
 edition = "2024"

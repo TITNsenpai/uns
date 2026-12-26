@@ -127,7 +127,11 @@ pub fn render_main_window(
 
 fn draw_all_layers(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
     let settings_open = state.active_modal == ActiveModal::Settings;
-    let blocking_modal = state.active_modal != ActiveModal::None && !settings_open;
+    let inline_tafsir = state.active_modal == ActiveModal::Tafsir
+        && state.view == AppView::Reader
+        && !state.sidebar_open
+        && w >= 1060.0;
+    let blocking_modal = state.active_modal != ActiveModal::None && !settings_open && !inline_tafsir;
     // When sidebar drawer opens from the right (w - 82 - 330 = w - 412), shrink stage width to prevent any overlap
     let stage_w = (w - state.sidebar_anim.value * 412.0).max(440.0).min(w);
 
@@ -155,7 +159,8 @@ fn draw_all_layers(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32
     match state.active_modal {
         ActiveModal::None | ActiveModal::Settings => {}
         ActiveModal::Reciters => features_view::draw_reciters_modal(ctx, state, w, h),
-        ActiveModal::Tafsir => reader_view::draw_tafsir_modal(ctx, state, w, h),
+        ActiveModal::Tafsir if !inline_tafsir => reader_view::draw_tafsir_modal(ctx, state, w, h),
+        ActiveModal::Tafsir => {}
         ActiveModal::Playlist => reader_view::draw_playlist_modal(ctx, state, w, h),
         ActiveModal::AmbientLock => settings_modal::draw_ambient_lock_screen(ctx, state, w, h),
         ActiveModal::HelpGuide => help_modal::draw_help_guide_modal(ctx, state, w, h),

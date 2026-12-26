@@ -144,11 +144,7 @@ fn ensure_reader_cache<'a>(
 }
 
 pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h: f32) {
-    let pw = if w < 680.0 {
-        (w - 32.0).clamp(400.0, 840.0)
-    } else {
-        (w - 176.0).clamp(520.0, 840.0)
-    };
+    let inline_tafsir = state.active_modal == ActiveModal::Tafsir && !state.sidebar_open && w >= 1060.0;
     let py = 68.0 + crate::ui::update_banner_offset(state);
     let subtitle_visible = state.persisted.show_subtitle_ayah
         && state.active_modal == ActiveModal::None
@@ -164,10 +160,24 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
                 .is_some());
     let bot_limit = if subtitle_visible { h - 160.0 } else { h - 114.0 };
     let ph = (bot_limit - py).clamp(300.0, 640.0);
-    let px = (w - pw) * 0.5;
+    let (px, pw, tafsir_rect) = if inline_tafsir {
+        let right_edge = w - 82.0;
+        let total_w = (w - 120.0).clamp(920.0, 1240.0);
+        let reader_w = (total_w * 0.67).round();
+        let tf_w = (total_w - reader_w - 16.0).max(260.0);
+        let tf_x = right_edge - total_w;
+        (right_edge - reader_w, reader_w, Some((tf_x, py, tf_w, ph)))
+    } else {
+        let rw = if w < 680.0 {
+            (w - 32.0).clamp(400.0, 840.0)
+        } else {
+            (w - 176.0).clamp(520.0, 840.0)
+        };
+        ((w - rw) * 0.5, rw, None)
+    };
     let compact = w < 960.0 || pw < 680.0;
 
-    ctx.draw_panel_surface(px, py, pw, ph, ctx.theme.corner_radius, 22.0, 0.20, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    ctx.draw_panel_surface(px, py, pw, ph, ctx.theme.corner_radius, 28.0, 0.24, 1.0, [-1e4, -1e4, 1e4, 1e4]);
 
     let surah = state.quran.surah_by_number(state.reader_active_surah).clone();
     let juz = surah.ayahs.first().map(|a| a.j).unwrap_or(1);
@@ -456,6 +466,146 @@ pub fn draw_reader_view(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, w: f32, h
             ctx.draw_pill(HitId::ReaderReturnToReciter, px + 24.0, py + ph - 52.0, 174.0, 34.0, "متابعة الآية الحالية ↵", false, true, 12.0, None);
         }
     }
+
+    if let Some((tf_x, tf_y, tf_w, tf_h)) = tafsir_rect {
+        draw_inline_tafsir_pane(ctx, state, tf_x, tf_y, tf_w, tf_h);
+    }
+}
+
+fn draw_inline_tafsir_pane(ctx: &mut DrawCtx<'_>, state: &mut AppUiState, mx: f32, my: f32, mw: f32, mh: f32) {
+    ctx.draw_panel_surface(mx, my, mw, mh, ctx.theme.corner_radius, 28.0, 0.24, 1.0, [-1e4, -1e4, 1e4, 1e4]);
+    if ctx.pass_lenses_only { return; }
+    ctx.add_hit(HitId::None, mx, my, mw, mh, None, false);
+
+    let s = state.quran.surah_by_number(state.tafsir_surah);
+    let title = format!("التفسير الميسّر • آية {}", to_arabic_digits(&state.tafsir_ayah.to_string()));
+    ctx.gpu.draw_text(&title, mx + 46.0, my + 16.0, mw - 66.0, 28.0, FontRole::CairoBold, 14.0, ctx.theme.text_primary, HAlign::Right, VAlign::Center, false, true);
+    let close_anim = ctx.eval_icon_anim(&HitId::CloseModal, mx + 12.0, my + 14.0, 30.0, 30.0, false);
+    draw_icon_animated(ctx.gpu, IconKind::Close, mx + 27.0, my + 29.0, 14.0, ctx.theme.text_primary, close_anim);
+    ctx.add_hit(HitId::CloseModal, mx + 12.0, my + 14.0, 30.0, 30.0, Some("إغلاق التفسير"), true);
+
+    let ay_txt = format!(
+        "{} ﴿{}﴾",
+        s.ayahs.iter().find(|a| a.n == state.tafsir_ayah).map(|a| QuranDataset::format_ayah_text(s.n, a)).unwrap_or_default(),
+        to_arabic_digits(&state.tafsir_ayah.to_string())
+    );
+    let ay_box_x = mx + 18.0;
+    let ay_box_y = my + 52.0;
+    let ay_box_w = (mw - 36.0).max(160.0);
+    let ay_box_h = 122.0;
+    ctx.gpu.draw_line(ay_box_x, ay_box_y, ay_box_x + ay_box_w, ay_box_y, 1.0, [1.0, 1.0, 1.0, 0.14]);
+    ctx.gpu.draw_line(ay_box_x, ay_box_y + ay_box_h, ay_box_x + ay_box_w, ay_box_y + ay_box_h, 1.0, [1.0, 1.0, 1.0, 0.14]);
+    let ay_inner_w = (ay_box_w - 16.0).max(120.0);
+    let ay_inner_h = ay_box_h - 14.0;
+    let mut ay_fs = 18.0f32;
+    let mut ay_layout = None;
+    let mut ay_mh = 28.0f32;
+    for _ in 0..10 {
+        if let Some(l) = ctx.gpu.typo.create_layout(
+            &ay_txt,
+            FontRole::AmiriQuran,
+            ay_fs,
+            HAlign::Center,
+            VAlign::Top,
+            true,
+            true,
+            ay_inner_w,
+            600.0,
+        ) {
+            ay_mh = TypographyEngine::measure_layout(&l).1;
+            ay_layout = Some(l);
+            if ay_mh <= ay_inner_h || ay_fs <= 11.0 {
+                break;
+            }
+        }
+        ay_fs = (ay_fs * 0.90).max(11.0);
+    }
+    ctx.gpu.push_clip(ay_box_x, ay_box_y + 4.0, ay_box_w, ay_box_h - 8.0);
+    if let (Some(l), Some(b)) = (&ay_layout, ctx.gpu.brush(ctx.theme.text_primary)) {
+        let ay_draw_y = ay_box_y + 7.0 + ((ay_inner_h - ay_mh) * 0.5).max(0.0);
+        unsafe {
+            ctx.gpu.d2d_rt.DrawTextLayout(
+                windows_numerics::Vector2 { X: ay_box_x + 8.0, Y: ay_draw_y },
+                l,
+                &b,
+                windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+            );
+        }
+    }
+    ctx.gpu.pop_clip();
+
+    let tafsir_opt = state
+        .tafsir_cache
+        .get(&state.tafsir_surah)
+        .and_then(|m| m.get(&state.tafsir_ayah))
+        .map(|s| s.as_str());
+    let (tafsir_text, tafsir_col) = match tafsir_opt {
+        Some(txt) => (txt, ctx.theme.text_primary),
+        None if state.tafsir_failed_surahs.contains(&state.tafsir_surah) => (
+            "تعذر تحميل التفسير — تحقق من الاتصال بالإنترنت",
+            ctx.theme.text_secondary,
+        ),
+        None => ("جاري تحميل التفسير الميسر...", ctx.theme.text_secondary),
+    };
+    let tf_y = ay_box_y + ay_box_h + 12.0;
+    let tf_h = (my + mh - 140.0 - tf_y).max(60.0);
+    let tf_w = (mw - 48.0).max(140.0);
+    let tf_layout = ctx.gpu.typo.create_layout(
+        tafsir_text,
+        FontRole::CairoRegular,
+        13.2,
+        HAlign::Right,
+        VAlign::Top,
+        true,
+        true,
+        tf_w,
+        4000.0,
+    );
+    let tf_content_h = tf_layout.as_ref().map(|l| TypographyEngine::measure_layout(l).1 + 12.0).unwrap_or(tf_h);
+    state.tafsir_max_scroll = (tf_content_h - tf_h).max(0.0);
+    state.tafsir_scroll_y = state.tafsir_scroll_y.clamp(0.0, state.tafsir_max_scroll);
+
+    ctx.gpu.push_clip(mx + 18.0, tf_y, mw - 30.0, tf_h);
+    if let (Some(l), Some(b)) = (&tf_layout, ctx.gpu.brush(tafsir_col)) {
+        unsafe {
+            ctx.gpu.d2d_rt.DrawTextLayout(
+                windows_numerics::Vector2 { X: mx + 26.0, Y: tf_y + 4.0 - state.tafsir_scroll_y },
+                l,
+                &b,
+                windows::Win32::Graphics::Direct2D::D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+            );
+        }
+    }
+    ctx.gpu.pop_clip();
+    ctx.draw_scrollbar(crate::ui::state_ui::ScrollArea::Tafsir, mx + 10.0, tf_y + 2.0, tf_h - 4.0, state.tafsir_scroll_y, state.tafsir_max_scroll);
+
+    // Bookmark swatch dots
+    let bm_key = format!("{}:{}", state.tafsir_surah, state.tafsir_ayah);
+    let cur_bm_col = state.persisted.colored_bookmarks.get(&bm_key).map(String::as_str);
+    let bm_y = my + mh - 126.0;
+    ctx.gpu.draw_text("إشارة", mx + mw - 62.0, bm_y, 44.0, 24.0, FontRole::CairoRegular, 11.2, ctx.theme.text_secondary, HAlign::Right, VAlign::Center, false, true);
+    let swatches: [(&str, &str); 3] = [("gold", "ذهبي"), ("emerald", "زمردي"), ("sapphire", "سماوي")];
+    let mut sx = mx + 20.0;
+    for (ck, lbl) in swatches {
+        let rgba = crate::ui::state_ui::bookmark_color_rgba(ck);
+        let active = cur_bm_col == Some(ck);
+        ctx.gpu.fill_circle(sx + 8.0, bm_y + 12.0, if active { 7.5 } else { 6.5 }, rgba);
+        if active {
+            ctx.gpu.stroke_circle(sx + 8.0, bm_y + 12.0, 9.0, 1.4, [1.0, 1.0, 1.0, 0.95]);
+        }
+        ctx.add_hit(HitId::TafsirBookmarkColor(ck), sx, bm_y, 18.0, 24.0, Some(lbl), true);
+        sx += 24.0;
+    }
+    if cur_bm_col.is_some() || state.persisted.bookmarks.contains(&bm_key) {
+        ctx.draw_pill(HitId::TafsirRemoveBookmark, sx + 4.0, bm_y, 48.0, 22.0, "إزالة", false, false, 9.8, None);
+    }
+
+    // Bottom stacked action pills matching preview_04_windows_pc.png
+    let btn_w = (mw - 36.0).max(160.0);
+    ctx.draw_pill(HitId::TafsirListenFromHere, mx + 18.0, my + mh - 90.0, btn_w, 34.0, &format!("استمع من الآية {}", to_arabic_digits(&state.tafsir_ayah.to_string())), false, true, 12.0, None);
+    let half_w = (btn_w - 8.0) * 0.5;
+    ctx.draw_pill(HitId::TafsirOpenShareCard, mx + 18.0 + half_w + 8.0, my + mh - 48.0, half_w, 32.0, "حفظ كصورة", false, false, 11.2, None);
+    ctx.draw_pill(HitId::TafsirCopyAyah, mx + 18.0, my + mh - 48.0, half_w, 32.0, "نسخ الآية", false, false, 11.2, None);
 }
 
 fn highlight_word_in_ayah(

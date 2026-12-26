@@ -54,6 +54,7 @@ import com.uns.core.data.Surah
 import com.uns.core.data.formatDurationAr
 import com.uns.core.media.PlaybackUiState
 import com.uns.core.theme.GlassSurface
+import com.uns.core.theme.GlassTier
 import com.uns.core.theme.LocalUnsFonts
 import com.uns.core.theme.LocalUnsPalette
 import dev.chrisbanes.haze.HazeState
@@ -75,11 +76,11 @@ fun TvFocusableCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
-    cornerRadius: Dp = 18.dp,
-    containerColor: Color = Color(0xCC0D1829),
-    focusedContainerColor: Color = Color(0xEE182B47),
-    borderColor: Color = LocalUnsPalette.current.borderSubtle,
-    focusedBorderColor: Color = LocalUnsPalette.current.gold,
+    cornerRadius: Dp = 20.dp,
+    containerColor: Color = Color(0x5A0A0E14),
+    focusedContainerColor: Color = Color(0x99161D28),
+    borderColor: Color = Color.White.copy(alpha = 0.14f),
+    focusedBorderColor: Color = Color.White,
     focusedScale: Float = 1.045f,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -99,19 +100,19 @@ fun TvFocusableCard(
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(
-                border = BorderStroke(1.2.dp, borderColor),
+                border = BorderStroke(1.dp, borderColor),
                 shape = shape,
             ),
             focusedBorder = Border(
-                border = BorderStroke(2.6.dp, focusedBorderColor),
+                border = BorderStroke(2.2.dp, focusedBorderColor),
                 shape = shape,
             ),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
         glow = ClickableSurfaceDefaults.glow(
             focusedGlow = Glow(
-                elevationColor = focusedBorderColor.copy(alpha = 0.42f),
-                elevation = 14.dp,
+                elevationColor = Color.White.copy(alpha = 0.24f),
+                elevation = 10.dp,
             ),
         ),
     ) {
@@ -130,17 +131,17 @@ fun TvActionPill(
     horizontalPadding: Dp = 18.dp,
     verticalPadding: Dp = 9.dp,
     fontSize: TextUnit = 13.5.sp,
-    focusedScale: Float = 1.07f,
-    focusedGlowElevation: Dp = 12.dp,
+    focusedScale: Float = 1.05f,
+    focusedGlowElevation: Dp = 8.dp,
 ) {
     val palette = LocalUnsPalette.current
     val fonts = LocalUnsFonts.current
     val baseBg = when {
         cta -> palette.ctaFill
-        active -> palette.accent.copy(alpha = 0.28f)
-        else -> Color(0xB80E1B2D)
+        active -> Color.White.copy(alpha = 0.24f)
+        else -> Color.White.copy(alpha = 0.13f)
     }
-    val focusedBg = if (cta) palette.gold else palette.accent.copy(alpha = 0.38f)
+    val focusedBg = Color.White
     val baseInk = if (cta) palette.ctaInk else palette.textPrimary
 
     Surface(
@@ -151,24 +152,24 @@ fun TvActionPill(
             containerColor = baseBg,
             contentColor = baseInk,
             focusedContainerColor = focusedBg,
-            focusedContentColor = if (cta) Color(0xFF0A1220) else Color.White,
+            focusedContentColor = palette.ctaInk,
             pressedContainerColor = focusedBg,
-            pressedContentColor = if (cta) Color(0xFF0A1220) else Color.White,
+            pressedContentColor = palette.ctaInk,
         ),
         border = ClickableSurfaceDefaults.border(
             border = Border(
-                border = BorderStroke(1.2.dp, if (active || cta) palette.accent.copy(alpha = 0.65f) else palette.borderSubtle),
+                border = BorderStroke(1.dp, if (cta) Color.White.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.12f)),
                 shape = RoundedCornerShape(50),
             ),
             focusedBorder = Border(
-                border = BorderStroke(2.6.dp, Color.White),
+                border = BorderStroke(2.dp, Color.White),
                 shape = RoundedCornerShape(50),
             ),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
         glow = ClickableSurfaceDefaults.glow(
             focusedGlow = Glow(
-                elevationColor = (if (cta) palette.gold else palette.accent).copy(alpha = 0.5f),
+                elevationColor = Color.White.copy(alpha = 0.28f),
                 elevation = focusedGlowElevation,
             ),
         ),
@@ -184,10 +185,125 @@ fun TvActionPill(
             Text(
                 text = label,
                 fontFamily = fonts.cairo,
-                fontWeight = if (cta || active) FontWeight.Bold else FontWeight.SemiBold,
+                fontWeight = if (cta || active) FontWeight.SemiBold else FontWeight.Medium,
                 fontSize = fontSize,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Collapsible floating Tahoe 26 side navigation rail matching preview_03_android_tv.png.
+ * Crisp off-white D-pad focus fill, dark ink, zero neon glow.
+ */
+@Composable
+fun TvSideRail(
+    hazeState: HazeState,
+    selected: TvTab,
+    isRadio: Boolean,
+    onSelect: (TvTab) -> Unit,
+    onToggleRadio: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalUnsPalette.current
+    val fonts = LocalUnsFonts.current
+
+    GlassSurface(
+        hazeState = hazeState,
+        tier = GlassTier.FLOATING,
+        cornerRadius = 30.dp,
+        modifier = modifier.width(212.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("أُنس", fontFamily = fonts.amiriQuran, fontSize = 13.sp, color = palette.gold)
+                }
+                Column {
+                    Text("أُنس TV", fontFamily = fonts.cairo, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, color = Color.White)
+                    Text("التلفاز", fontFamily = fonts.cairo, fontSize = 10.5.sp, color = palette.textSecondary)
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.14f)))
+            Spacer(Modifier.height(4.dp))
+
+            TvTab.entries.forEach { tab ->
+                val isSel = tab == selected
+                Surface(
+                    onClick = { onSelect(tab) },
+                    shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(18.dp)),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = if (isSel) palette.ctaFill else Color.Transparent,
+                        contentColor = if (isSel) palette.ctaInk else Color.White.copy(alpha = 0.90f),
+                        focusedContainerColor = palette.ctaFill,
+                        focusedContentColor = palette.ctaInk,
+                    ),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+                    glow = ClickableSurfaceDefaults.glow(
+                        focusedGlow = Glow(Color.White.copy(alpha = 0.24f), 8.dp),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(tab.icon, null, modifier = Modifier.size(18.dp))
+                        Text(
+                            if (tab == TvTab.AYAH_STAGE) "شاشة الآيات" else tab.label,
+                            fontFamily = fonts.cairo,
+                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                            fontSize = 13.5.sp,
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                onClick = onToggleRadio,
+                shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(18.dp)),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = if (isRadio) Color.White.copy(alpha = 0.22f) else Color.Transparent,
+                    contentColor = Color.White.copy(alpha = 0.90f),
+                    focusedContainerColor = palette.ctaFill,
+                    focusedContentColor = palette.ctaInk,
+                ),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Rounded.Radio, null, modifier = Modifier.size(18.dp))
+                    Text("إذاعة القاهرة", fontFamily = fonts.cairo, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+            Text(
+                "تُطوى القائمة تلقائيًا أثناء وضع السكون",
+                fontFamily = fonts.cairo,
+                fontSize = 10.sp,
+                color = Color.White.copy(alpha = 0.68f),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
             )
         }
     }
@@ -247,8 +363,8 @@ fun TvTopBar(
 
     GlassSurface(
         hazeState = hazeState,
+        tier = GlassTier.FLOATING,
         cornerRadius = 50.dp,
-        tintAlpha = if (palette.isGlassMode) 0.48f else 0.88f,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(

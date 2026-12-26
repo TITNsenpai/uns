@@ -131,11 +131,11 @@ impl<'a> DrawCtx<'a> {
     pub fn draw_panel_surface(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, bezel: f32, tint: f32, op: f32, clip: [f32; 4]) {
         if self.pass_lenses_only {
             self.lenses.push(GlassLensSpec::new(x, y, w, h, r, bezel, tint, op).clipped(clip));
-        } else {
-            // Subtle D2D rim hairline & inner surface veil (stronger on non-glass themes)
-            let fill_alpha = if self.is_glass_mode { 0.08 * tint } else { 0.36 };
+        } else if !self.is_glass_mode {
+            // Non-glass themes render their matte fill & rim hairline via D2D.
+            // In Liquid Glass mode, GlassPS owns the uniform body tint & rounded ~2px crystal bevel (zero double border).
             let mut fill = self.theme.surface_panel;
-            fill[3] = (fill[3] * fill_alpha.max(0.06)).min(0.88) * op;
+            fill[3] = (fill[3] * 0.36).min(0.88) * op;
             self.gpu.fill_rounded(x, y, w, h, r, fill);
             let mut rim = self.theme.border_subtle;
             rim[3] *= op;

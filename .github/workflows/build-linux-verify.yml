@@ -71,7 +71,7 @@ jobs:
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Uns-Linux-Desktop-v2.5.1
+          name: Uns-Linux-Desktop-v2.6.0
           path: |
             dist-linux/Uns-Linux-x86_64.AppImage
             dist-linux/Uns-Linux-amd64.deb

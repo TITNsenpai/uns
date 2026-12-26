@@ -291,12 +291,19 @@ float2 sdGrad(float2 p, float2 b, float r) {
     return g * sgn;
 }
 
+float3 boostSat(float3 c, float s) {
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    return saturate(lerp(float3(l, l, l), c, s));
+}
+
 float4 GlassPS(VSOut inp) : SV_TARGET {
     float2 fragDip = inp.pos.xy / max(u_dpr_glass, 0.5);
     float2 texUV = inp.uv;
     float3 col = u_tex.SampleLevel(u_sampler, texUV, 0.0).rgb;
 
-    float2 keyDir = normalize(float2(-0.58, -0.82));
+    float2 keyDir = normalize(float2(-0.56, -0.83));
+    float2 invResDip = max(u_dpr_glass, 0.5) / max(u_pixel_res, float2(1.0, 1.0));
+    float gi = saturate(u_glass_intensity);
 
     [loop]
     for (int i = 0; i < u_lens_count; i++) {
@@ -306,57 +313,129 @@ float4 GlassPS(VSOut inp) : SV_TARGET {
         }
 
         float4 rct = u_rects[i];
-        if (fragDip.x < rct.x - 24.0 || fragDip.y < rct.y - 24.0 ||
-            fragDip.x > rct.x + rct.z + 24.0 || fragDip.y > rct.y + rct.w + 24.0) {
+        if (fragDip.x < rct.x - 56.0 || fragDip.y < rct.y - 56.0 ||
+            fragDip.x > rct.x + rct.z + 56.0 || fragDip.y > rct.y + rct.w + 56.0) {
             continue;
         }
         float4 sty = u_styles[i];
+        float op = saturate(sty.w);
         float2 halfB = rct.zw * 0.5;
         float2 p = fragDip - (rct.xy + halfB);
         float rad = min(sty.x, min(halfB.x, halfB.y));
         float d = sdRoundedBox(p, halfB, rad);
 
-        // Soft spatial drop shadow around lens
-        if (d > 0.0 && d < 24.0) {
-            float sh = exp(-d * 0.16) * 0.28 * saturate(sty.w);
-            col *= (1.0 - sh);
+        // Deeper sculpted 3D floating slab shadow (no dark contact ring)
+        if (d > 0.0) {
+            float dSh = sdRoundedBox(p - float2(2.0, 12.0), halfB, rad);
+            if (dSh < 48.0) {
+                col *= 1.0 - exp(-max(0.0, dSh) * 0.072) * 0.34 * op;
+            }
+            continue;
         }
 
         if (d < 0.75) {
-            float mask = smoothstep(0.70, -0.85, d);
-            float bezel = max(sty.y, 14.0);
-            float rimT = clamp(1.0 - max(0.0, -d) / bezel, 0.0, 1.0);
-            float dome = smoothstep(0.0, 1.0, rimT);
-            float2 normal = sdGrad(p, halfB, rad);
+            float mask = smoothstep(0.65, -0.65, d) * op;
+            float depth = max(0.0, -d);
+            float2 outward = sdGrad(p, halfB, rad);
 
-            float refractAmp = (0.002 + 0.044 * u_glass_intensity) * pow(dome, 1.25);
-            float2 refrUV = clamp(texUV - normal * refractAmp, 0.002, 0.998);
-
-            float3 crispCol = u_tex.SampleLevel(u_sampler, refrUV, 0.0).rgb;
-            float3 frostedCol = u_blur_scale > 0.05 ? u_blur_tex.SampleLevel(u_sampler, refrUV, 0.0).rgb : crispCol;
-            float3 glassCol = lerp(crispCol, frostedCol, saturate(u_blur_scale * (0.45 + 0.50 * u_glass_intensity) * (1.0 - 0.55 * rimT)));
-
-            // Chromatic RGB split inside curved bevel
-            if (rimT > 0.02 && u_glass_intensity > 0.02 && u_theme_rim.a > 0.05) {
-                float disp = (0.04 + 0.28 * u_glass_intensity) * u_theme_rim.a * pow(rimT, 1.65);
-                glassCol.r = u_tex.SampleLevel(u_sampler, clamp(texUV - normal * refractAmp * (1.0 + disp), 0.002, 0.998), 0.0).r;
-                glassCol.b = u_tex.SampleLevel(u_sampler, clamp(texUV - normal * refractAmp * (1.0 - disp), 0.002, 0.998), 0.0).b;
+            if (u_blur_scale <= 0.05) {
+                // Non-glass / matte themes & low-RAM fallback
+                float bevelF = max(sty.y, 14.0);
+                float rimT = saturate(1.0 - depth / bevelF);
+                float3 solidCol = u_tex.SampleLevel(u_sampler, texUV, 0.0).rgb;
+                float tintAmt = saturate(sty.z * u_theme_tint.a * (0.45 + 0.85 * gi));
+                solidCol = lerp(solidCol, u_theme_tint.rgb, tintAmt);
+                float rimLine = exp(-pow((depth - 0.75) / 0.85, 2.0));
+                solidCol = lerp(solidCol, saturate(u_theme_rim.rgb), rimLine * 0.24 * rimT);
+                col = lerp(col, solidCol, mask);
+                continue;
             }
 
-            glassCol *= (1.0 + 0.08 * u_glass_intensity);
-            float tintAmt = saturate(sty.z * u_theme_tint.a * (0.35 + 1.15 * u_glass_intensity));
-            glassCol = lerp(glassCol, u_theme_tint.rgb, tintAmt);
+            // 1. Broad C2-smooth monotonic pillow meniscus (0 value & 0 slope at edgeT = 0)
+            float bevelW = min(max(sty.y, 14.0), min(halfB.x, halfB.y) * 0.72);
+            float edgeT = saturate(1.0 - depth / bevelW);
+            float curve = pow(edgeT, 2.2);
+            float slope = clamp(curve * (0.58 + 0.44 * gi), 0.0, 0.90);
+            float3 N = normalize(float3(outward * slope, sqrt(max(0.04, 1.0 - slope * slope))));
 
-            float topSheen = smoothstep(0.9, -0.5, p.y / max(halfB.y, 1.0)) * (0.085 * u_glass_intensity);
-            float fresnelKey = pow(max(0.0, dot(normal, keyDir)), 2.2);
+            // 2. Deeper 3-ray Snell slab refraction (IOR = 1.47 / 1.50 / 1.53) + thick-lens magnification
+            float thickDip = bevelW * (0.95 + 0.85 * gi);
+            float magAmt = (min(rct.z, rct.w) > 220.0 ? 0.022 : 0.040) * (0.45 + 0.75 * gi);
+            float2 magOffUv = -p * magAmt * invResDip;
+            float3 rayR = refract(float3(0.0, 0.0, -1.0), N, 1.0 / 1.47);
+            float3 rayG = refract(float3(0.0, 0.0, -1.0), N, 1.0 / 1.50);
+            float3 rayB = refract(float3(0.0, 0.0, -1.0), N, 1.0 / 1.53);
+            float2 uvR = clamp(texUV + magOffUv + (thickDip * rayR.xy / max(-rayR.z, 0.34)) * invResDip, 0.002, 0.998);
+            float2 uvG = clamp(texUV + magOffUv + (thickDip * rayG.xy / max(-rayG.z, 0.34)) * invResDip, 0.002, 0.998);
+            float2 uvB = clamp(texUV + magOffUv + (thickDip * rayB.xy / max(-rayB.z, 0.34)) * invResDip, 0.002, 0.998);
+
+            // Creamy optical diffusion mixing crisp scene & separable Gaussian blur
+            float bodyFrost = saturate(0.55 + 0.38 * sty.z);
+            float localFrost = lerp(bodyFrost, max(0.32, bodyFrost * 0.52), curve);
+            float3 cG = lerp(
+                u_tex.SampleLevel(u_sampler, uvG, 0.0).rgb,
+                u_blur_tex.SampleLevel(u_sampler, uvG, 0.0).rgb,
+                localFrost
+            );
+            float3 glassCol = cG;
+            if (curve > 0.01 && u_theme_rim.a > 0.05) {
+                float chFrost = max(0.28, localFrost * 0.85);
+                float rCh = lerp(
+                    u_tex.SampleLevel(u_sampler, uvR, 0.0).r,
+                    u_blur_tex.SampleLevel(u_sampler, uvR, 0.0).r,
+                    chFrost
+                );
+                float bCh = lerp(
+                    u_tex.SampleLevel(u_sampler, uvB, 0.0).b,
+                    u_blur_tex.SampleLevel(u_sampler, uvB, 0.0).b,
+                    chFrost
+                );
+                glassCol = float3(rCh, cG.g, bCh);
+            }
+
+            // 3. 100% uniform seamless optical body + richer volumetric wall depth (NO wallTrough, NO bevel cutout)
+            float wallSat = 1.12 + 0.16 * pow(edgeT, 2.2);
+            glassCol = boostSat(glassCol, wallSat);
+            float darkTint = saturate(sty.z * (0.55 + 0.70 * u_theme_tint.a));
+            glassCol = lerp(glassCol, u_theme_tint.rgb, darkTint);
+            float topGrad = smoothstep(1.0, -1.0, p.y / max(halfB.y, 1.0));
+            glassCol = saturate(glassCol + float3(0.030, 0.032, 0.035) * topGrad);
+
+            float lipLift = pow(edgeT, 2.4) * (0.16 + 0.14 * gi);
+            float bottomLip = pow(edgeT, 3.6) * smoothstep(0.15, 0.95, outward.y) * 0.15;
+            glassCol = saturate(glassCol * (1.0 + lipLift + bottomLip) + float3(0.016, 0.018, 0.020) * (lipLift + bottomLip));
+
+            // 4. Corner-only Old Scratch Blues cyan -> violet -> magenta iridescence (strictly monotonic)
+            float dKey = dot(outward, keyDir);
+            float keyArc = pow(max(0.0, dKey), 2.0);
+            float oppArc = pow(max(0.0, -dKey), 2.4);
+            float cornerFactor = smoothstep(0.16, 0.80, min(abs(outward.x), abs(outward.y)) * 1.414);
+            float theta = atan2(outward.y, outward.x);
+            float3 cCyan = float3(0.28, 0.86, 0.98);
+            float3 cViolet = float3(0.68, 0.38, 0.96);
+            float3 cMagenta = float3(0.92, 0.38, 0.74);
+            float tSpec = 0.5 + 0.5 * sin(theta * 1.6 + edgeT * 2.0 + 0.6);
+            float3 prism = (tSpec < 0.5)
+                ? lerp(cCyan, cViolet, tSpec * 2.0)
+                : lerp(cViolet, cMagenta, (tSpec - 0.5) * 2.0);
+            float prismMask = pow(edgeT, 2.5) * (0.04 + 0.96 * cornerFactor) * (1.0 - 0.76 * keyArc) * u_theme_rim.a;
+            glassCol = lerp(glassCol, saturate(glassCol * 0.66 + prism * 0.58), prismMask * 0.46);
+
+            // 5. Rounded ~2px physical crystal edge bevel via lerp() + subtle live pointer catchlight
             float ptrDist = length(u_pointer_glass - fragDip);
             float2 toPtr = normalize(u_pointer_glass - fragDip + float2(0.001, 0.001));
-            float ptrEdge = exp(-ptrDist / 150.0) * max(0.0, dot(normal, toPtr));
-            float sharpEdge = pow(rimT, 8.2);
-            float rimScale = 0.26 + 1.05 * u_glass_intensity;
-            glassCol += u_theme_rim.rgb * (topSheen + sharpEdge * rimScale * (0.24 + 0.30 * fresnelKey + 0.22 * ptrEdge));
+            float ptrEdge = exp(-ptrDist / 160.0) * max(0.0, dot(outward, toPtr)) * 0.14;
+            float outerRim = exp(-pow((depth - 0.85) / 1.15, 2.0));
+            float3 baseRim = lerp(
+                glassCol * 1.30 + float3(0.05, 0.05, 0.055),
+                prism,
+                (0.10 + 0.72 * cornerFactor) * (1.0 - keyArc) * u_theme_rim.a
+            );
+            float3 rimColor = lerp(baseRim, float3(0.94, 0.97, 1.0), saturate(keyArc * 0.52 + oppArc * 0.28 + ptrEdge));
+            float rimAlpha = outerRim * (0.11 + 0.22 * keyArc + 0.12 * oppArc + ptrEdge + 0.20 * cornerFactor * (1.0 - keyArc) * u_theme_rim.a);
+            glassCol = lerp(glassCol, saturate(rimColor), saturate(rimAlpha * (0.70 + 0.45 * gi)) * 0.40);
 
-            col = lerp(col, glassCol, mask * saturate(sty.w));
+            col = lerp(col, glassCol, mask);
         }
     }
 

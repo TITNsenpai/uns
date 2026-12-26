@@ -146,9 +146,15 @@ fun TabletRoot(app: UnsTabletApp, prefs: UnsPreferences) {
                         TabletTab.READER -> TabletSplitReaderScreen(
                             hazeState, surahs, currentSurah, prefs,
                             if (!pb.isRadio && pb.playingSurahNum == currentSurah?.n) pb.activeSync?.ayahNum else null,
+                            tafsirRepo = app.tafsirRepo,
                             onSelectSurah = { n -> scope.launch { app.preferences.update { it.copy(lastSurah = n) } } },
                             onToggleFav = { n -> scope.launch { app.preferences.update { p -> p.copy(favorites = if (p.favorites.contains(n)) p.favorites - n else p.favorites + n) } } },
                             onFontScaleChange = { fs -> scope.launch { app.preferences.update { it.copy(fontScale = fs) } } },
+                            onSetBookmarkColor = { sNum, aNum, col ->
+                                val key = "$sNum:$aNum"
+                                scope.launch { app.preferences.update { p -> val m = p.coloredBookmarks.toMutableMap(); if (col == null) m.remove(key) else m[key] = col; p.copy(coloredBookmarks = m) } }
+                            },
+                            onListenFromHere = { sNum, aNum -> playSurahNum(sNum, 0L, startAyah = aNum) },
                             onAyahTap = { s, a -> detailTarget = s to a },
                         )
                         TabletTab.MUSHAF3D -> TabletMushaf3dSpreadScreen(

@@ -33,11 +33,15 @@ val syncUnsAssets by tasks.registering(Sync::class) {
             "space_photo_2.jpg",
             "underwater_photo_1.jpg",
             "underwater_photo_2.jpg",
+            "underwater_photo_8.jpg",
             "forest_photo_1.jpg",
             "ice_photo_1.jpg",
             "rain_photo_1.jpg",
             "water_photo_1.jpg",
         )
+    }
+    from(repoSrc.resolve("assets/logo.svg")) {
+        into("branding")
     }
 }
 

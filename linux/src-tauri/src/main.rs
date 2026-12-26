@@ -200,7 +200,7 @@ async fn resolve_radio_stream_url(url: String) -> Result<String, String> {
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(6))
-        .user_agent("UnsQuran/2.5.1")
+        .user_agent("UnsQuran/2.6.0")
         .build()
         .map_err(|e| e.to_string())?;
     let resp = client.get(parsed.clone()).send().await.map_err(|e| e.to_string())?;

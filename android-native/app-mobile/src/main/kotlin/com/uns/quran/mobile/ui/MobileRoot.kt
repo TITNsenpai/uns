@@ -201,6 +201,7 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
                 onToggleRadio = { app.playback.toggleCairoRadio() },
                 onOpenPrayer = { toolPage = ToolPage.PRAYER; tab = MobileTab.TOOLS },
                 onOpenAdhkar = { toolPage = ToolPage.ADHKAR; tab = MobileTab.TOOLS },
+                onOpenSettings = { tab = MobileTab.SETTINGS },
                 onOpenUpdate = { upd -> openExternalUpdate(upd) },
             )
             MobileTab.READER -> ReaderScreen(
@@ -359,6 +360,7 @@ fun MobileRoot(app: UnsMobileApp, prefs: UnsPreferences) {
 
     if (showFullPlayer) {
         FullPlayerSheet(
+            bgAsset = bgAsset,
             surah = currentSurah,
             reciter = currentReciter,
             pb = pb,

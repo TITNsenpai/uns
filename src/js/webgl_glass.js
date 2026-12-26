@@ -191,7 +191,7 @@ void main() {
   outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
-/* PASS 2: Fast Watery Crystal Liquid Glass Refraction over FBO Scene Texture */
+/* PASS 2: Thick Seamless Tahoe 26 Crystal Slab Liquid Glass (v10) over FBO Scene Texture */
 const GLASS_FRAG_SRC = `#version 300 es
 precision highp float;
 
@@ -214,83 +214,150 @@ float sdRoundedBox(vec2 p, vec2 b, float r) {
 }
 
 vec2 sdGrad(vec2 p, vec2 b, float r) {
-  float e = 1.5;
-  float dx = sdRoundedBox(p + vec2(e, 0.0), b, r) - sdRoundedBox(p - vec2(e, 0.0), b, r);
-  float dy = sdRoundedBox(p + vec2(0.0, e), b, r) - sdRoundedBox(p - vec2(0.0, e), b, r);
-  vec2 g = vec2(dx, dy);
-  float l = length(g);
-  return l > 0.0001 ? g / l : vec2(0.0, -1.0);
+  vec2 q = abs(p) - b + r;
+  vec2 sgn = vec2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+  vec2 g = (q.x > 0.0 && q.y > 0.0)
+    ? normalize(q)
+    : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+  return g * sgn;
 }
 
-vec3 sampleBlurredTex(vec2 texUV, float radiusUv) {
-  vec2 c0 = clamp(texUV, 0.002, 0.998);
-  if (radiusUv <= 0.0004) return texture(u_sceneTex, c0).rgb;
-  vec3 acc = texture(u_sceneTex, c0).rgb * 0.28;
-  acc += texture(u_sceneTex, clamp(texUV + vec2(radiusUv, 0.0), 0.002, 0.998)).rgb * 0.12;
-  acc += texture(u_sceneTex, clamp(texUV - vec2(radiusUv, 0.0), 0.002, 0.998)).rgb * 0.12;
-  acc += texture(u_sceneTex, clamp(texUV + vec2(0.0, radiusUv), 0.002, 0.998)).rgb * 0.12;
-  acc += texture(u_sceneTex, clamp(texUV - vec2(0.0, radiusUv), 0.002, 0.998)).rgb * 0.12;
-  acc += texture(u_sceneTex, clamp(texUV + vec2(radiusUv * 0.72, radiusUv * 0.72), 0.002, 0.998)).rgb * 0.06;
-  acc += texture(u_sceneTex, clamp(texUV + vec2(-radiusUv * 0.72, radiusUv * 0.72), 0.002, 0.998)).rgb * 0.06;
-  acc += texture(u_sceneTex, clamp(texUV + vec2(radiusUv * 0.72, -radiusUv * 0.72), 0.002, 0.998)).rgb * 0.06;
-  acc += texture(u_sceneTex, clamp(texUV + vec2(-radiusUv * 0.72, -radiusUv * 0.72), 0.002, 0.998)).rgb * 0.06;
+vec3 boostSat(vec3 c, float s) {
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  return clamp(mix(vec3(l), c, s), 0.0, 1.0);
+}
+
+// Convert top-left CSS px to WebGL bottom-left FBO texture coords
+vec2 pxToUv(vec2 px) {
+  return clamp(vec2(px.x / max(u_res.x, 1.0), 1.0 - px.y / max(u_res.y, 1.0)), 0.001, 0.999);
+}
+
+// 17-tap 2-ring Gaussian kernel + subtle mipmap anti-ghosting (textureLod)
+vec3 sampleScene(vec2 px, float blurPx) {
+  vec2 uv = pxToUv(px);
+  if (blurPx <= 0.2 || u_blurScale <= 0.05) {
+    return textureLod(u_sceneTex, uv, 0.0).rgb;
+  }
+  float effBlur = blurPx * u_blurScale;
+  float lod = clamp(log2(max(1.0, effBlur * 0.42)), 0.0, 2.0);
+  vec3 acc = textureLod(u_sceneTex, uv, lod).rgb * 0.16;
+  float rIn = effBlur * 0.48;
+  float rOut = effBlur;
+  for (int k = 0; k < 8; k++) {
+    float a1 = float(k) * 0.78539816;
+    float a2 = a1 + 0.39269908;
+    vec2 p1 = px + vec2(cos(a1), sin(a1)) * rIn;
+    vec2 p2 = px + vec2(cos(a2), sin(a2)) * rOut;
+    acc += textureLod(u_sceneTex, pxToUv(p1), lod).rgb * 0.065;
+    acc += textureLod(u_sceneTex, pxToUv(p2), lod).rgb * 0.040;
+  }
   return acc;
 }
 
 void main() {
   vec2 fragPx = vec2(gl_FragCoord.x / u_dpr, u_res.y - gl_FragCoord.y / u_dpr);
-  vec2 texUV = (gl_FragCoord.xy / max(u_res * u_dpr, vec2(1.0)));
-
-  vec3 col = texture(u_sceneTex, clamp(texUV, 0.001, 0.999)).rgb;
+  vec3 col = sampleScene(fragPx, 0.0);
+  vec2 keyDir = normalize(vec2(-0.56, -0.83));
+  float gi = clamp(u_glassIntensity, 0.0, 1.0);
 
   for (int i = 0; i < 40; i++) {
     if (i >= u_lensCount) break;
     vec4 rct = u_rects[i];
     vec4 sty = u_styles[i];
     vec2 halfB = rct.zw * 0.5;
-    vec2 p = fragPx - (rct.xy + halfB);
+    vec2 local = fragPx - (rct.xy + halfB);
     float rad = min(sty.x, min(halfB.x, halfB.y));
-    float d = sdRoundedBox(p, halfB, rad);
+    float d = sdRoundedBox(local, halfB, rad);
+    float op = clamp(sty.w, 0.0, 1.0);
 
-    if (d < 0.5) {
-      float mask = smoothstep(0.5, -1.2, d);
-      float bezel = max(sty.y, 16.0);
-      float rimT = clamp(1.0 - max(0.0, -d) / bezel, 0.0, 1.0);
-      float dome = smoothstep(0.0, 1.0, rimT);
-      vec2 normal = sdGrad(p, halfB, rad);
-      // Convert top-left screen normal to WebGL bottom-left FBO texture coords
-      vec2 glNorm = vec2(normal.x, -normal.y);
+    // Quick bounds reject outside deep sculpted 3D slab shadow region
+    if (d > 60.0) continue;
 
-      float refractAmp = (0.002 + 0.052 * u_glassIntensity) * pow(dome, 1.25);
-      float blurAmp = (u_glassIntensity * u_glassIntensity) * 0.0075 * u_blurScale;
-
-      // Chromatic RGB split only runs inside the curved bevel (rimT > 0.02), avoiding 18 wasted taps in flat interiors
-      vec2 baseUv = texUV - glNorm * refractAmp;
-      vec3 glassCol = sampleBlurredTex(baseUv, blurAmp);
-      if (rimT > 0.02 && u_glassIntensity > 0.02) {
-        float disp = (0.04 + 0.30 * u_glassIntensity) * pow(rimT, 1.65);
-        glassCol.r = texture(u_sceneTex, clamp(texUV - glNorm * refractAmp * (1.0 + disp), 0.002, 0.998)).r;
-        glassCol.b = texture(u_sceneTex, clamp(texUV - glNorm * refractAmp * (1.0 - disp), 0.002, 0.998)).b;
+    // Deeper, sculpted 3D floating slab shadow (no dark contact ring)
+    if (d > 0.0) {
+      float dSh = sdRoundedBox(local - vec2(2.0, 12.0), halfB, rad);
+      if (dSh < 48.0) {
+        col *= 1.0 - exp(-max(0.0, dSh) * 0.072) * 0.34 * op;
       }
-      glassCol *= (1.0 + 0.08 * u_glassIntensity);
+      continue;
+    }
 
-      float tintAmt = sty.z * (0.06 + 1.45 * u_glassIntensity);
-      glassCol = mix(glassCol, vec3(0.04, 0.07, 0.12), clamp(tintAmt, 0.0, 0.45));
+    if (d < 0.75) {
+      float mask = smoothstep(0.65, -0.65, d) * op;
+      float depth = max(0.0, -d);
+      float bevelW = min(max(sty.y, 14.0), min(halfB.x, halfB.y) * 0.72);
+      float darkTint = clamp(sty.z, 0.0, 0.65);
+      float frostPx = mix(3.6, 5.8, smoothstep(0.10, 0.24, darkTint));
 
-      vec2 keyDir = normalize(vec2(-0.58, -0.82));
-      float topSheen = smoothstep(0.9, -0.5, p.y / max(halfB.y, 1.0)) * (0.085 * u_glassIntensity);
-      float fresnelKey = pow(max(0.0, dot(normal, keyDir)), 2.2);
+      // 1. Broad C2-smooth monotonic pillow meniscus (0 value & 0 slope at edgeT = 0)
+      float edgeT = clamp(1.0 - depth / bevelW, 0.0, 1.0);
+      float curve = pow(edgeT, 2.2);
+      float slope = clamp(curve * (0.58 + 0.44 * gi), 0.0, 0.90);
+      vec2 outward = sdGrad(local, halfB, rad);
+      vec3 N = normalize(vec3(outward * slope, sqrt(max(0.04, 1.0 - slope * slope))));
+
+      // 2. Deeper 3-ray Snell slab refraction (IOR = 1.47 / 1.50 / 1.53) + thick-lens magnification
+      float thick = bevelW * (0.95 + 0.85 * gi);
+      float magAmt = (min(rct.z, rct.w) > 220.0 ? 0.022 : 0.042) * (0.45 + 0.75 * gi);
+      vec2 magOff = -local * magAmt;
+      vec3 rayR = refract(vec3(0.0, 0.0, -1.0), N, 1.0 / 1.47);
+      vec3 rayG = refract(vec3(0.0, 0.0, -1.0), N, 1.0 / 1.50);
+      vec3 rayB = refract(vec3(0.0, 0.0, -1.0), N, 1.0 / 1.53);
+      vec2 pR = fragPx + magOff + thick * rayR.xy / max(-rayR.z, 0.34);
+      vec2 pG = fragPx + magOff + thick * rayG.xy / max(-rayG.z, 0.34);
+      vec2 pB = fragPx + magOff + thick * rayB.xy / max(-rayB.z, 0.34);
+
+      float lipFrost = max(2.4, frostPx * 0.55);
+      float localFrost = mix(frostPx, lipFrost, curve);
+      vec3 colG = sampleScene(pG, localFrost);
+      vec3 rgb = colG;
+      if (curve > 0.01 && gi > 0.02) {
+        float chFrost = max(2.2, localFrost * 0.90);
+        rgb = vec3(sampleScene(pR, chFrost).r, colG.g, sampleScene(pB, chFrost).b);
+      }
+
+      // 3. 100% uniform seamless optical body + richer volumetric wall depth (strictly monotonic)
+      float wallSat = 1.14 + 0.16 * pow(edgeT, 2.2);
+      rgb = boostSat(rgb, wallSat);
+      rgb = mix(rgb, vec3(0.04, 0.06, 0.09), darkTint);
+      float topGrad = smoothstep(1.0, -1.0, local.y / max(halfB.y, 1.0));
+      rgb = clamp(rgb + vec3(0.032) * topGrad, 0.0, 1.0);
+
+      float lipLift = pow(edgeT, 2.4) * (0.16 + 0.14 * gi);
+      float bottomLip = pow(edgeT, 3.6) * smoothstep(0.15, 0.95, outward.y) * 0.16;
+      rgb = clamp(rgb * (1.0 + lipLift + bottomLip) + vec3(0.018) * (lipLift + bottomLip), 0.0, 1.0);
+
+      // 4. Corner-only Old Scratch Blues prismatic dispersion (monotonic to outer edge)
+      float dKey = dot(outward, keyDir);
+      float keyArc = pow(max(0.0, dKey), 2.0);
+      float oppArc = pow(max(0.0, -dKey), 2.4);
+      float cornerFactor = smoothstep(0.16, 0.80, min(abs(outward.x), abs(outward.y)) * 1.414);
+      float theta = atan(outward.y, outward.x);
+      vec3 cCyan = vec3(0.28, 0.86, 0.98);
+      vec3 cViolet = vec3(0.68, 0.38, 0.96);
+      vec3 cMagenta = vec3(0.92, 0.38, 0.74);
+      float tSpec = 0.5 + 0.5 * sin(theta * 1.6 + edgeT * 2.0 + 0.6);
+      vec3 prism = tSpec < 0.5
+        ? mix(cCyan, cViolet, tSpec * 2.0)
+        : mix(cViolet, cMagenta, (tSpec - 0.5) * 2.0);
+      float prismMask = pow(edgeT, 2.5) * (0.04 + 0.96 * cornerFactor) * (1.0 - 0.76 * keyArc) * (0.55 + 0.55 * gi);
+      rgb = mix(rgb, clamp(rgb * 0.66 + prism * 0.58, 0.0, 1.0), prismMask * 0.46);
+
+      // 5. Rounded ~2px physical crystal edge bevel via mix() + subtle live pointer catchlight
       float ptrDist = length(u_pointer - fragPx);
-      float ptrEdge = exp(-ptrDist / 150.0) * max(0.0, dot(normal, normalize(u_pointer - fragPx + vec2(0.001))));
-      float sharpEdge = pow(rimT, 8.2);
-      float rimScale = 0.25 + 1.05 * u_glassIntensity;
-      glassCol += vec3(1.0) * (topSheen + sharpEdge * rimScale * (0.22 + 0.30 * fresnelKey + 0.20 * ptrEdge));
+      vec2 toPtr = normalize(u_pointer - fragPx + vec2(0.001));
+      float ptrEdge = exp(-ptrDist / 160.0) * max(0.0, dot(outward, toPtr)) * 0.14;
+      float outerRim = exp(-pow((depth - 0.85) / 1.15, 2.0));
+      vec3 baseRim = mix(rgb * 1.30 + vec3(0.05), prism, (0.10 + 0.72 * cornerFactor) * (1.0 - keyArc));
+      vec3 rimColor = mix(baseRim, vec3(0.94, 0.97, 1.0), clamp(keyArc * 0.52 + oppArc * 0.28 + ptrEdge, 0.0, 0.62));
+      float rimAlpha = outerRim * (0.11 + 0.22 * keyArc + 0.12 * oppArc + ptrEdge + 0.20 * cornerFactor * (1.0 - keyArc)) * (0.70 + 0.45 * gi);
+      rgb = mix(rgb, clamp(rimColor, 0.0, 1.0), clamp(rimAlpha, 0.0, 0.38));
 
-      col = mix(col, glassCol, mask * clamp(sty.w, 0.0, 1.0));
+      col = mix(col, rgb, mask);
     }
   }
 
-  outColor = vec4(col, clamp(u_sceneAlpha, 0.99, 1.0));
+  outColor = vec4(clamp(col, 0.0, 1.0), clamp(u_sceneAlpha, 0.99, 1.0));
 }`;
 
 function compileShader(gl, type, source) {
@@ -366,7 +433,7 @@ class WebGL2LiquidGlassRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     this.fboSize = { w: 0, h: 0 };
 
@@ -615,12 +682,16 @@ class WebGL2LiquidGlassRenderer {
         rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 24;
         this.radiusCache.set(el, rad);
       }
-      const bezel = Number(el.dataset.lensBezel) || 18;
-      let tint = 0.07;
-      if (el.classList.contains("modal-sheet") || el.classList.contains("sidebar-panel")) tint = 0.24;
-      else if (el.classList.contains("reader-panel") || el.classList.contains("feature-panel")) tint = 0.20;
-      else if (el.id === "fullscreen-ayah-card") tint = 0.04;
-      else if (el.id === "player-card") tint = 0.12;
+      const defaultBezel =
+        el.matches(".reader-panel, .modal-sheet, .sidebar-panel, .feature-panel") ? 28
+          : el.matches("#fullscreen-ayah-card, .subtitle-strip, .live-ayah-pill") ? 30
+            : el.matches("#player-card, .reciter-card, .coverflow-card, .ornament-rail") ? 26
+              : 22;
+      const bezel = Number(el.dataset.lensBezel) || defaultBezel;
+      let tint = 0.10;
+      if (el.matches(".reader-panel, .modal-sheet, .sidebar-panel, .feature-panel")) tint = 0.22;
+      else if (el.id === "fullscreen-ayah-card") tint = 0.09;
+      else if (el.id === "player-card") tint = 0.10;
       this.lensStyles[idx] = rad;
       this.lensStyles[idx + 1] = bezel;
       this.lensStyles[idx + 2] = tint;
@@ -680,6 +751,15 @@ class WebGL2LiquidGlassRenderer {
       gl.uniform1f(this.sceneLocs.u_brightness, this.brightness);
       gl.uniform1i(this.sceneLocs.u_sceneMode, this.sceneMode);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      // Update FBO mipmap chain for silky textureLod anti-ghosting in Pass 2
+      gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
+      if (!this.lowRamMode) {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      } else {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      }
 
       // Pass 2: Optical Liquid Glass curved dispersion onto default framebuffer
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);

@@ -118,6 +118,8 @@ fun TvRoot(app: UnsTvApp, prefs: UnsPreferences) {
         }
 
         if (tab == TvTab.AYAH_STAGE) {
+            val prayerInfo = remember(prefs.prayerCity) { PrayerCalculator.computeNow(prefs.prayerCity) }
+            val nextPr = prayerInfo.items[prayerInfo.nextIndex]
             TvAyahStageScreen(
                 hazeState = hazeState,
                 surah = currentSurah,
@@ -125,6 +127,9 @@ fun TvRoot(app: UnsTvApp, prefs: UnsPreferences) {
                 pb = pb,
                 prefs = prefs,
                 isFavSurah = currentSurah?.let { prefs.favorites.contains(it.n) } == true,
+                nextPrayerText = "${nextPr.label} بعد ${PrayerCalculator.formatCountdownAr(prayerInfo.remainingMins)}",
+                onSelectTab = { tab = it },
+                onToggleRadio = { app.playback.toggleCairoRadio() },
                 onToggleFavSurah = {
                     currentSurah?.let { s ->
                         scope.launch {
